@@ -153,15 +153,20 @@ public class DeviceService {
         List<DeviceDTO.Heartbeat> heartbeats = new ArrayList<>();
         heartbeats.add(new DeviceDTO.Heartbeat(gatewayCode, LocalDateTime.now(), null, null, null, "HEALTHY", null, null));
         if (r.heartbeats() != null) heartbeats.addAll(r.heartbeats());
-        applyHeartbeats(heartbeats, gateway);
-        boolean changed = r.knownRegistryVersion() == null || r.knownRegistryVersion() != gateway.getRegistryVersion();
-        if (!changed) return new DeviceDTO.FogSyncResponse(gateway.getRegistryVersion(), false, gateway.getLifecycleStatus(), null);
+        List<String> rejectedDeviceCodes = applyHeartbeats(heartbeats, gateway);
+        // A rejected heartbeat means this Fog has stale local state. Return the
+        // authoritative snapshot even when the version happens to match so it
+        // can evict the stale device without manual cache deletion.
+        boolean changed = r.knownRegistryVersion() == null
+                || r.knownRegistryVersion() != gateway.getRegistryVersion()
+                || !rejectedDeviceCodes.isEmpty();
+        if (!changed) return new DeviceDTO.FogSyncResponse(gateway.getRegistryVersion(), false, gateway.getLifecycleStatus(), null, rejectedDeviceCodes);
         List<ManagedDevice> registryDevices = devices.findByFogGatewayId(gateway.getDeviceId());
         Map<UUID, String> pairedKioskCodes = pairedKioskCodes(registryDevices);
         List<DeviceDTO.RegistryDevice> registry = registryDevices.stream()
                 .map(d -> registryDevice(d, pairedKioskCodes))
                 .toList();
-        return new DeviceDTO.FogSyncResponse(gateway.getRegistryVersion(), true, gateway.getLifecycleStatus(), registry);
+        return new DeviceDTO.FogSyncResponse(gateway.getRegistryVersion(), true, gateway.getLifecycleStatus(), registry, rejectedDeviceCodes);
     }
 
     @Transactional
@@ -192,7 +197,7 @@ public class DeviceService {
     private DeviceDTO.RuntimeProfile runtime(ManagedDevice d) { JsonNode own = json(d.getDesiredConfig()), gateway = json(d.getFogGatewayId() == null ? d.getDesiredConfig() : get(d.getFogGatewayId()).getDesiredConfig()); return new DeviceDTO.RuntimeProfile(gateway.path("mqttWsUrl").asText(null), gateway.path("mqttTcpHost").asText(null), gateway.path("mqttTcpPort").isInt() ? gateway.path("mqttTcpPort").intValue() : null, gateway.path("fogHttpUrl").asText(null), "taekwondo/kiosks/" + d.getDeviceCode() + "/commands", "taekwondo/devices/" + d.getDeviceCode() + "/heartbeat", own.path("heartbeatSeconds").asInt(30), d.getDesiredConfig(), d.getDesiredConfigVersion()); }
     private JsonNode json(String value) { try { return objectMapper.readTree(value); } catch (Exception e) { return objectMapper.createObjectNode(); } }
     private boolean offlineGateway(ManagedDevice d, LocalDateTime cutoff) { return d.getFogGatewayId() != null && devices.findById(d.getFogGatewayId()).map(g -> g.getLastSeenAt() == null || g.getLastSeenAt().isBefore(cutoff)).orElse(true); }
-    private void applyHeartbeats(List<DeviceDTO.Heartbeat> heartbeats, ManagedDevice gateway) {
+    private List<String> applyHeartbeats(List<DeviceDTO.Heartbeat> heartbeats, ManagedDevice gateway) {
         Set<String> deviceCodes = new LinkedHashSet<>();
         for (DeviceDTO.Heartbeat heartbeat : heartbeats) {
             if (heartbeat.deviceCode() == null) throw new IllegalArgumentException("Unknown device");
@@ -209,10 +214,18 @@ public class DeviceService {
             }
         }
 
+        Set<String> rejectedCodes = new LinkedHashSet<>();
         Set<UUID> deviceIds = new HashSet<>();
         for (String deviceCode : deviceCodes) {
             ManagedDevice device = devicesByCode.get(deviceCode);
-            if (device == null) throw new IllegalArgumentException("Unknown device");
+            boolean belongsToGateway = device != null && (
+                    device.getDeviceId().equals(gateway.getDeviceId())
+                            || gateway.getDeviceId().equals(device.getFogGatewayId())
+            );
+            if (!belongsToGateway) {
+                rejectedCodes.add(deviceCode);
+                continue;
+            }
             deviceIds.add(device.getDeviceId());
         }
 
@@ -222,12 +235,14 @@ public class DeviceService {
         }
 
         for (DeviceDTO.Heartbeat heartbeat : heartbeats) {
+            if (rejectedCodes.contains(heartbeat.deviceCode())) continue;
             ManagedDevice device = devicesByCode.get(heartbeat.deviceCode());
             if (isStale(device, heartbeat)) continue;
             updateHeartbeat(device, heartbeat);
             DeviceEvent alert = openAlerts.remove(device.getDeviceId());
             if (alert != null) autoResolve(alert);
         }
+        return List.copyOf(rejectedCodes);
     }
     private boolean isStale(ManagedDevice d, DeviceDTO.Heartbeat h) {
         LocalDateTime observed = h.observedAt() == null ? LocalDateTime.now() : h.observedAt();

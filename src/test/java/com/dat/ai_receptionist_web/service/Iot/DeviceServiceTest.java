@@ -57,6 +57,27 @@ class DeviceServiceTest {
     }
 
     @Test
+    void staleUnknownChildHeartbeatDoesNotBlockGatewayActivationOrRegistryRefresh() {
+        UUID gatewayId = UUID.randomUUID();
+        ManagedDevice gateway = device(gatewayId, "fog-gateway", "FOG_GATEWAY", "PROVISIONED");
+        when(devices.findByDeviceCode("fog-gateway")).thenReturn(Optional.of(gateway));
+        when(devices.findByDeviceCodeIn(Set.of("esp32-removed"))).thenReturn(List.of());
+        when(encoder.matches("secret", "credential-hash")).thenReturn(true);
+        when(events.findOpenAlerts(Set.of(gatewayId), "DEVICE_OFFLINE")).thenReturn(List.of());
+        when(devices.findByFogGatewayId(gatewayId)).thenReturn(List.of());
+
+        DeviceDTO.FogSyncResponse response = service.sync("fog-gateway", "secret",
+                new DeviceDTO.FogSyncRequest(30L, List.of(
+                        new DeviceDTO.Heartbeat("esp32-removed", LocalDateTime.now(), null, null, null, "HEALTHY", null, null)
+                )));
+
+        assertThat(gateway.getLifecycleStatus()).isEqualTo("ACTIVE");
+        assertThat(response.registryChanged()).isTrue();
+        assertThat(response.rejectedDeviceCodes()).containsExactly("esp32-removed");
+        assertThat(response.devices()).isEmpty();
+    }
+
+    @Test
     void firstChildHeartbeatActivatesOnlyProvisionedDevice() {
         UUID gatewayId = UUID.randomUUID();
         UUID deviceId = UUID.randomUUID();

@@ -17,13 +17,13 @@ public class TrainingPlanRegistrationController {
     private final TrainingPlanRegistrationService service;
 
     @GetMapping("/registration-catalog")
-    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).COURSE_PURCHASE_CREATE.getCode())")
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).COURSE_PURCHASE_READ.getCode())")
     public List<TrainingPlanRegistrationDTO.CatalogItem> catalog(@RequestParam(required = false) UUID studentPersonId) {
         return service.catalog();
     }
 
     @GetMapping("/{planId}/registration-options")
-    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).COURSE_PURCHASE_CREATE.getCode())")
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).COURSE_PURCHASE_READ.getCode())")
     public TrainingPlanRegistrationDTO.RegistrationOptions options(@PathVariable UUID planId,
                                                                      @RequestParam LocalDate startDate) {
         return service.options(planId, startDate);

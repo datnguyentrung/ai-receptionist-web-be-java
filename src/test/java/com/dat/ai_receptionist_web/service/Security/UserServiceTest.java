@@ -80,7 +80,7 @@ class UserServiceTest {
                 .person(person)
                 .active(true)
                 .build();
-        UserRole userRole = new UserRole(new UserRole.Key(userId, "MANAGER"), user, role);
+        UserRole userRole = new UserRole(new UserRole.Key(UUID.randomUUID(), userId, "MANAGER"), user, role);
         PersonDTO.SimpleResponse personResponse = new PersonDTO.SimpleResponse(
                 personId,
                 "Nguyen Van A",
@@ -97,7 +97,7 @@ class UserServiceTest {
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(userPersonRepository.findAllByUser_UserIdAndActiveTrue(userId)).thenReturn(List.of(userPerson));
         when(personMapper.toSimpleResponse(person)).thenReturn(personResponse);
-        when(userRoleRepository.findAllDetailedByUserId(userId)).thenReturn(List.of(userRole));
+        when(userRoleRepository.findAllDetailedByTenantIdAndUserId(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(userId))).thenReturn(List.of(userRole));
         when(roleMapper.toBriefResponse(role)).thenReturn(roleResponse);
 
         var response = service.get(userId);
@@ -107,7 +107,7 @@ class UserServiceTest {
         assertThat(response.persons()).containsExactly(personResponse);
         assertThat(response.roles()).containsExactly(roleResponse);
         verify(userPersonRepository).findAllByUser_UserIdAndActiveTrue(userId);
-        verify(userRoleRepository).findAllDetailedByUserId(userId);
+        verify(userRoleRepository).findAllDetailedByTenantIdAndUserId(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(userId));
     }
 
     @Test

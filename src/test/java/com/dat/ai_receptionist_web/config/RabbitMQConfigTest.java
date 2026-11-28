@@ -16,7 +16,7 @@ class RabbitMQConfigTest {
     void convertsFaceCheckInCommandWithRequestedAtForRabbitListeners() {
         MessageConverter converter = new RabbitMQConfig().jsonMessageConverter();
         FaceCheckInCommandMessage command = new FaceCheckInCommandMessage(
-                UUID.randomUUID(), UUID.randomUUID(), 0.91f,
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), 0.91f,
                 LocalDateTime.of(2026, 11, 11, 2, 23, 36));
 
         Message message = converter.toMessage(command, new MessageProperties());

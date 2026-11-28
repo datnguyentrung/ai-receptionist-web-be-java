@@ -26,7 +26,9 @@ class UserRoleServiceTest {
             userRepository,
             roleRepository,
             userRoleRepository,
-            mock(UserRoleMapper.class)
+            mock(com.dat.ai_receptionist_web.repository.Core.TenantMembershipRepository.class),
+            mock(UserRoleMapper.class),
+            mock(PlatformOwnerService.class)
     );
 
     @Test
@@ -35,7 +37,7 @@ class UserRoleServiceTest {
         UserRoleRepository.UserRoleRow row = mock(UserRoleRepository.UserRoleRow.class);
         when(row.getUserId()).thenReturn(userId);
         when(row.getRoleCode()).thenReturn("SUPER_ADMIN");
-        when(userRoleRepository.findAllByUserIdIn(Set.of(userId))).thenReturn(List.of(row));
+        when(userRoleRepository.findAllByTenantIdAndUserIdIn(any(), eq(Set.of(userId)))).thenReturn(List.of(row));
 
         int created = service.assignRolesIfMissing(Map.of(userId, Set.of("SUPER_ADMIN")));
 
@@ -50,12 +52,12 @@ class UserRoleServiceTest {
     void assignRolesIfMissingLocksAfterDiffRechecksAndIncrementsOnce() {
         UUID userId = UUID.randomUUID();
         User user = User.builder().userId(userId).phoneNumber("0900000001").build();
-        Role role = new Role("SUPER_ADMIN", "Super Administrator", "Has all permissions", 0);
-        when(userRoleRepository.findAllByUserIdIn(Set.of(userId)))
+        Role role = Role.builder().code("SUPER_ADMIN").name("Super Administrator").description("Has all permissions").permissionVersion(0).build();
+        when(userRoleRepository.findAllByTenantIdAndUserIdIn(any(), eq(Set.of(userId))))
                 .thenReturn(List.of())
                 .thenReturn(List.of());
         when(userRepository.findAllByUserIdInForUpdate(Set.of(userId))).thenReturn(List.of(user));
-        when(roleRepository.findAllById(Set.of("SUPER_ADMIN"))).thenReturn(List.of(role));
+        when(roleRepository.findAllById(any())).thenReturn(List.of(role));
 
         int created = service.assignRolesIfMissing(Map.of(userId, Set.of("super_admin")));
 

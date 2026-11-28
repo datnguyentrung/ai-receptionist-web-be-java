@@ -41,6 +41,8 @@ class AuthSessionServiceTest {
         userPersonMapper = mock(UserPersonMapper.class);
         supabaseStorageService = mock(SupabaseStorageService.class);
         service = new AuthSessionService(sessions, mock(UserRepository.class), userPersons,
+                mock(com.dat.ai_receptionist_web.repository.Core.TenantRepository.class),
+                mock(com.dat.ai_receptionist_web.repository.Core.TenantMembershipRepository.class),
                 mock(AuthSessionMapper.class), userPersonMapper, supabaseStorageService);
         ReflectionTestUtils.setField(service, "refreshTokenValidity", 3600L);
     }
@@ -112,7 +114,7 @@ class AuthSessionServiceTest {
         when(supabaseStorageService.getPublicUrl(objectPath)).thenReturn(publicUrl);
         when(userPersonMapper.toLoginContext(userPerson, publicUrl)).thenReturn(expected);
 
-        assertThat(service.contexts(userId)).containsExactly(expected);
+        assertThat(service.contexts(userId, UUID.randomUUID())).containsExactly(expected);
         verify(supabaseStorageService).getPublicUrl(objectPath);
     }
 }

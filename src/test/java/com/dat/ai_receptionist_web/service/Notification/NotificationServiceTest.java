@@ -92,7 +92,7 @@ class NotificationServiceTest {
 
         UUID userId = UUID.randomUUID();
         User user = User.builder().userId(userId).build();
-        when(userRepository.findUserIdsByRoleCode("SYSTEM_ADMIN")).thenReturn(List.of(userId));
+        when(userRepository.findUserIdsByRoleCode(any(), eq("SYSTEM_ADMIN"))).thenReturn(List.of(userId));
         when(userRepository.findAllById(Set.of(userId))).thenReturn(List.of(user));
         when(notificationRepository.save(any(Notification.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));

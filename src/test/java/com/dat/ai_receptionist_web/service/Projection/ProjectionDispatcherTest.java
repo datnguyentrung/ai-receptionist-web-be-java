@@ -27,7 +27,7 @@ class ProjectionDispatcherTest {
         ProjectionDispatcher dispatcher = new ProjectionDispatcher(List.of(handler));
 
         dispatcher.process(new ProjectionJob(
-                1L, ProjectionType.LEADERBOARD_CONDUCT, "key", "student",
+                1L, java.util.UUID.randomUUID(), ProjectionType.LEADERBOARD_CONDUCT, "key", "student",
                 2026, 3, null, "{}", 1L, 0
         ));
 

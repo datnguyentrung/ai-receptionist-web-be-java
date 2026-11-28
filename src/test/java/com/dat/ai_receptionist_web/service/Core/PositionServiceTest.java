@@ -75,7 +75,7 @@ class PositionServiceTest {
         List<UUID> personIds = List.of(first.getPersonId(), second.getPersonId());
         when(repository.findById(position.getPositionId())).thenReturn(Optional.of(position));
         when(personRepository.findAllById(argThat(ids ->
-                ids.containsAll(personIds) && ids.size() == personIds.size())))
+                ids instanceof java.util.Collection<?> c && c.containsAll(personIds) && c.size() == personIds.size())))
                 .thenReturn(List.of(first, second));
 
         new PositionService(repository, mock(PositionMapper.class), personRepository)

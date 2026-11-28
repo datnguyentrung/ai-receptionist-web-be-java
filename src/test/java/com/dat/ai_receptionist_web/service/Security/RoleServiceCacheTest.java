@@ -37,8 +37,8 @@ class RoleServiceCacheTest {
 
             Role role = role("SYSTEM_ADMIN");
             List<RoleRepository.RolePermissionRow> permissionRows = List.of(permissionRow("SYSTEM_ADMIN"));
-            when(repository.findAll(any(PageRequest.class))).thenReturn(new PageImpl<>(List.of(role)));
-            when(repository.findPermissionsByRoleCodeIn(Set.of("SYSTEM_ADMIN"))).thenReturn(permissionRows);
+            when(repository.findAllByTenantId(any(), any(PageRequest.class))).thenReturn(new PageImpl<>(List.of(role)));
+            when(repository.findPermissionsByTenantIdAndRoleCodeIn(any(), eq(Set.of("SYSTEM_ADMIN")))).thenReturn(permissionRows);
             when(mapper.groupPermissionRowsByRoleCode(permissionRows)).thenReturn(Map.of("SYSTEM_ADMIN", permissionRows));
             when(mapper.toSimpleResponse(role, permissionRows)).thenReturn(simpleResponse(role, List.of(simplePermission())));
 
@@ -48,7 +48,7 @@ class RoleServiceCacheTest {
             assertThat(service.list(pageable).getContent()).hasSize(1);
 
             verify(repository, times(1)).findAll(pageable);
-            verify(repository, times(1)).findPermissionsByRoleCodeIn(Set.of("SYSTEM_ADMIN"));
+            verify(repository, times(1)).findPermissionsByTenantIdAndRoleCodeIn(any(), eq(Set.of("SYSTEM_ADMIN")));
         }
     }
 
@@ -61,8 +61,8 @@ class RoleServiceCacheTest {
 
             Role role = role("SYSTEM_ADMIN");
             List<RoleRepository.RolePermissionRow> permissionRows = List.of(permissionRow("SYSTEM_ADMIN"));
-            when(repository.findAll(any(PageRequest.class))).thenReturn(new PageImpl<>(List.of(role)));
-            when(repository.findPermissionsByRoleCodeIn(Set.of("SYSTEM_ADMIN"))).thenReturn(permissionRows);
+            when(repository.findAllByTenantId(any(), any(PageRequest.class))).thenReturn(new PageImpl<>(List.of(role)));
+            when(repository.findPermissionsByTenantIdAndRoleCodeIn(any(), eq(Set.of("SYSTEM_ADMIN")))).thenReturn(permissionRows);
             when(mapper.groupPermissionRowsByRoleCode(permissionRows)).thenReturn(Map.of("SYSTEM_ADMIN", permissionRows));
             when(mapper.toSimpleResponse(role, permissionRows)).thenReturn(simpleResponse(role, List.of(simplePermission())));
 
@@ -86,8 +86,8 @@ class RoleServiceCacheTest {
 
             Role role = role("SYSTEM_ADMIN");
             List<RoleRepository.RolePermissionRow> permissionRows = List.of(permissionRow("SYSTEM_ADMIN"));
-            when(repository.findAll(any(PageRequest.class))).thenReturn(new PageImpl<>(List.of(role)));
-            when(repository.findPermissionsByRoleCodeIn(Set.of("SYSTEM_ADMIN"))).thenReturn(permissionRows);
+            when(repository.findAllByTenantId(any(), any(PageRequest.class))).thenReturn(new PageImpl<>(List.of(role)));
+            when(repository.findPermissionsByTenantIdAndRoleCodeIn(any(), eq(Set.of("SYSTEM_ADMIN")))).thenReturn(permissionRows);
             when(mapper.groupPermissionRowsByRoleCode(permissionRows)).thenReturn(Map.of("SYSTEM_ADMIN", permissionRows));
             when(repository.save(any(Role.class))).thenAnswer(invocation -> invocation.getArgument(0));
             when(mapper.toSimpleResponse(role, permissionRows)).thenReturn(simpleResponse(role, List.of(simplePermission())));
@@ -158,7 +158,7 @@ class RoleServiceCacheTest {
                 RoleMapper mapper,
                 RolePermissionService rolePermissionService
         ) {
-            return new RoleService(repository, mapper, rolePermissionService);
+            return new RoleService(repository, mapper, rolePermissionService, mock(PlatformOwnerService.class));
         }
     }
 

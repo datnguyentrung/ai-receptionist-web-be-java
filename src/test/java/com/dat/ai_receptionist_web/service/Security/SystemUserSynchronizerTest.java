@@ -31,6 +31,7 @@ class SystemUserSynchronizerTest {
             userRepository,
             personRepository,
             userPersonRepository,
+            mock(com.dat.ai_receptionist_web.repository.Core.TenantMembershipRepository.class),
             userService,
             userRoleService
     );

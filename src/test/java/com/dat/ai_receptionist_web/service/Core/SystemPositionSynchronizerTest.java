@@ -23,10 +23,11 @@ class SystemPositionSynchronizerTest {
 
         assertThat(created).isTrue();
         verify(positionRepository).upsertSystemPosition(
-                SystemPositionSynchronizer.STUDENT_POSITION_ID,
-                "STUDENT",
-                "Học viên",
-                "Student business position");
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq(SystemPositionSynchronizer.STUDENT_POSITION_ID),
+                org.mockito.ArgumentMatchers.eq("STUDENT"),
+                org.mockito.ArgumentMatchers.eq("Học viên"),
+                org.mockito.ArgumentMatchers.eq("Student business position"));
     }
 
     @Test
@@ -38,9 +39,10 @@ class SystemPositionSynchronizerTest {
 
         assertThat(created).isFalse();
         verify(positionRepository).upsertSystemPosition(
-                SystemPositionSynchronizer.STUDENT_POSITION_ID,
-                "STUDENT",
-                "Học viên",
-                "Student business position");
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq(SystemPositionSynchronizer.STUDENT_POSITION_ID),
+                org.mockito.ArgumentMatchers.eq("STUDENT"),
+                org.mockito.ArgumentMatchers.eq("Học viên"),
+                org.mockito.ArgumentMatchers.eq("Student business position"));
     }
 }

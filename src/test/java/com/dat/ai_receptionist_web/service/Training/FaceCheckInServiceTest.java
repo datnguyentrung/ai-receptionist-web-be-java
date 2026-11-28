@@ -252,6 +252,7 @@ class FaceCheckInServiceTest {
                 .createdAt(LocalDateTime.now())
                 .build();
         FaceCheckInCommandMessage payload = new FaceCheckInCommandMessage(
+                UUID.randomUUID(),
                 requestId,
                 personId,
                 confidence,

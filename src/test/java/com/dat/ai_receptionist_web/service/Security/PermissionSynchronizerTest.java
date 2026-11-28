@@ -49,15 +49,15 @@ class PermissionSynchronizerTest {
                 .description("Obsolete")
                 .build();
         when(permissionRepository.findAll()).thenReturn(withObsoletePermission(obsolete));
-        when(rolePermissionRepository.findRoleCodesByPermissionCodeIn(Set.of(obsoleteCode)))
+        when(rolePermissionRepository.findRoleCodesByTenantIdAndPermissionCodeIn(any(), eq(Set.of(obsoleteCode))))
                 .thenReturn(Set.of("SUPER_ADMIN", "SYSTEM_ADMIN"));
         when(permissionRepository.deleteByCodes(Set.of(obsoleteCode))).thenReturn(1);
 
         synchronizer.run(new DefaultApplicationArguments());
 
         verify(rolePermissionRepository).deleteByPermissionCodeIn(Set.of(obsoleteCode));
-        verify(roleRepository).incrementPermissionVersion("SUPER_ADMIN");
-        verify(roleRepository).incrementPermissionVersion("SYSTEM_ADMIN");
+        verify(roleRepository).incrementPermissionVersion(any(), eq("SUPER_ADMIN"));
+        verify(roleRepository).incrementPermissionVersion(any(), eq("SYSTEM_ADMIN"));
         verify(permissionRepository).deleteByCodes(Set.of(obsoleteCode));
     }
 

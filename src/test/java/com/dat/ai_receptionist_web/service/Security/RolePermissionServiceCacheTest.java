@@ -40,7 +40,7 @@ class RolePermissionServiceCacheTest {
             RolePermissionMapper mapper = context.getBean(RolePermissionMapper.class);
             RolePermissionService service = context.getBean(RolePermissionService.class);
 
-            Role role = new Role("GUARDIAN", "Guardian", "Guardian role", 1);
+            Role role = new Role(java.util.UUID.randomUUID(), "GUARDIAN", "Guardian", "Guardian role", 1);
             Permission permission = Permission.builder()
                     .permissionId(1)
                     .code("STUDENT_ENROLLMENT_READ")
@@ -49,12 +49,12 @@ class RolePermissionServiceCacheTest {
                     .description("Student Enrollment Read")
                     .build();
             RolePermission rolePermission = new RolePermission(
-                    new RolePermission.Key(role.getCode(), permission.getPermissionId()),
+                    new RolePermission.Key(role.getTenantId(), role.getCode(), permission.getPermissionId()),
                     role,
                     permission
             );
 
-            when(roleRepository.findById("GUARDIAN")).thenReturn(Optional.of(role));
+            when(roleRepository.findById(any(Role.Key.class))).thenReturn(Optional.of(role));
             when(permissionRepository.findById(1)).thenReturn(Optional.of(permission));
             when(rolePermissionRepository.save(any(RolePermission.class))).thenReturn(rolePermission);
             when(mapper.toResponse(any(RolePermission.class)))
@@ -105,7 +105,8 @@ class RolePermissionServiceCacheTest {
                     roleRepository,
                     permissionRepository,
                     rolePermissionRepository,
-                    rolePermissionMapper
+                    rolePermissionMapper,
+                    mock(PlatformOwnerService.class)
             );
         }
     }

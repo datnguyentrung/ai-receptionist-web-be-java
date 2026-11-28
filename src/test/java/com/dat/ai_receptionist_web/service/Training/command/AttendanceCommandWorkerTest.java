@@ -32,6 +32,7 @@ class AttendanceCommandWorkerTest {
     void unexpectedFailureMarksCommandFailedInsteadOfLeavingItProcessing() {
         UUID requestId = UUID.randomUUID();
         SessionAttendanceCommandMessage message = new SessionAttendanceCommandMessage(
+                UUID.randomUUID(),
                 requestId,
                 AttendanceCommandType.SESSION_ATTENDANCE_EVALUATION_UPDATE,
                 "{}"
@@ -55,7 +56,7 @@ class AttendanceCommandWorkerTest {
         UUID requestId = UUID.randomUUID();
         UUID personId = UUID.randomUUID();
         FaceCheckInCommandMessage message = new FaceCheckInCommandMessage(
-                requestId, personId, 0.91f, java.time.LocalDateTime.now());
+                UUID.randomUUID(), requestId, personId, 0.91f, java.time.LocalDateTime.now());
         when(faceCheckInService.processQueuedCheckIn(
                 requestId, personId, message.confidence(), message.requestedAt()))
                 .thenThrow(new IllegalStateException("transaction failed"));
@@ -77,7 +78,7 @@ class AttendanceCommandWorkerTest {
     void terminalFaceCheckInCommandIsIgnoredWithoutChangingAttendance() {
         UUID requestId = UUID.randomUUID();
         FaceCheckInCommandMessage message = new FaceCheckInCommandMessage(
-                requestId, UUID.randomUUID(), 0.91f, java.time.LocalDateTime.now());
+                UUID.randomUUID(), requestId, UUID.randomUUID(), 0.91f, java.time.LocalDateTime.now());
         when(store.markProcessing(requestId)).thenReturn(false);
 
         worker.handleFaceCheckIn(message);

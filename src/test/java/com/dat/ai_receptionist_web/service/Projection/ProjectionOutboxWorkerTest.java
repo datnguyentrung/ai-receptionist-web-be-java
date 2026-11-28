@@ -21,7 +21,7 @@ class ProjectionOutboxWorkerTest {
         ProjectionDispatcher dispatcher = mock(ProjectionDispatcher.class);
         ProjectionRetryPolicy retryPolicy = new ProjectionRetryPolicy();
         ProjectionJob job = new ProjectionJob(
-                7L, ProjectionType.LEADERBOARD_CONDUCT, "conduct-key", "VQ_A",
+                7L, java.util.UUID.randomUUID(), ProjectionType.LEADERBOARD_CONDUCT, "conduct-key", "VQ_A",
                 2026, 3, null, "{}", 5L, 0
         );
         when(outboxService.claimReadyJobs(anyInt(), anyString())).thenReturn(List.of(job));

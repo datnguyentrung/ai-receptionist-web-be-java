@@ -47,6 +47,7 @@ public class LoginRes {
     public record TenantRes(
             UUID tenantId,
             String code,
+            String path,
             String name,
             TenantStatus status
     ) {

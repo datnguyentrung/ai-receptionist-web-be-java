@@ -10,6 +10,9 @@ import java.util.UUID;
 
 public interface TenantRepository extends JpaRepository<Tenant, UUID> {
     Optional<Tenant> findByCode(String code);
+    Optional<Tenant> findByPath(String path);
     boolean existsByCode(String code);
+    boolean existsByPath(String path);
+    boolean existsByPathAndTenantIdNot(String path, UUID tenantId);
     List<Tenant> findAllByStatusOrderByNameAsc(TenantStatus status);
 }

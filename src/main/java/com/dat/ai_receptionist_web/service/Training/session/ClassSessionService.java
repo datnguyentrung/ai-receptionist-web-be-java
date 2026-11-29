@@ -30,7 +30,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -48,8 +47,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class ClassSessionService {
-    private static final long MAX_CALENDAR_RANGE_DAYS = 42;
-
     private final ClassSessionRepository repository;
     private final ClassSessionMapper mapper;
     private final CourseRepository courseRepository;
@@ -349,11 +346,6 @@ public class ClassSessionService {
         if (fromDate.isAfter(toDate)) {
             throw new ApiException(GeneralErrorCode.INVALID_REQUEST_PARAMETER,
                     "fromDate must be before or equal to toDate");
-        }
-        long rangeDays = ChronoUnit.DAYS.between(fromDate, toDate);
-        if (rangeDays > MAX_CALENDAR_RANGE_DAYS) {
-            throw new ApiException(GeneralErrorCode.INVALID_REQUEST_PARAMETER,
-                    "Calendar range must not exceed " + MAX_CALENDAR_RANGE_DAYS + " days");
         }
     }
 

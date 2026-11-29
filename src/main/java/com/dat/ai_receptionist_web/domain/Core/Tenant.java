@@ -22,7 +22,8 @@ import java.util.UUID;
 @Entity
 @EntityListeners(AuditingEntityListener.class)
 @Table(name = "tenant", schema = "core", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_tenant_code", columnNames = "code")
+        @UniqueConstraint(name = "uk_tenant_code", columnNames = "code"),
+        @UniqueConstraint(name = "uk_tenant_path", columnNames = "path")
 })
 public class Tenant {
     @Id
@@ -33,6 +34,9 @@ public class Tenant {
 
     @Column(name = "code", nullable = false, length = 50)
     private String code;
+
+    @Column(name = "path", nullable = false, length = 100)
+    private String path;
 
     @Column(name = "name", nullable = false, length = 150)
     private String name;

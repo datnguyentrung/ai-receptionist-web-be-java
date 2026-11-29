@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.controller.Core;
 
+import com.dat.ai_receptionist_web.service.Core.TenantPathCacheService;
+import com.dat.ai_receptionist_web.service.Core.TenantPathService;
 import com.dat.ai_receptionist_web.service.Core.TenantProvisioningService;
 import com.dat.ai_receptionist_web.service.Security.PlatformOwnerService;
 import jakarta.validation.Valid;
@@ -16,6 +18,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PlatformTenantController {
     private final TenantProvisioningService provisioningService;
+    private final TenantPathService tenantPathService;
     private final PlatformOwnerService platformOwnerService;
 
     @PostMapping
@@ -31,13 +34,29 @@ public class PlatformTenantController {
                     com.dat.ai_receptionist_web.error.code.SecurityErrorCode.ACCESS_DENIED,
                     "SYSTEM_ADMIN role is required in the active tenant");
         }
-        return provisioningService.provisionTenant(request.code(), request.name(), request.initialAdminUserId());
+        return provisioningService.provisionTenant(request.code(), request.path(), request.name(), request.initialAdminUserId());
+    }
+
+    @PatchMapping("/{tenantId}/path")
+    @PreAuthorize("hasAuthority('TENANT_UPDATE')")
+    public TenantPathCacheService.PublicTenantDto updatePath(
+            @PathVariable UUID tenantId,
+            @Valid @RequestBody UpdateTenantPathRequest request
+    ) {
+        platformOwnerService.requirePlatformOwner();
+        return tenantPathService.updateTenantPath(tenantId, request.path());
     }
 
     public record CreateTenantRequest(
             @NotBlank String code,
+            @NotBlank String path,
             @NotBlank String name,
             @NotNull UUID initialAdminUserId
+    ) {
+    }
+
+    public record UpdateTenantPathRequest(
+            @NotBlank String path
     ) {
     }
 }

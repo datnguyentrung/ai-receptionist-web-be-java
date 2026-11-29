@@ -227,13 +227,18 @@ class ClassSessionServiceTest {
     }
 
     @Test
-    void calendarRejectsRangeOverMaximum() {
-        assertThatThrownBy(() -> service.getCalendar(
-                LocalDate.of(2026, 9, 1),
-                LocalDate.of(2026, 10, 14)))
-                .isInstanceOfSatisfying(ApiException.class, exception ->
-                        assertThat(exception.getErrorCode()).isEqualTo(GeneralErrorCode.INVALID_REQUEST_PARAMETER));
-        verifyNoInteractions(repository);
+    void calendarAllowsLongDateRange() {
+        LocalDate fromDate = LocalDate.of(2026, 9, 1);
+        LocalDate toDate = LocalDate.of(2027, 1, 1);
+        AccessContext context = unrestrictedContext();
+
+        when(accessContextResolver.current()).thenReturn(context);
+        when(accessPolicy.resolveReadScope(context))
+                .thenReturn(new TrainingAccessScope(true, false, false, false, false));
+        when(repository.findCalendarSessions(fromDate, toDate, context.activePersonId(), true))
+                .thenReturn(List.of());
+
+        assertThat(service.getCalendar(fromDate, toDate)).isEmpty();
     }
 
     private static AccessContext unrestrictedContext() {

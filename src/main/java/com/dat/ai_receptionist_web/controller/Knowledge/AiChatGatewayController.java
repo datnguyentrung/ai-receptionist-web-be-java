@@ -3,6 +3,7 @@ package com.dat.ai_receptionist_web.controller.Knowledge;
 import com.dat.ai_receptionist_web.client.PythonAiGatewayClient;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -21,6 +22,24 @@ import java.util.Map;
 public class AiChatGatewayController {
 
     private final PythonAiGatewayClient gatewayClient;
+
+    @PostMapping(value = "/chat", produces = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<String> chat(@RequestBody Map<String, Object> body) {
+        return gatewayClient.forwardJson(HttpMethod.POST, "/api/v1/agent/chat", body);
+    }
+
+    @PostMapping(value = "/chat/actions", produces = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<String> action(@RequestBody Map<String, Object> body) {
+        return gatewayClient.forwardJson(HttpMethod.POST, "/api/v1/agent/actions", body);
+    }
+
+    @GetMapping(value = "/a2ui/catalog/manifest", produces = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<String> catalogManifest() {
+        return gatewayClient.forwardJson(HttpMethod.GET, "/api/v1/agent/a2ui/catalog/manifest", null);
+    }
 
     @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @PreAuthorize("isAuthenticated()")

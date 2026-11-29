@@ -37,12 +37,17 @@ public class TenantProvisioningService {
     private final UserRoleRepository userRoleRepository;
     private final RolePermissionService rolePermissionService;
     private final com.dat.ai_receptionist_web.service.Security.PlatformOwnerService platformOwnerService;
+    private final TenantPathService tenantPathService;
 
     @Transactional
-    public TenantProvisionResult provisionTenant(String code, String name, UUID initialAdminUserId) {
+    public TenantProvisionResult provisionTenant(String code, String path, String name, UUID initialAdminUserId) {
         String normalizedCode = code.trim().toUpperCase(Locale.ROOT);
         if (tenantRepository.existsByCode(normalizedCode)) {
             throw new ApiException(SecurityErrorCode.TENANT_ALREADY_EXISTS);
+        }
+        String normalizedPath = tenantPathService.normalizeAndValidate(path);
+        if (tenantRepository.existsByPath(normalizedPath)) {
+            throw new ApiException(SecurityErrorCode.TENANT_ALREADY_EXISTS, "Tenant path already exists");
         }
 
         User adminUser = userRepository.findById(initialAdminUserId)
@@ -50,6 +55,7 @@ public class TenantProvisioningService {
 
         Tenant tenant = tenantRepository.save(Tenant.builder()
                 .code(normalizedCode)
+                .path(normalizedPath)
                 .name(name.trim())
                 .status(TenantStatus.ACTIVE)
                 .build());
@@ -134,9 +140,26 @@ public class TenantProvisioningService {
             });
         });
 
-        return new TenantProvisionResult(tenant.getTenantId(), tenant.getCode(), tenant.getName(), tenant.getStatus());
+        tenantPathService.syncCacheAfterCommit(
+                null,
+                tenant.getPath(),
+                new TenantPathCacheService.PublicTenantDto(
+                        tenant.getTenantId(),
+                        tenant.getPath(),
+                        tenant.getName(),
+                        tenant.getStatus()
+                )
+        );
+
+        return new TenantProvisionResult(
+                tenant.getTenantId(),
+                tenant.getCode(),
+                tenant.getPath(),
+                tenant.getName(),
+                tenant.getStatus()
+        );
     }
 
-    public record TenantProvisionResult(UUID tenantId, String code, String name, TenantStatus status) {
+    public record TenantProvisionResult(UUID tenantId, String code, String path, String name, TenantStatus status) {
     }
 }

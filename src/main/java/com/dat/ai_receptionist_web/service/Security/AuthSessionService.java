@@ -229,6 +229,7 @@ public class AuthSessionService {
         return new LoginRes.TenantRes(
                 tenant.getTenantId(),
                 tenant.getCode(),
+                tenant.getPath(),
                 tenant.getName(),
                 tenant.getStatus()
         );

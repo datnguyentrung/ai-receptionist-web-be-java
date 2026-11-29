@@ -93,6 +93,28 @@ public class PythonAiGatewayClient {
         }
     }
 
+    public ResponseEntity<String> forwardGuestJson(
+            HttpMethod method, String path, Object body, UUID tenantId, String guestUserId
+    ) {
+        requireConfigured();
+        RestClient.RequestBodySpec spec = restClient.method(method)
+                .uri(path)
+                .headers(headers -> applyTrustedContextHeaders(headers, tenantId, guestUserId))
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON);
+        if (body != null) spec.body(body);
+        try {
+            return spec.retrieve().toEntity(String.class);
+        } catch (RestClientResponseException exception) {
+            MediaType contentType = exception.getResponseHeaders() == null
+                    ? MediaType.APPLICATION_JSON
+                    : exception.getResponseHeaders().getContentType();
+            return ResponseEntity.status(exception.getStatusCode())
+                    .contentType(contentType == null ? MediaType.APPLICATION_JSON : contentType)
+                    .body(exception.getResponseBodyAsString());
+        }
+    }
+
     public ResponseEntity<String> forwardDocument(
             String path, String scopeKey, String title, MultipartFile file
     ) throws IOException {

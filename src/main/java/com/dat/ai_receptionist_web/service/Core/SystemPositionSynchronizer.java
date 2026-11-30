@@ -9,6 +9,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 /** Ensures system-owned business positions are restored after data resets. */
@@ -22,25 +23,49 @@ public class SystemPositionSynchronizer implements ApplicationRunner {
     private static final String STUDENT_NAME = "Học viên";
     private static final String STUDENT_DESCRIPTION = "Student business position";
 
+    static final UUID SYSTEM_ADMIN_POSITION_ID = UUID.fromString("00000000-0000-0000-0000-000000090001");
+    static final String SYSTEM_ADMIN_CODE = "SYSTEM_ADMIN";
+    private static final String SYSTEM_ADMIN_NAME = "Quản trị viên Hệ thống";
+    private static final String SYSTEM_ADMIN_DESCRIPTION = "System administrator business position";
+
+    static final UUID SUPER_ADMIN_POSITION_ID = UUID.fromString("00000000-0000-0000-0000-000000090002");
+    static final String SUPER_ADMIN_CODE = "SUPER_ADMIN";
+    private static final String SUPER_ADMIN_NAME = "Siêu quản trị viên";
+    private static final String SUPER_ADMIN_DESCRIPTION = "Super administrator business position";
+
+    private record SystemPositionSpec(UUID id, String code, String name, String description) {}
+
+    private static final List<SystemPositionSpec> SYSTEM_POSITIONS = List.of(
+            new SystemPositionSpec(STUDENT_POSITION_ID, STUDENT_CODE, STUDENT_NAME, STUDENT_DESCRIPTION),
+            new SystemPositionSpec(SYSTEM_ADMIN_POSITION_ID, SYSTEM_ADMIN_CODE, SYSTEM_ADMIN_NAME, SYSTEM_ADMIN_DESCRIPTION),
+            new SystemPositionSpec(SUPER_ADMIN_POSITION_ID, SUPER_ADMIN_CODE, SUPER_ADMIN_NAME, SUPER_ADMIN_DESCRIPTION)
+    );
+
     private final PositionRepository positionRepository;
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        boolean created = com.dat.ai_receptionist_web.context.TenantContext.runWithTenant(
+        int createdCount = com.dat.ai_receptionist_web.context.TenantContext.runWithTenant(
                 com.dat.ai_receptionist_web.context.TenantContext.DEFAULT_TENANT_ID,
-                this::syncStudentPosition);
-        log.info("System position sync completed: studentCreated={}", created);
+                this::syncSystemPositions);
+        log.info("System position sync completed: total={}, created={}", SYSTEM_POSITIONS.size(), createdCount);
     }
 
-    boolean syncStudentPosition() {
-        boolean created = positionRepository.findByCodeIgnoreCase(STUDENT_CODE).isEmpty();
-        positionRepository.upsertSystemPosition(
-                STUDENT_POSITION_ID,
-                com.dat.ai_receptionist_web.context.TenantContext.requireTenantId(),
-                STUDENT_CODE,
-                STUDENT_NAME,
-                STUDENT_DESCRIPTION);
-        return created;
+    int syncSystemPositions() {
+        UUID tenantId = com.dat.ai_receptionist_web.context.TenantContext.requireTenantId();
+        int createdCount = 0;
+        for (SystemPositionSpec spec : SYSTEM_POSITIONS) {
+            if (positionRepository.findByCodeIgnoreCase(spec.code()).isEmpty()) {
+                createdCount++;
+            }
+            positionRepository.upsertSystemPosition(
+                    spec.id(),
+                    tenantId,
+                    spec.code(),
+                    spec.name(),
+                    spec.description());
+        }
+        return createdCount;
     }
 }

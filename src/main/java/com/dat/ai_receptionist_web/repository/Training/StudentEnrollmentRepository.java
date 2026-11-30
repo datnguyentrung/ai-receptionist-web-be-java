@@ -258,4 +258,60 @@ public interface StudentEnrollmentRepository extends JpaRepository<StudentEnroll
             @Param("dependents") boolean dependents,
             @Param("assignedCourses") boolean assignedCourses
     );
+
+    /** Only roster fields; no enrollment, schedule or person entity graph is hydrated. */
+    interface CourseStudentBrief {
+        UUID getPersonId();
+        String getFullName();
+        String getPersonCode();
+        com.dat.ai_receptionist_web.enums.Core.Belt getCurrentBelt();
+        com.dat.ai_receptionist_web.enums.Core.PersonStatus getStatus();
+        String getFaceImagePath();
+    }
+
+    @Query("""
+        select distinct student.personId as personId, student.fullName as fullName,
+            student.personCode as personCode, student.currentBelt as currentBelt,
+            student.status as status, student.faceImagePath as faceImagePath
+        from StudentEnrollment e
+        join e.studentPerson student
+        join e.schedules link
+        join link.courseSchedule schedule
+        where schedule.course.courseId = :courseId
+          and e.status = com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus.ACTIVE
+          and e.startDate <= :onDate and e.endDate >= :onDate
+          and link.status = com.dat.ai_receptionist_web.enums.Training.EnrollmentScheduleStatus.ACTIVE
+          and (link.effectiveFrom is null or link.effectiveFrom <= :onDate)
+          and (link.effectiveTo is null or link.effectiveTo >= :onDate)
+          and (
+              :unrestricted = true
+              or (:self = true and student.personId = :activePersonId)
+              or (:dependents = true and exists (
+                  select 1 from UserPerson up
+                  where up.user.userId = :userId and up.person.personId = student.personId
+                    and up.relationshipType = com.dat.ai_receptionist_web.enums.Security.RelationshipType.GUARDIAN
+                    and up.active = true
+              ))
+              or (:assignedCourses = true and exists (
+                  select 1 from CourseStaffAssignment csa
+                  where csa.staffPerson.personId = :activePersonId
+                    and csa.courseSchedule.course.courseId = :courseId
+                    and csa.startDate <= :onDate
+                    and (csa.endDate is null or csa.endDate >= :onDate)
+                    and csa.assignmentStatus in (
+                        com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ACTIVE,
+                        com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ENDED)
+              ))
+          )
+        order by student.fullName, student.personId
+        """)
+    List<CourseStudentBrief> findAccessibleStudentPersonsByCourseId(
+            @Param("courseId") UUID courseId,
+            @Param("onDate") LocalDate onDate,
+            @Param("userId") UUID userId,
+            @Param("activePersonId") UUID activePersonId,
+            @Param("unrestricted") boolean unrestricted,
+            @Param("self") boolean self,
+            @Param("dependents") boolean dependents,
+            @Param("assignedCourses") boolean assignedCourses);
 }

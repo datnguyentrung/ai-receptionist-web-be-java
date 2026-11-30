@@ -6,6 +6,7 @@ import com.dat.ai_receptionist_web.domain.Core.UserPerson;
 import com.dat.ai_receptionist_web.domain.Security.User;
 import com.dat.ai_receptionist_web.enums.Security.RelationshipType;
 import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
+import com.dat.ai_receptionist_web.repository.Core.PositionRepository;
 import com.dat.ai_receptionist_web.repository.Core.UserPersonRepository;
 import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ class SystemUserSynchronizerTest {
     private final BootstrapUserProperties properties = new BootstrapUserProperties();
     private final UserRepository userRepository = mock(UserRepository.class);
     private final PersonRepository personRepository = mock(PersonRepository.class);
+    private final PositionRepository positionRepository = mock(PositionRepository.class);
     private final UserPersonRepository userPersonRepository = mock(UserPersonRepository.class);
     private final UserService userService = mock(UserService.class);
     private final UserRoleService userRoleService = mock(UserRoleService.class);
@@ -30,6 +32,7 @@ class SystemUserSynchronizerTest {
             properties,
             userRepository,
             personRepository,
+            positionRepository,
             userPersonRepository,
             mock(com.dat.ai_receptionist_web.repository.Core.TenantMembershipRepository.class),
             userService,

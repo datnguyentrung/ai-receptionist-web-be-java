@@ -82,7 +82,9 @@ public class RolePermissionService {
     @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public RolePermissionDTO.Response replace(String roleCode, Set<String> requestedCodes) {
         rejectSystemAdminPermissionMutation(roleCode);
-        if (requestedCodes != null && requestedCodes.stream()
+        boolean isSystemAdminRole = roleCode != null
+                && PlatformOwnerService.SYSTEM_ADMIN_ROLE_CODE.equalsIgnoreCase(roleCode.trim());
+        if (!isSystemAdminRole && requestedCodes != null && requestedCodes.stream()
                 .filter(Objects::nonNull)
                 .map(c -> c.trim().toUpperCase(Locale.ROOT))
                 .anyMatch(PermissionDefinition.TENANT_ADMIN_CODES::contains)) {
@@ -97,8 +99,8 @@ public class RolePermissionService {
     }
 
     private void rejectSystemAdminPermissionMutation(String roleCode) {
-        if (roleCode != null && PlatformOwnerService.SYSTEM_ADMIN_ROLE_CODE.equalsIgnoreCase(roleCode.trim())) {
-            throw new ApiException(SecurityErrorCode.ACCESS_DENIED, "SYSTEM_ADMIN permissions are system-managed");
+        if (roleCode != null && "SUPER_ADMIN".equalsIgnoreCase(roleCode.trim())) {
+            throw new ApiException(SecurityErrorCode.ACCESS_DENIED, "SUPER_ADMIN permissions are system-managed");
         }
     }
 
@@ -228,6 +230,19 @@ public class RolePermissionService {
         }
 
         return new BulkSyncResult(added, removed);
+    }
+
+    /** Called inside the tenant context; each tenant receives its own transaction and cache eviction. */
+    @Transactional
+    @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
+    public BulkSyncResult syncSystemAdminIfPresent(Set<String> permissionCodes) {
+        UUID tenantId = TenantContext.requireTenantId();
+        String roleCode = PlatformOwnerService.SYSTEM_ADMIN_ROLE_CODE;
+        if (!roleRepository.existsByTenantIdAndCode(tenantId, roleCode)) {
+            return new BulkSyncResult(0, 0);
+        }
+        SyncResult result = replaceInternal(roleCode, permissionCodes);
+        return new BulkSyncResult(result.addedCount(), result.removedCount());
     }
 
     private RolePermission find(String roleCode, Integer permissionId) {

@@ -39,7 +39,9 @@ public final class TrainingPlanAccessRuleDTO {
             UUID trainingPlanId,
             UUID targetCourseId,
             String targetCourseName,
-            SessionType sessionType
+            SessionType sessionType,
+            TrainingPlanDTO.SimpleResponse trainingPlan,
+            CourseDTO.BriefResponse targetCourse
     ) {
     }
 

@@ -13,7 +13,7 @@ import java.util.UUID;
 @Component
 public class WalletAccessPolicy {
     public boolean isFinanceStaff(AccessContext context) {
-        return context.hasRole(SystemRoleDefinition.SUPER_ADMIN.getCode())
+        return context.hasUnrestrictedRole()
                 || context.hasRole(SystemRoleDefinition.FINANCE_STAFF.getCode());
     }
 

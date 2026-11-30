@@ -78,6 +78,7 @@ class StudentEnrollmentServiceTest {
 
         StudentEnrollmentService service = new StudentEnrollmentService(
                 enrollmentRepository,
+                mock(com.dat.ai_receptionist_web.service.Core.PersonFaceImageUrlResolver.class),
                 enrollmentMapper,
                 mock(PersonRepository.class),
                 mock(CoursePurchaseRepository.class),

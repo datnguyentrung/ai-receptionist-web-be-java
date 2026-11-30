@@ -1,5 +1,6 @@
 package com.dat.ai_receptionist_web.controller.Training;
 
+import com.dat.ai_receptionist_web.dto.Core.PersonDTO;
 import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.dto.Training.StudentEnrollmentDTO;
 import com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -42,6 +44,12 @@ public class StudentEnrollmentController {
             Pageable pageable
     ) {
         return service.list(fromDate, toDate, courseId, studentPersonId, status, search, pageable);
+    }
+
+    @GetMapping("/course/{courseId}/students")
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).STUDENT_ENROLLMENT_READ.getCode())")
+    public List<PersonDTO.BriefResponse> getByCourseId(@PathVariable UUID courseId) {
+        return service.getStudentPersonsByCourseId(courseId);
     }
 
     @GetMapping("/{id}")

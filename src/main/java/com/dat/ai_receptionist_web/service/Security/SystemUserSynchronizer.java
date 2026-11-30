@@ -3,6 +3,7 @@ package com.dat.ai_receptionist_web.service.Security;
 import com.dat.ai_receptionist_web.config.BootstrapUserProperties;
 import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Core.Person;
+import com.dat.ai_receptionist_web.domain.Core.Position;
 import com.dat.ai_receptionist_web.domain.Core.TenantMembership;
 import com.dat.ai_receptionist_web.domain.Core.UserPerson;
 import com.dat.ai_receptionist_web.domain.Security.User;
@@ -11,6 +12,7 @@ import com.dat.ai_receptionist_web.enums.Core.PersonStatus;
 import com.dat.ai_receptionist_web.enums.Core.TenantMembershipStatus;
 import com.dat.ai_receptionist_web.enums.Security.RelationshipType;
 import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
+import com.dat.ai_receptionist_web.repository.Core.PositionRepository;
 import com.dat.ai_receptionist_web.repository.Core.TenantMembershipRepository;
 import com.dat.ai_receptionist_web.repository.Core.UserPersonRepository;
 import com.dat.ai_receptionist_web.repository.Security.UserRepository;
@@ -37,6 +39,7 @@ public class SystemUserSynchronizer implements ApplicationRunner {
     private final BootstrapUserProperties bootstrapUserProperties;
     private final UserRepository userRepository;
     private final PersonRepository personRepository;
+    private final PositionRepository positionRepository;
     private final UserPersonRepository userPersonRepository;
     private final TenantMembershipRepository tenantMembershipRepository;
     private final UserService userService;
@@ -110,10 +113,17 @@ public class SystemUserSynchronizer implements ApplicationRunner {
 
         int personsCreated = 0;
         for (BootstrapDefinition definition : definitions) {
-            if (!personsByCode.containsKey(definition.personCode())) {
+            Person existingPerson = personsByCode.get(definition.personCode());
+            if (existingPerson == null) {
                 Person person = createSystemPerson(definition);
                 personsByCode.put(definition.personCode(), person);
                 personsCreated++;
+            } else if (existingPerson.getPosition() == null) {
+                resolveSystemPosition(definition.roleCode())
+                        .ifPresent(position -> {
+                            existingPerson.setPosition(position);
+                            personRepository.save(existingPerson);
+                        });
             }
         }
 
@@ -204,6 +214,13 @@ public class SystemUserSynchronizer implements ApplicationRunner {
         return userRoleService.assignRolesIfMissing(desiredRoleCodesByUser);
     }
 
+    private Optional<Position> resolveSystemPosition(String roleCode) {
+        if (roleCode == null || roleCode.isBlank()) {
+            return Optional.empty();
+        }
+        return positionRepository.findByCodeIgnoreCase(roleCode);
+    }
+
     /**
      * Tác dụng: Thực hiện logic createSystemPerson của lớp hiện tại.
      * Input: Nhận BootstrapDefinition definition từ caller hoặc request.
@@ -218,6 +235,7 @@ public class SystemUserSynchronizer implements ApplicationRunner {
                 .personCode(definition.personCode())
                 .currentBelt(Belt.C10)
                 .status(PersonStatus.ACTIVE)
+                .position(resolveSystemPosition(definition.roleCode()).orElse(null))
                 .startDate(LocalDate.now())
                 .build());
     }

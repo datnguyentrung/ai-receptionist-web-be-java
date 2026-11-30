@@ -1,6 +1,8 @@
 package com.dat.ai_receptionist_web.service.Training;
 
 import com.dat.ai_receptionist_web.dto.PageResponse;
+import com.dat.ai_receptionist_web.dto.Core.PersonDTO;
+import com.dat.ai_receptionist_web.service.Core.PersonFaceImageUrlResolver;
 import com.dat.ai_receptionist_web.dto.Training.StudentEnrollmentDTO;
 import com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus;
 import com.dat.ai_receptionist_web.error.ApiException;
@@ -26,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.UUID;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -37,6 +40,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class StudentEnrollmentService {
     private final StudentEnrollmentRepository repository;
+    private final PersonFaceImageUrlResolver faceImageUrlResolver;
     private final StudentEnrollmentMapper mapper;
     private final PersonRepository personRepository;
     private final CoursePurchaseRepository coursePurchaseRepository;
@@ -47,6 +51,20 @@ public class StudentEnrollmentService {
     private final CurrentAccessContextResolver currentAccessContextResolver;
     private final StudentEnrollmentAccessPolicy accessPolicy;
     private final CourseScheduleLearningProgressService courseScheduleLearningProgressService;
+
+    @Transactional(readOnly = true)
+    public List<PersonDTO.BriefResponse> getStudentPersonsByCourseId(UUID courseId) {
+        AccessContext context = currentAccessContextResolver.current();
+        TrainingAccessScope scope = accessPolicy.resolveReadScope(context);
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        return repository.findAccessibleStudentPersonsByCourseId(courseId, today,
+                        context.userId(), context.activePersonId(), scope.unrestricted(),
+                        scope.self(), scope.dependents(), scope.assignedCourses()).stream()
+                .map(person -> new PersonDTO.BriefResponse(person.getPersonId(), person.getFullName(),
+                        person.getPersonCode(), person.getCurrentBelt(), person.getStatus(),
+                        faceImageUrlResolver.resolve(person.getPersonId(), person.getFaceImagePath())))
+                .toList();
+    }
 
     @Transactional(readOnly = true)
     public PageResponse<StudentEnrollmentDTO.SimpleResponse> list(

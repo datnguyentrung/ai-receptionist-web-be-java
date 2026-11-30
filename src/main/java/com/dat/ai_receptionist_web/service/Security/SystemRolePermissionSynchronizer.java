@@ -8,7 +8,6 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -44,24 +43,8 @@ public class SystemRolePermissionSynchronizer implements ApplicationRunner {
             PermissionDefinition.WALLET_TOP_UP_DIRECT_CREATE.getCode()
     );
 
-    private static final Set<String> SYSTEM_ADMIN_EXCLUDED_PERMISSIONS = Set.of(
-            PermissionDefinition.WALLET_READ.getCode(),
-            PermissionDefinition.WALLET_CREATE.getCode(),
-            PermissionDefinition.WALLET_UPDATE.getCode(),
-            PermissionDefinition.WALLET_DELETE.getCode(),
-            PermissionDefinition.WALLET_TRANSACTION_READ.getCode(),
-            PermissionDefinition.WALLET_TRANSACTION_CREATE.getCode(),
-            PermissionDefinition.WALLET_TRANSACTION_UPDATE.getCode(),
-            PermissionDefinition.WALLET_TRANSACTION_DELETE.getCode(),
-            PermissionDefinition.WALLET_TOP_UP_CREATE.getCode(),
-            PermissionDefinition.WALLET_TOP_UP_REQUEST_READ.getCode(),
-            PermissionDefinition.WALLET_TOP_UP_REQUEST_CREATE.getCode(),
-            PermissionDefinition.WALLET_TOP_UP_REVIEW.getCode(),
-            PermissionDefinition.WALLET_TOP_UP_DIRECT_CREATE.getCode(),
-            PermissionDefinition.WALLET_REFUND_CREATE.getCode()
-    );
-
     private final RolePermissionService rolePermissionService;
+    private final com.dat.ai_receptionist_web.repository.Core.TenantRepository tenantRepository;
 
     /**
      * Tác dụng: Chạy tác vụ khởi động hoặc đồng bộ dữ liệu theo ngữ cảnh của lớp.
@@ -69,7 +52,6 @@ public class SystemRolePermissionSynchronizer implements ApplicationRunner {
      * Output: Không trả về dữ liệu; cập nhật trạng thái hoặc ném lỗi khi xử lý thất bại.
      */
     @Override
-    @Transactional
     public void run(ApplicationArguments args) {
         Map<String, Set<String>> desiredByRole = Arrays.stream(SystemRoleDefinition.values())
                 .collect(Collectors.toMap(
@@ -85,6 +67,16 @@ public class SystemRolePermissionSynchronizer implements ApplicationRunner {
                 com.dat.ai_receptionist_web.context.TenantContext.runWithTenant(
                         com.dat.ai_receptionist_web.context.TenantContext.DEFAULT_TENANT_ID,
                         () -> rolePermissionService.replaceAllInternal(desiredByRole));
+
+        Set<String> systemAdminPermissions = getPermissionsForRole(SystemRoleDefinition.SYSTEM_ADMIN);
+        for (var tenant : tenantRepository.findAll()) {
+            if (com.dat.ai_receptionist_web.context.TenantContext.DEFAULT_TENANT_ID.equals(tenant.getTenantId())) continue;
+            var tenantResult = com.dat.ai_receptionist_web.context.TenantContext.runWithTenant(
+                    tenant.getTenantId(),
+                    () -> rolePermissionService.syncSystemAdminIfPresent(systemAdminPermissions));
+            log.info("SYSTEM_ADMIN permission sync tenant={} added={} removed={}",
+                    tenant.getTenantId(), tenantResult.addedCount(), tenantResult.removedCount());
+        }
 
         log.info(
                 "System role-permission sync completed: roles={}, added={}, removed={}",
@@ -103,16 +95,10 @@ public class SystemRolePermissionSynchronizer implements ApplicationRunner {
         }
 
         Set<String> permissionCodes = allPermissionCodes();
-        if (role == SystemRoleDefinition.SYSTEM_ADMIN) {
-            permissionCodes.removeAll(getSystemAdminExcludedPermissions());
-        } else {
+        if (role != SystemRoleDefinition.SYSTEM_ADMIN) {
             permissionCodes.removeAll(PermissionDefinition.TENANT_ADMIN_CODES);
         }
         return Collections.unmodifiableSet(permissionCodes);
-    }
-
-    Set<String> getSystemAdminExcludedPermissions() {
-        return SYSTEM_ADMIN_EXCLUDED_PERMISSIONS;
     }
 
     /**

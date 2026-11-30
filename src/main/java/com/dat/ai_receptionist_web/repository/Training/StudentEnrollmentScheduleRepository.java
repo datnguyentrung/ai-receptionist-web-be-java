@@ -28,6 +28,7 @@ public interface StudentEnrollmentScheduleRepository extends JpaRepository<Stude
         select link from StudentEnrollmentSchedule link
         join fetch link.studentEnrollment enrollment
         join fetch link.courseSchedule courseSchedule
+        join fetch courseSchedule.course
         join fetch courseSchedule.classSchedule classSchedule
         join fetch classSchedule.branch
         where enrollment.studentEnrollmentId in :enrollmentIds

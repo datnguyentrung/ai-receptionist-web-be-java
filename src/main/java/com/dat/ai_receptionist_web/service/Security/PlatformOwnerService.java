@@ -2,9 +2,9 @@ package com.dat.ai_receptionist_web.service.Security;
 
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.SecurityErrorCode;
+import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import com.dat.ai_receptionist_web.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
@@ -15,13 +15,10 @@ import java.util.UUID;
 public class PlatformOwnerService {
     public static final String SYSTEM_ADMIN_ROLE_CODE = "SYSTEM_ADMIN";
 
-    private final JdbcTemplate jdbcTemplate;
+    private final UserRepository userRepository;
 
     public Optional<UUID> findPlatformOwnerUserId() {
-        return jdbcTemplate.query(
-                "SELECT user_id FROM security.platform_owner WHERE singleton_key = TRUE",
-                rs -> rs.next() ? Optional.ofNullable(rs.getObject("user_id", UUID.class)) : Optional.empty()
-        );
+        return userRepository.findPlatformOwnerUserId();
     }
 
     public boolean isPlatformOwner(UUID userId) {

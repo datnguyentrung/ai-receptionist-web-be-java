@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.jdbc.core.JdbcTemplate;
 import java.time.*;
 import java.util.*;
 import static com.dat.ai_receptionist_web.service.Marketing.MarketingAccessService.*;
@@ -24,7 +23,6 @@ public class MarketingTargetService {
     private final MarketingTargetMapper mapper;
     private final MarketingAnalyticsRepository analytics;
     private final MarketingAccessService access;
-    private final JdbcTemplate jdbc;
     public PageResponse<MarketingTargetDTO.Response> list(Pageable page) {
         return PageResponse.of(repository.findAll(access.scoped(),access.page(page,Set.of("periodStart","periodEnd","targetType",
         "scope"))),mapper::toResponse);
@@ -111,7 +109,7 @@ public class MarketingTargetService {
         return repository.findOne(access.<MarketingTarget>scoped().and((r,q,b)->b.equal(r.get("marketingTargetId"),id))).orElseThrow(MarketingAccessService::missing);
     }
     private void lock() {
-        jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtextextended(?,0))",(rs,n)->Boolean.TRUE,access.tenant()+":marketing-target");
+        repository.acquireAdvisoryLock(access.tenant()+":marketing-target");
     }
     private void apply(MarketingTarget e,MarketingTargetDTO.CreateRequest r) {
         access.requireAdministrator();

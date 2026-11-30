@@ -3,6 +3,7 @@ package com.dat.ai_receptionist_web.socket;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.service.Sparring.SparringPracticeRoomRegistry;
 import com.dat.ai_receptionist_web.service.Sparring.SparringSocketTicketService;
+import com.dat.ai_receptionist_web.service.Security.ActivityFeatureAccess;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -27,11 +28,13 @@ public class SparringPracticeWebSocketHandler extends TextWebSocketHandler {
     private final ObjectMapper objectMapper;
     private final SparringPracticeRoomRegistry rooms;
     private final SparringSocketTicketService tickets;
+    private final ActivityFeatureAccess featureAccess;
     private final ConcurrentHashMap<String, Set<WebSocketSession>> sessionsByRoom=new ConcurrentHashMap<>();
 
     @PostConstruct void subscribe() { rooms.onSnapshot(snapshot -> { try { broadcast(snapshot.roomCode(),"snapshot",snapshot); } catch (IOException ignored) { } }); }
 
     @Override public void afterConnectionEstablished(@NonNull WebSocketSession session) throws IOException {
+        if (!featureAccess.isEnabled("sparring")) { session.close(CloseStatus.POLICY_VIOLATION); return; }
         try {
             SparringSocketTicketService.Ticket ticket=tickets.resolve(ticketFrom(session.getUri()));
             if (!"practice".equals(ticket.roomType()) || !rooms.exists(ticket.roomCode())) throw new IllegalArgumentException("Invalid practice ticket");
@@ -43,6 +46,7 @@ public class SparringPracticeWebSocketHandler extends TextWebSocketHandler {
     }
 
     @Override protected void handleTextMessage(@NonNull WebSocketSession session,@NonNull TextMessage message) throws IOException {
+        if (!featureAccess.isEnabled("sparring")) { session.close(CloseStatus.POLICY_VIOLATION); return; }
         String roomCode=(String)session.getAttributes().get("roomCode"); UUID userId=(UUID)session.getAttributes().get("userId");
         if(roomCode==null||userId==null) return;
         try { JsonNode payload=objectMapper.readTree(message.getPayload()); rooms.command(roomCode,userId,Boolean.TRUE.equals(session.getAttributes().get("operator")),payload.path("type").asText(),text(payload,"side"),integer(payload,"points")); }
@@ -63,7 +67,12 @@ public class SparringPracticeWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
-    private void broadcast(String roomCode,String type,Object data) throws IOException { for(WebSocketSession session:sessionsByRoom.getOrDefault(roomCode,Set.of())) if(session.isOpen()) send(session,type,data); }
+    private void broadcast(String roomCode,String type,Object data) throws IOException {
+        boolean enabled = featureAccess.isEnabled("sparring");
+        for(WebSocketSession session:sessionsByRoom.getOrDefault(roomCode,Set.of())) if(session.isOpen()) {
+            if (enabled) send(session,type,data); else session.close(CloseStatus.POLICY_VIOLATION);
+        }
+    }
     private void send(WebSocketSession session,String type,Object data) throws IOException { session.sendMessage(new TextMessage(objectMapper.writeValueAsString(Map.of("type",type,"data",data)))); }
     private void sendError(WebSocketSession session,Exception error) throws IOException { send(session,"error",Map.of("message",error instanceof ApiException api?api.responseDetail():"Unable to process practice command")); }
     private static String ticketFrom(URI uri){String value=UriComponentsBuilder.fromUri(uri).build().getQueryParams().getFirst("ticket");if(value==null||value.isBlank())throw new IllegalArgumentException("Missing socket ticket");return value;}

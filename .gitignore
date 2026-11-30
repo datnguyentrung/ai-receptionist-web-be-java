@@ -42,3 +42,6 @@ build/
 .codegraph**
 
 src/main/resources/serviceAccountKey.json
+
+# Keep feature flag rollout and recovery instructions reviewable.
+!docs/FEATURE_FLAGS.md

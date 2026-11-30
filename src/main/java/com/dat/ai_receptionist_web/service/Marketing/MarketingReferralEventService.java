@@ -159,15 +159,16 @@ public class MarketingReferralEventService {
         return tokens.issueVisitor(new MarketingReferralTokenService.Visitor(access.tenant(),visitor,Instant.now().plus(Duration.ofDays(365)).getEpochSecond()));
     }
     private void insert(MarketingReferralEvent v,Lead lead,MarketingReferralEventType type,String key) {
-        var p=new MapSqlParameterSource("tenant",access.tenant()).addValue("id",UUID.randomUUID()).addValue("visitor",v.getVisitorId()).addValue("visit",
-        v.getVisitId()).addValue("referrer",v.getReferrerUser()==null?null:v.getReferrerUser().getUserId()).addValue("team",
-        v.getMarketingTeam()==null?null:v.getMarketingTeam().getMarketingTeamId()).addValue("lead",lead==null?null:lead.getLeadId()).addValue("type",
-        type.name()).addValue("key",key);
-        jdbc.update("""
-   INSERT INTO marketing.marketing_referral_event(marketing_referral_event_id,tenant_id,visitor_id,visit_id,referrer_user_id,marketing_team_id,lead_id,event_type,event_key,occurred_at)
-   VALUES(:id,:tenant,:visitor,:visit,:referrer,:team,:lead,:type,:key,CURRENT_TIMESTAMP)
-   ON CONFLICT(tenant_id,event_key) DO NOTHING
-   """,
-        p);
+        repository.insertIgnoreConflict(
+            UUID.randomUUID(),
+            access.tenant(),
+            v.getVisitorId(),
+            v.getVisitId(),
+            v.getReferrerUser()==null?null:v.getReferrerUser().getUserId(),
+            v.getMarketingTeam()==null?null:v.getMarketingTeam().getMarketingTeamId(),
+            lead==null?null:lead.getLeadId(),
+            type.name(),
+            key
+        );
     }
 }

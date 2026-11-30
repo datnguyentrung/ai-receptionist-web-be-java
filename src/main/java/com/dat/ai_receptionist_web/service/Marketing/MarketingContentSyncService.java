@@ -48,12 +48,7 @@ public class MarketingContentSyncService {
         });
     }
     public void poll() {
-        var ids=transactions.execute(tx->jdbc.queryForList("""
-   SELECT marketing_content_id FROM marketing.marketing_content
-   WHERE tenant_id=:tenant AND next_sync_at<=CURRENT_TIMESTAMP AND status='PUBLISHED'
-   ORDER BY next_sync_at LIMIT :batch FOR UPDATE SKIP LOCKED
-   """,
-        new MapSqlParameterSource("tenant",access.tenant()).addValue("batch",Math.max(1,Math.min(batchSize,100))),UUID.class));
+        var ids=transactions.execute(tx->contents.findDueSyncIds(access.tenant(),Math.max(1,Math.min(batchSize,100))));
         if(ids==null)return;
         for(UUID id:ids) {
             Claim claim=transactions.execute(tx->claim(id));

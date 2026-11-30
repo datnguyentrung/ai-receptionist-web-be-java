@@ -13,6 +13,9 @@ import java.util.Set;
 import java.util.UUID;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
+    @Query(value = "SELECT user_id FROM security.platform_owner WHERE singleton_key = TRUE", nativeQuery = true)
+    Optional<UUID> findPlatformOwnerUserId();
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.userId = :userId")
     Optional<User> findByIdForUpdate(@Param("userId") UUID userId);

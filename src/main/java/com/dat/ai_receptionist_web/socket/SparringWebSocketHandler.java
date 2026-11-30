@@ -4,6 +4,7 @@ import com.dat.ai_receptionist_web.dto.Sparring.SparringRoomResponse;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.service.Sparring.SparringRoomRegistry;
 import com.dat.ai_receptionist_web.service.Sparring.SparringSocketTicketService;
+import com.dat.ai_receptionist_web.service.Security.ActivityFeatureAccess;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +41,7 @@ public class SparringWebSocketHandler extends TextWebSocketHandler {
 
     // Service phát hành/kiểm tra ticket dùng để xác thực handshake WebSocket.
     private final SparringSocketTicketService tickets;
+    private final ActivityFeatureAccess featureAccess;
 
     // Danh sách session đang kết nối, được nhóm theo roomCode.
     // ConcurrentHashMap giúp map an toàn khi nhiều client kết nối/ngắt đồng thời.
@@ -83,6 +85,7 @@ public class SparringWebSocketHandler extends TextWebSocketHandler {
     @Override
     // Xác thực ticket khi handshake, lưu metadata room/operator và gửi snapshot đầu tiên.
     public void afterConnectionEstablished(@NonNull WebSocketSession session) throws IOException {
+        if (!featureAccess.isEnabled("sparring")) { session.close(CloseStatus.POLICY_VIOLATION); return; }
         try {
             // Đọc giá trị ticket từ query parameter trong URL handshake.
             String ticketValue = ticketFrom(session.getUri());
@@ -149,6 +152,7 @@ public class SparringWebSocketHandler extends TextWebSocketHandler {
             @NonNull WebSocketSession session,
             @NonNull TextMessage message
     ) throws IOException {
+        if (!featureAccess.isEnabled("sparring")) { session.close(CloseStatus.POLICY_VIOLATION); return; }
         // Lấy roomCode đã lưu lúc handshake; session chưa xác thực thì bỏ qua message.
         String roomCode = (String) session.getAttributes().get("roomCode");
         if (roomCode == null) return;
@@ -262,6 +266,10 @@ public class SparringWebSocketHandler extends TextWebSocketHandler {
                 Set.of()
         );
 
+        if (!featureAccess.isEnabled("sparring")) {
+            for (WebSocketSession session : sessions) if (session.isOpen()) session.close(CloseStatus.POLICY_VIOLATION);
+            return;
+        }
         // Gửi event lần lượt tới các session còn đang mở.
         for (WebSocketSession session : sessions)
             if (session.isOpen()) send(

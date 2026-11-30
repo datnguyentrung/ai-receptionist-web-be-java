@@ -20,6 +20,7 @@ import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.http.HttpMethod;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 
 import javax.crypto.SecretKey;
@@ -70,12 +71,14 @@ public class SecurityConfiguration {
             HttpSecurity http,
             CustomAuthenticationEntryPoint entryPoint,
             AccessTokenStateValidationFilter accessStateFilter,
+            ActivityFeatureFilter activityFeatureFilter,
             RateLimitFilter rateLimitFilter) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .authorizeHttpRequests(auth -> auth
                         // WebSocket Đối kháng dùng ticket riêng ở handshake nên endpoint cần được mở ở security layer.
                         .requestMatchers("/actuator/health", "/actuator/info", "/ws/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/activity-features").permitAll()
                         .requestMatchers("/api/v1/internal/face-check-in-scans/**").permitAll()
                         .requestMatchers("/api/v1/internal/fog/**", "/api/v1/device-provisioning/**", "/api/v1/device-runtime/**").permitAll()
                         .requestMatchers("/api/v1/auth/login", "/api/v1/auth/refresh",
@@ -91,10 +94,16 @@ public class SecurityConfiguration {
                         .authenticationEntryPoint(entryPoint))
                 .addFilterAfter(rateLimitFilter, BearerTokenAuthenticationFilter.class)
                 .addFilterAfter(accessStateFilter, RateLimitFilter.class)
+                .addFilterAfter(activityFeatureFilter, AccessTokenStateValidationFilter.class)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         return http.build();
+    }
+
+    @Bean
+    FilterRegistrationBean<ActivityFeatureFilter> activityFeatureFilterRegistration(ActivityFeatureFilter filter) {
+        return disabledRegistration(filter);
     }
 
     @Bean

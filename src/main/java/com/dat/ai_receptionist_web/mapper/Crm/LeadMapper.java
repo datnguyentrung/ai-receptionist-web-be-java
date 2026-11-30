@@ -11,6 +11,8 @@ import org.mapstruct.MappingTarget;
 public interface LeadMapper {
     @Mapping(target = "assignedUserId", source = "assignedUser.userId")
     @Mapping(target = "convertedPersonId", source = "convertedPerson.personId")
+    @Mapping(target="referredByUserId",source="referredByUser.userId")
+    @Mapping(target="marketingContentId",source="marketingContent.marketingContentId")
     LeadDTO.Response toResponse(Lead entity);
 
     @Mapping(target = "assignedUserId", source = "assignedUser.userId")
@@ -26,6 +28,8 @@ public interface LeadMapper {
     @Mapping(target = "lastContactedAt", source = "lastContactedAt")
     @Mapping(target = "note", source = "note")
     @Mapping(target = "convertedAt", source = "convertedAt")
+    @Mapping(target="acquisitionSource",source="acquisitionSource")
+    @Mapping(target="registrationChannel",source="registrationChannel")
     void updateEntity(LeadDTO.CreateRequest request, @MappingTarget Lead entity);
 
     @BeanMapping(ignoreByDefault = true)
@@ -38,5 +42,7 @@ public interface LeadMapper {
     @Mapping(target = "lastContactedAt", source = "lastContactedAt")
     @Mapping(target = "note", source = "note")
     @Mapping(target = "convertedAt", source = "convertedAt")
+    @Mapping(target="acquisitionSource",source="acquisitionSource",nullValuePropertyMappingStrategy=org.mapstruct.NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target="registrationChannel",source="registrationChannel",nullValuePropertyMappingStrategy=org.mapstruct.NullValuePropertyMappingStrategy.IGNORE)
     void updateEntity(LeadDTO.UpdateRequest request, @MappingTarget Lead entity);
 }

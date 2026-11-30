@@ -82,6 +82,7 @@ public class SecurityConfiguration {
                                 "/api/v1/auth/logout", "/api/v1/auth/mobile/login",
                                 "/api/v1/auth/mobile/refresh", "/api/v1/auth/mobile/logout",
                                 "/api/v1/auth/password-reset/**").permitAll()
+                        .requestMatchers("/api/v1/public/tenants/*/marketing/referrals/journeys", "/api/v1/public/tenants/*/marketing/referrals/visits", "/api/v1/public/tenants/*/marketing/referrals/chat-started").permitAll()
                         .requestMatchers("/api/v1/public/tenants/*/ai/chat/stream",
                                 "/api/v1/public/tenants/by-path/*").permitAll()
                         .anyRequest().authenticated())

@@ -1,0 +1,61 @@
+package com.dat.ai_receptionist_web.controller.Marketing;
+
+import com.dat.ai_receptionist_web.dto.Marketing.*;
+import com.dat.ai_receptionist_web.dto.Marketing.MarketingAnalyticsDTO.*;
+import com.dat.ai_receptionist_web.dto.PageResponse;
+import com.dat.ai_receptionist_web.service.Marketing.*;
+import com.dat.ai_receptionist_web.enums.Marketing.*;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import java.util.*;
+import java.time.*;
+@RestController
+@RequestMapping("/api/v1/marketing")
+@RequiredArgsConstructor
+public class MarketingSocialAccountController {
+    private final MarketingSocialAccountService service;
+    @GetMapping("/social-accounts")
+    @PreAuthorize("hasAuthority('MARKETING_SOCIAL_ACCOUNT_READ')")
+    public PageResponse<MarketingSocialAccountDTO.Response> list(@RequestParam(required=false) String keyword, @RequestParam(required=false) MarketingPlatform platform,
+    @RequestParam(required=false) UUID teamId,@RequestParam(required=false) Boolean active, Pageable page)
+    {
+        return service.list(keyword,platform,teamId,active,page);
+    }
+    @GetMapping("/social-accounts/brief")
+    @PreAuthorize("hasAuthority('MARKETING_SOCIAL_ACCOUNT_READ')")
+    public PageResponse<MarketingSocialAccountDTO.Response> listBrief(@RequestParam(required=false) String keyword, @RequestParam(required=false) MarketingPlatform platform,
+    @RequestParam(required=false) UUID teamId,@RequestParam(required=false) Boolean active, Pageable page)
+    {
+        return service.list(keyword,platform,teamId,active,page);
+    }
+    @GetMapping("/social-accounts/{id}")
+    @PreAuthorize("hasAuthority('MARKETING_SOCIAL_ACCOUNT_READ')")
+    public MarketingSocialAccountDTO.Response get(@PathVariable UUID id) {
+        return service.get(id);
+    }
+    @PostMapping("/social-accounts")
+    @PreAuthorize("hasAuthority('MARKETING_SOCIAL_ACCOUNT_CREATE')")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MarketingSocialAccountDTO.Response create(@Valid @RequestBody MarketingSocialAccountDTO.CreateRequest request) {
+        return service.create(request);
+    }
+    @PutMapping("/social-accounts/{id}")
+    @PreAuthorize("hasAuthority('MARKETING_SOCIAL_ACCOUNT_UPDATE')")
+    public MarketingSocialAccountDTO.Response update(@PathVariable UUID id, @Valid @RequestBody MarketingSocialAccountDTO.CreateRequest request) {
+        return service.update(id,request);
+    }
+    @PatchMapping("/social-accounts/{id}/status")
+    @PreAuthorize("hasAuthority('MARKETING_SOCIAL_ACCOUNT_UPDATE')")
+    public MarketingSocialAccountDTO.Response status(@PathVariable UUID id, @Valid @RequestBody MarketingSocialAccountDTO.StatusRequest request) {
+        return service.status(id,request.active());
+    }
+    @PostMapping("/social-accounts/{id}/verify")
+    @PreAuthorize("hasAuthority('MARKETING_SOCIAL_ACCOUNT_UPDATE')")
+    public MarketingSocialAccountDTO.Verification verify(@PathVariable UUID id) {
+        return service.verify(id);
+    }
+}

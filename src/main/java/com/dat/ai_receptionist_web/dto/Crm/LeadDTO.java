@@ -26,8 +26,16 @@ public final class LeadDTO {
             LocalDateTime lastContactedAt,
             @Size(max = 1000) String note,
             UUID convertedPersonId,
-            LocalDateTime convertedAt
+            LocalDateTime convertedAt,
+            UUID referredByUserId,
+            com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource,
+            com.dat.ai_receptionist_web.enums.Crm.LeadRegistrationChannel registrationChannel,
+            UUID marketingContentId,
+            @Size(max=2048) String referralJourneyToken
     ) {
+        public CreateRequest(String fullName,String phoneNumber,String email,LocalDate birthDate,LeadStatus status,UUID assignedUserId,LocalDateTime nextFollowUpAt,LocalDateTime lastContactedAt,String note,UUID convertedPersonId,LocalDateTime convertedAt) {
+            this(fullName,phoneNumber,email,birthDate,status,assignedUserId,nextFollowUpAt,lastContactedAt,note,convertedPersonId,convertedAt,null,null,null,null,null);
+        }
     }
 
     public record UpdateRequest(
@@ -41,8 +49,12 @@ public final class LeadDTO {
             LocalDateTime lastContactedAt,
             @Size(max = 1000) String note,
             UUID convertedPersonId,
-            LocalDateTime convertedAt
+            LocalDateTime convertedAt,
+            com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource,
+            com.dat.ai_receptionist_web.enums.Crm.LeadRegistrationChannel registrationChannel,
+            UUID marketingContentId
     ) {
+        public UpdateRequest(String fullName,String phoneNumber,String email,LocalDate birthDate,LeadStatus status,UUID assignedUserId,LocalDateTime nextFollowUpAt,LocalDateTime lastContactedAt,String note,UUID convertedPersonId,LocalDateTime convertedAt){this(fullName,phoneNumber,email,birthDate,status,assignedUserId,nextFollowUpAt,lastContactedAt,note,convertedPersonId,convertedAt,null,null,null);}
     }
 
     public record SimpleResponse(
@@ -70,7 +82,11 @@ public final class LeadDTO {
             UUID convertedPersonId,
             LocalDateTime convertedAt,
             LocalDateTime createdAt,
-            LocalDateTime updatedAt
+            LocalDateTime updatedAt,
+            UUID referredByUserId,
+            com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource,
+            com.dat.ai_receptionist_web.enums.Crm.LeadRegistrationChannel registrationChannel,
+            UUID marketingContentId
     ) {
     }
 }

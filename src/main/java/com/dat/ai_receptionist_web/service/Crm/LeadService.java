@@ -13,7 +13,7 @@ import com.dat.ai_receptionist_web.mapper.Crm.LeadMapper;
 import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
 import com.dat.ai_receptionist_web.repository.Crm.LeadRepository;
 import com.dat.ai_receptionist_web.repository.Crm.TrialRegistrationRepository;
-import com.dat.ai_receptionist_web.repository.Security.UserRepository;
+import com.dat.ai_receptionist_web.repository.Core.TenantMembershipRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -26,13 +26,14 @@ import java.util.UUID;
 public class LeadService {
     private final LeadRepository repository;
     private final TrialRegistrationRepository trialRegistrationRepository;
-    private final UserRepository userRepository;
+    private final TenantMembershipRepository memberships;
     private final PersonRepository personRepository;
     private final LeadMapper mapper;
+    private final com.dat.ai_receptionist_web.service.Marketing.MarketingReferralEventService referrals;
 
     @Transactional(readOnly = true)
     public PageResponse<LeadDTO.SimpleResponse> list(Pageable pageable) {
-        return PageResponse.of(repository.findAll(pageable), mapper::toSimpleResponse);
+        return PageResponse.of(repository.findAllByTenantId(com.dat.ai_receptionist_web.context.TenantContext.requireTenantId(),pageable), mapper::toSimpleResponse);
     }
 
     @Transactional(readOnly = true)
@@ -45,7 +46,12 @@ public class LeadService {
         Lead entity = new Lead();
         mapper.updateEntity(request, entity);
         applyRelations(entity, request.assignedUserId(), request.convertedPersonId());
-        return mapper.toResponse(repository.save(entity));
+        if(request.referralJourneyToken()!=null||request.referredByUserId()!=null||request.marketingContentId()!=null)
+            referrals.prepareLead(entity,request.referralJourneyToken(),request.referredByUserId(),request.marketingContentId());
+        repository.save(entity);
+        repository.flush();
+        if(request.referralJourneyToken()!=null)referrals.recordLead(entity,request.referralJourneyToken());
+        return mapper.toResponse(entity);
     }
 
     @Transactional
@@ -53,6 +59,7 @@ public class LeadService {
         Lead entity = find(id);
         mapper.updateEntity(request, entity);
         applyRelations(entity, request.assignedUserId(), request.convertedPersonId());
+        if(request.marketingContentId()!=null)referrals.prepareLead(entity,null,null,request.marketingContentId());
         return mapper.toResponse(repository.save(entity));
     }
 
@@ -66,7 +73,7 @@ public class LeadService {
     }
 
     private Lead find(UUID id) {
-        return repository.findById(id)
+        return repository.findByTenantIdAndLeadId(com.dat.ai_receptionist_web.context.TenantContext.requireTenantId(),id)
                 .orElseThrow(() -> new ApiException(CrmErrorCode.LEAD_NOT_FOUND));
     }
 
@@ -79,7 +86,9 @@ public class LeadService {
         if (id == null) {
             return null;
         }
-        return userRepository.findById(id)
+        return memberships.findByTenantIdAndUser_UserId(com.dat.ai_receptionist_web.context.TenantContext.requireTenantId(),id)
+                .filter(m->m.getStatus()==com.dat.ai_receptionist_web.enums.Core.TenantMembershipStatus.ACTIVE)
+                .map(m->m.getUser()).filter(u->u.getStatus()==com.dat.ai_receptionist_web.enums.Security.UserStatus.ACTIVE)
                 .orElseThrow(() -> new ApiException(SecurityErrorCode.USER_NOT_FOUND));
     }
 
@@ -87,7 +96,7 @@ public class LeadService {
         if (id == null) {
             return null;
         }
-        return personRepository.findById(id)
+        return personRepository.findByTenantIdAndPersonId(com.dat.ai_receptionist_web.context.TenantContext.requireTenantId(),id)
                 .orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND));
     }
 }

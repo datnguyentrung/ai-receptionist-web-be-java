@@ -1,0 +1,148 @@
+package com.dat.ai_receptionist_web.service.Marketing;
+
+import com.dat.ai_receptionist_web.dto.Marketing.MarketingAnalyticsDTO.Filter;
+import com.dat.ai_receptionist_web.repository.Marketing.MarketingAnalyticsRepository;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import java.nio.file.*;
+import java.time.*;
+import java.util.*;
+import static org.assertj.core.api.Assertions.*;
+/** Opt in using an EMPTY, disposable loopback PostgreSQL database. Never uses application datasource properties. */
+@EnabledIfEnvironmentVariable(named="MARKETING_TEST_DATABASE_URL",matches=".+")
+class MarketingPostgresIntegrationTest {
+    private static JdbcTemplate jdbc;
+    private static MarketingAnalyticsRepository analytics;
+    private static UUID legacyLead;
+    private UUID tenant,otherTenant,user,otherUser;
+    @BeforeAll static void migrate()
+    throws Exception {
+        String url=System.getenv("MARKETING_TEST_DATABASE_URL");
+        if(!url.matches("jdbc:postgresql://(127[.]0[.]0[.]1|localhost):[0-9]+/taeklink_marketing_test_[a-z0-9_]+")) throw new IllegalStateException("Only a dedicated loopback taeklink_marketing_test_* database is allowed");
+        var source=new DriverManagerDataSource(url,System.getenv("MARKETING_TEST_DATABASE_USER"),System.getenv("MARKETING_TEST_DATABASE_PASSWORD")) {
+            @Override
+            public java.sql.Connection getConnection()throws java.sql.SQLException {
+                var c=super.getConnection();
+                try(var statement=c.prepareStatement("SELECT set_config('app.tenant_id',?,false)")) {
+                    var id=com.dat.ai_receptionist_web.context.TenantContext.getTenantIdOrNull();
+                    statement.setString(1,id==null?"":id.toString());
+                    statement.execute();
+                }
+                return c;
+            }
+        };
+        jdbc=new JdbcTemplate(source);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog','information_schema')",
+        Integer.class)).as("database must be empty").isZero();
+        jdbc.execute("""
+            CREATE SCHEMA core; CREATE SCHEMA security; CREATE SCHEMA crm;
+            CREATE SCHEMA finance; CREATE SCHEMA training;
+            CREATE TABLE core.tenant(tenant_id uuid PRIMARY KEY);
+            CREATE TABLE security.users(user_id uuid PRIMARY KEY);
+            CREATE TABLE security.permission(permission_id integer PRIMARY KEY,code varchar(100));
+            CREATE TABLE security.role_permission(tenant_id uuid,role_id varchar(50),permission_id integer);
+            CREATE TABLE security.user_role(tenant_id uuid,user_id uuid,role_id varchar(50));
+            CREATE TABLE core.tenant_membership(tenant_id uuid REFERENCES core.tenant,user_id uuid REFERENCES security.users,status varchar(30),UNIQUE(tenant_id,user_id));
+            CREATE TABLE core.person(person_id uuid PRIMARY KEY,tenant_id uuid,start_date date);
+            CREATE TABLE crm.lead(lead_id uuid PRIMARY KEY,tenant_id uuid REFERENCES core.tenant,created_at timestamp NOT NULL,converted_person_id uuid,assigned_user_id uuid,last_contacted_at timestamp,next_follow_up_at timestamp,status varchar(30),UNIQUE(tenant_id,lead_id));
+            CREATE TABLE crm.trial_registration(tenant_id uuid,lead_id uuid,status varchar(30),checked_in_at timestamp,class_session_id uuid);
+            CREATE TABLE finance.wallet_transaction(wallet_transaction_id uuid PRIMARY KEY,tenant_id uuid,type varchar(40),status varchar(30),direction varchar(20),amount numeric,created_at timestamp,external_reference varchar(255));
+            CREATE TABLE finance.course_purchase(course_purchase_id uuid PRIMARY KEY,tenant_id uuid,student_person_id uuid,debit_transaction_id uuid);
+            CREATE TABLE training.student_enrollment(student_enrollment_id uuid PRIMARY KEY,tenant_id uuid,course_purchase_id uuid,status varchar(30));
+            CREATE TABLE training.student_lifecycle_event(tenant_id uuid,student_person_id uuid,event_type varchar(30),event_status varchar(30),event_date date);
+            CREATE FUNCTION security.current_tenant_id() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT NULLIF(current_setting('app.tenant_id',true),'')::uuid $$;
+            """);
+        UUID legacyTenant=UUID.randomUUID();
+        legacyLead=UUID.randomUUID();
+        jdbc.update("INSERT INTO core.tenant VALUES(?)",legacyTenant);
+        jdbc.update("INSERT INTO crm.lead(lead_id,tenant_id,created_at,status) VALUES(?,?,CURRENT_TIMESTAMP,'NEW')",legacyLead,
+        legacyTenant);
+        jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V46__create_marketing_management.sql")));
+        analytics=new MarketingAnalyticsRepository(new NamedParameterJdbcTemplate(source));
+    }
+    @BeforeEach void setup()
+    {
+        tenant=UUID.randomUUID();
+        com.dat.ai_receptionist_web.context.TenantContext.setTenantId(tenant);
+        otherTenant=UUID.randomUUID();
+        user=UUID.randomUUID();
+        otherUser=UUID.randomUUID();
+        jdbc.update("INSERT INTO core.tenant VALUES(?),(?)",tenant,otherTenant);
+        jdbc.update("INSERT INTO security.users VALUES(?),(?)",user,otherUser);
+        jdbc.update("INSERT INTO core.tenant_membership VALUES(?,?,'ACTIVE'),(?,?,'ACTIVE')",tenant,user,otherTenant,otherUser);
+    }
+    @AfterEach void clearTenant()
+    {
+        com.dat.ai_receptionist_web.context.TenantContext.clear();
+    }
+    private UUID team() {
+        UUID team=UUID.randomUUID();
+        jdbc.update("INSERT INTO marketing.marketing_team(tenant_id,marketing_team_id,name,status,created_at,updated_at,version) VALUES(?,?,'Team','ACTIVE',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)",
+        tenant,team);
+        return team;
+    }
+    private void member(UUID team,UUID person,String role) {
+        jdbc.update("INSERT INTO marketing.marketing_team_member(tenant_id,marketing_team_member_id,marketing_team_id,user_id,role,joined_at,created_at,updated_at,version) VALUES(?,?,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)",
+        tenant,UUID.randomUUID(),team,person,role);
+    }
+    @Test void migrationPreservesLegacyLeadAndCreatesExactlyEightProtectedTables()
+    {
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM information_schema.tables WHERE table_schema='marketing'",Integer.class)).isEqualTo(8);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM crm.lead WHERE lead_id=?",Integer.class,legacyLead)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pg_policies WHERE schemaname='marketing'",Integer.class)).isEqualTo(8);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pg_indexes WHERE schemaname='marketing' AND indexdef LIKE '%WHERE%'",
+        Integer.class)).isGreaterThanOrEqualTo(7);
+    }
+    @Test void duplicateActiveMembershipAndCrossTenantUserAreRejected()
+    {
+        UUID team=team();
+        member(team,user,"LEADER");
+        assertThatThrownBy(()->member(team,user,"MEMBER")).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThatThrownBy(()->member(team,otherUser,"MEMBER")).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+    @Test void twoLeadersAreRejectedButLeavingRetainsHistory()
+    {
+        UUID team=team();
+        UUID next=UUID.randomUUID();
+        jdbc.update("INSERT INTO security.users VALUES(?)",next);
+        jdbc.update("INSERT INTO core.tenant_membership VALUES(?,?,'ACTIVE')",tenant,next);
+        member(team,user,"LEADER");
+        assertThatThrownBy(()->member(team,next,"LEADER")).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        jdbc.update("UPDATE marketing.marketing_team_member SET left_at=joined_at+interval '1 second' WHERE tenant_id=? AND marketing_team_id=?",
+        tenant,team);
+        member(team,next,"LEADER");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM marketing.marketing_team_member WHERE tenant_id=? AND marketing_team_id=?",
+        Integer.class,tenant,team)).isEqualTo(2);
+    }
+    @Test void analyticsDeduplicatesTrialsAndExcludesTopupRenewalAndRefund()
+    {
+        UUID person=UUID.randomUUID(),lead=UUID.randomUUID(),purchase=UUID.randomUUID(),tx=UUID.randomUUID();
+        jdbc.update("INSERT INTO core.person VALUES(?,?,'2026-11-01')",person,tenant);
+        jdbc.update("INSERT INTO crm.lead(lead_id,tenant_id,created_at,status,converted_person_id,referred_by_user_id) VALUES(?,?,'2026-11-01','CONVERTED',?,?)",
+        lead,tenant,person,user);
+        jdbc.update("INSERT INTO crm.trial_registration(tenant_id,lead_id,status,checked_in_at) VALUES(?,?,'ATTENDED','2026-11-02'),(?,?,'ATTENDED','2026-11-03')",
+        tenant,lead,tenant,lead);
+        jdbc.update("INSERT INTO finance.wallet_transaction VALUES(?,?,'TRAINING_PLAN_PURCHASE','APPROVED','DEBIT',100,'2026-11-05',null)",
+        tx,tenant);
+        jdbc.update("INSERT INTO finance.course_purchase VALUES(?,?,?,?)",purchase,tenant,person,tx);
+        jdbc.update("INSERT INTO training.student_enrollment VALUES(?,?,?,'ACTIVE')",UUID.randomUUID(),tenant,purchase);
+        jdbc.update("INSERT INTO finance.wallet_transaction VALUES(?,?,'TOP_UP','APPROVED','CREDIT',100,'2026-11-06',null)",
+        UUID.randomUUID(),tenant);
+        var f=new Filter(LocalDate.of(2026,11,1),LocalDate.of(2026,12,1),null,null,null,null,null,null,null,false);
+        var params=analytics.params(tenant,f.fromDate(),f.toDate(),f);
+        var result=analytics.recruitment(params);
+        assertThat(result.leadCount()).isEqualTo(1);
+        assertThat(result.trialAttendedCount()).isEqualTo(1);
+        assertThat(result.twoTrialsCount()).isEqualTo(1);
+        assertThat(result.paidEnrollmentCount()).isEqualTo(1);
+        assertThat(analytics.recruitmentBuckets(params,"day")).hasSize(1);
+        assertThat(analytics.performance(params,false,"PAID_ENROLLMENT","PAID_ENROLLMENT","MONTHLY",org.springframework.data.domain.PageRequest.of(0,
+        10)).getContent()).hasSize(1);
+        jdbc.update("INSERT INTO finance.wallet_transaction VALUES(?,?,'REFUND','APPROVED','CREDIT',100,'2026-11-07',?)",
+        UUID.randomUUID(),tenant,tx.toString());
+        assertThat(analytics.recruitment(params).paidEnrollmentCount()).isZero();
+    }
+}

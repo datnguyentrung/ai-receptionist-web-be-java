@@ -1,0 +1,105 @@
+{
+  "baseline": {
+    "total": [
+      244,
+      8,
+      24,
+      1
+    ],
+    "marketing": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "failingTests": [
+      "com.dat.ai_receptionist_web.repository.ListFetchGraphContractTest.nPlusOneSensitiveListQueriesFetchTheirMappingGraph",
+      "com.dat.ai_receptionist_web.repository.Training.CourseStaffAssignmentRepositoryContractTest.accessibleListCanBeScopedToOneCourseSchedule",
+      "com.dat.ai_receptionist_web.repository.Training.TrainingPolicyRepositoryContractTest.courseStaffAssignmentAccessibleQueriesSupportOwnAndManagedCourseScope",
+      "com.dat.ai_receptionist_web.schema.EnumSchemaContractTest.persistedEnumsMatchClassFiveSchemaExactly",
+      "com.dat.ai_receptionist_web.service.Catalog.CourseServiceTest.listMapsSchedulesAndStudentCountsWithoutLoadingStaffAssignments",
+      "com.dat.ai_receptionist_web.service.Core.SystemPositionSynchronizerTest.createsStudentPositionWhenItIsMissing",
+      "com.dat.ai_receptionist_web.service.Core.SystemPositionSynchronizerTest.upsertsExistingStudentPosition",
+      "com.dat.ai_receptionist_web.service.Iot.DeviceServiceTest.syncLoadsHeartbeatDevicesAndAlertsInBatches",
+      "com.dat.ai_receptionist_web.service.Notification.NotificationServiceTest.createDirectUserCreatesAccountLevelRecipient",
+      "com.dat.ai_receptionist_web.service.Notification.NotificationServiceTest.createRoleTargetCreatesAccountLevelRecipients",
+      "com.dat.ai_receptionist_web.service.Notification.NotificationServiceTest.mixedUnsupportedPersonTargetFailsWithoutPartialDirectRecipient",
+      "com.dat.ai_receptionist_web.service.Notification.NotificationServiceTest.unsupportedPersonTargetFailsBeforeSideEffects",
+      "com.dat.ai_receptionist_web.service.Security.AuthSessionServiceTest.contextsExposePublicFaceImageUrl",
+      "com.dat.ai_receptionist_web.service.Security.AuthSessionServiceTest.switchContextRejectsUserPersonNotOwnedByCurrentUser",
+      "com.dat.ai_receptionist_web.service.Security.AuthorizationServiceTest.rejectsStaleRolePermissionVersion",
+      "com.dat.ai_receptionist_web.service.Security.AuthorizationServiceTest.validatesSessionAndRoleVersionsWithOneDatabaseQuery",
+      "com.dat.ai_receptionist_web.service.Security.PermissionSynchronizerTest.obsoletePermissionsRemoveRolePermissionsAndIncrementAffectedRolesOnce",
+      "com.dat.ai_receptionist_web.service.Security.RolePermissionServiceAssignmentTest.firstSyncAddsMissingPermissionsAndIncrementsVersionOnce",
+      "com.dat.ai_receptionist_web.service.Security.RolePermissionServiceAssignmentTest.mixedAddRemoveIncrementsVersionOnce",
+      "com.dat.ai_receptionist_web.service.Security.RolePermissionServiceAssignmentTest.unchangedSyncDoesNotWriteOrIncrementVersion",
+      "com.dat.ai_receptionist_web.service.Security.RolePermissionServiceCacheTest.createEvictsRoleListCache",
+      "com.dat.ai_receptionist_web.service.Security.RoleServiceCacheTest.createEvictsRoleListCache",
+      "com.dat.ai_receptionist_web.service.Security.RoleServiceCacheTest.listCachesByPageable",
+      "com.dat.ai_receptionist_web.service.Security.RoleServiceCacheTest.listUsesDifferentCacheEntriesForDifferentPageables",
+      "com.dat.ai_receptionist_web.service.Security.SystemRolePermissionSynchronizerTest.runReplacesAllSystemRolePermissionsInOneBulkCall",
+      "com.dat.ai_receptionist_web.service.Security.SystemRolePermissionSynchronizerTest.superAdminReceivesAllDefinedPermissions",
+      "com.dat.ai_receptionist_web.service.Security.UserRoleServiceTest.assignRolesIfMissingDoesNotLockOrWriteWhenAssignmentsExist",
+      "com.dat.ai_receptionist_web.service.Security.UserRoleServiceTest.assignRolesIfMissingLocksAfterDiffRechecksAndIncrementsOnce",
+      "com.dat.ai_receptionist_web.service.Security.UserServiceTest.getIncludesBriefPersonsAndBriefRoles",
+      "com.dat.ai_receptionist_web.service.Training.AttendanceNotificationServiceTest.attendanceNotificationTargetsAllActiveLinkedAccountsAfterCommit",
+      "com.dat.ai_receptionist_web.service.Training.AttendanceNotificationServiceTest.skipsNotificationWhenThePersonHasNoActiveLinkedAccount",
+      "com.dat.ai_receptionist_web.service.Training.FaceCheckInServiceTest.checkInIdentifiedPersonReturnsPendingWithConfidenceAndRequestId"
+    ]
+  },
+  "current": {
+    "total": [
+      295,
+      8,
+      24,
+      5
+    ],
+    "marketing": [
+      51,
+      0,
+      0,
+      4
+    ],
+    "failingTests": [
+      "com.dat.ai_receptionist_web.repository.ListFetchGraphContractTest.nPlusOneSensitiveListQueriesFetchTheirMappingGraph",
+      "com.dat.ai_receptionist_web.repository.Training.CourseStaffAssignmentRepositoryContractTest.accessibleListCanBeScopedToOneCourseSchedule",
+      "com.dat.ai_receptionist_web.repository.Training.TrainingPolicyRepositoryContractTest.courseStaffAssignmentAccessibleQueriesSupportOwnAndManagedCourseScope",
+      "com.dat.ai_receptionist_web.schema.EnumSchemaContractTest.persistedEnumsMatchClassFiveSchemaExactly",
+      "com.dat.ai_receptionist_web.service.Catalog.CourseServiceTest.listMapsSchedulesAndStudentCountsWithoutLoadingStaffAssignments",
+      "com.dat.ai_receptionist_web.service.Core.SystemPositionSynchronizerTest.createsStudentPositionWhenItIsMissing",
+      "com.dat.ai_receptionist_web.service.Core.SystemPositionSynchronizerTest.upsertsExistingStudentPosition",
+      "com.dat.ai_receptionist_web.service.Iot.DeviceServiceTest.syncLoadsHeartbeatDevicesAndAlertsInBatches",
+      "com.dat.ai_receptionist_web.service.Notification.NotificationServiceTest.createDirectUserCreatesAccountLevelRecipient",
+      "com.dat.ai_receptionist_web.service.Notification.NotificationServiceTest.createRoleTargetCreatesAccountLevelRecipients",
+      "com.dat.ai_receptionist_web.service.Notification.NotificationServiceTest.mixedUnsupportedPersonTargetFailsWithoutPartialDirectRecipient",
+      "com.dat.ai_receptionist_web.service.Notification.NotificationServiceTest.unsupportedPersonTargetFailsBeforeSideEffects",
+      "com.dat.ai_receptionist_web.service.Security.AuthSessionServiceTest.contextsExposePublicFaceImageUrl",
+      "com.dat.ai_receptionist_web.service.Security.AuthSessionServiceTest.switchContextRejectsUserPersonNotOwnedByCurrentUser",
+      "com.dat.ai_receptionist_web.service.Security.AuthorizationServiceTest.rejectsStaleRolePermissionVersion",
+      "com.dat.ai_receptionist_web.service.Security.AuthorizationServiceTest.validatesSessionAndRoleVersionsWithOneDatabaseQuery",
+      "com.dat.ai_receptionist_web.service.Security.PermissionSynchronizerTest.obsoletePermissionsRemoveRolePermissionsAndIncrementAffectedRolesOnce",
+      "com.dat.ai_receptionist_web.service.Security.RolePermissionServiceAssignmentTest.firstSyncAddsMissingPermissionsAndIncrementsVersionOnce",
+      "com.dat.ai_receptionist_web.service.Security.RolePermissionServiceAssignmentTest.mixedAddRemoveIncrementsVersionOnce",
+      "com.dat.ai_receptionist_web.service.Security.RolePermissionServiceAssignmentTest.unchangedSyncDoesNotWriteOrIncrementVersion",
+      "com.dat.ai_receptionist_web.service.Security.RolePermissionServiceCacheTest.createEvictsRoleListCache",
+      "com.dat.ai_receptionist_web.service.Security.RoleServiceCacheTest.createEvictsRoleListCache",
+      "com.dat.ai_receptionist_web.service.Security.RoleServiceCacheTest.listCachesByPageable",
+      "com.dat.ai_receptionist_web.service.Security.RoleServiceCacheTest.listUsesDifferentCacheEntriesForDifferentPageables",
+      "com.dat.ai_receptionist_web.service.Security.SystemRolePermissionSynchronizerTest.runReplacesAllSystemRolePermissionsInOneBulkCall",
+      "com.dat.ai_receptionist_web.service.Security.SystemRolePermissionSynchronizerTest.superAdminReceivesAllDefinedPermissions",
+      "com.dat.ai_receptionist_web.service.Security.UserRoleServiceTest.assignRolesIfMissingDoesNotLockOrWriteWhenAssignmentsExist",
+      "com.dat.ai_receptionist_web.service.Security.UserRoleServiceTest.assignRolesIfMissingLocksAfterDiffRechecksAndIncrementsOnce",
+      "com.dat.ai_receptionist_web.service.Security.UserServiceTest.getIncludesBriefPersonsAndBriefRoles",
+      "com.dat.ai_receptionist_web.service.Training.AttendanceNotificationServiceTest.attendanceNotificationTargetsAllActiveLinkedAccountsAfterCommit",
+      "com.dat.ai_receptionist_web.service.Training.AttendanceNotificationServiceTest.skipsNotificationWhenThePersonHasNoActiveLinkedAccount",
+      "com.dat.ai_receptionist_web.service.Training.FaceCheckInServiceTest.checkInIdentifiedPersonReturnsPendingWithConfidenceAndRequestId"
+    ]
+  },
+  "baselineCommit": "267dfbe9adaa67470aeb473f094a6b63d5b9d375",
+  "package": {
+    "command": "mvnw -q -DskipTests package",
+    "exitCode": 0,
+    "artifact": "target/AI_Receptionist_Web-1.0.0.jar"
+  },
+  "realDatabaseTestsRequested": false
+}

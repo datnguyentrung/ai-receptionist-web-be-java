@@ -10,6 +10,8 @@ import org.springframework.data.repository.query.Param;
 import java.util.*;
 
 public interface PersonRepository extends JpaRepository<Person, UUID>, JpaSpecificationExecutor<Person> {
+    java.util.Optional<Person> findByTenantIdAndPersonId(UUID tenantId,UUID personId);
+
     Page<Person> findAllByTenantId(UUID tenantId, Pageable pageable);
     Page<Person> findByTenantIdAndFullNameContainingIgnoreCaseOrTenantIdAndPersonCodeContainingIgnoreCase(
             UUID tenantId1, String fullName, UUID tenantId2, String personCode, Pageable pageable);

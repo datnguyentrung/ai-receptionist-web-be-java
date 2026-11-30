@@ -1,0 +1,96 @@
+package com.dat.ai_receptionist_web.service.Marketing;
+
+import com.dat.ai_receptionist_web.domain.Marketing.*;
+import com.dat.ai_receptionist_web.enums.Marketing.*;
+import com.dat.ai_receptionist_web.repository.Marketing.*;
+import com.dat.ai_receptionist_web.service.Security.RateLimitingService;
+import org.junit.jupiter.api.*;
+import org.mockito.ArgumentCaptor;
+import org.springframework.jdbc.core.namedparam.*;
+import org.springframework.transaction.*;
+import org.springframework.transaction.support.*;
+import java.time.*;
+import java.util.*;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+class MarketingContentSyncServiceTest {
+    private final UUID tenant=UUID.randomUUID(),id=UUID.randomUUID();
+    private final MarketingContentRepository contents=mock(MarketingContentRepository.class);
+    private final MarketingContentMetricSnapshotRepository snapshots=mock(MarketingContentMetricSnapshotRepository.class);
+    private final MarketingAccessService access=mock(MarketingAccessService.class);
+    private final NamedParameterJdbcTemplate jdbc=mock(NamedParameterJdbcTemplate.class);
+    private final MarketingMetricProvider provider=mock(MarketingMetricProvider.class);
+    private final RateLimitingService limiter=mock(RateLimitingService.class);
+    private final PlatformTransactionManager manager=mock(PlatformTransactionManager.class);
+    private final MarketingContent content=MarketingContent.builder().marketingContentId(id).canonicalUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ").externalPostId("dQw4w9WgXcQ").platform(MarketingPlatform.YOUTUBE).publishedAt(LocalDateTime.now().minusDays(2)).nextSyncAt(LocalDateTime.now().minusMinutes(1)).viewCount(10L).marketingSocialAccount(MarketingSocialAccount.builder().active(true).externalAccountId("club").credentialRef("channel").build()).build();
+    private MarketingContentSyncService service;
+    @BeforeEach void setup()
+    {
+        when(access.tenant()).thenReturn(tenant);
+        when(manager.getTransaction(any())).thenAnswer(i->new SimpleTransactionStatus());
+        when(contents.lock(tenant,id)).thenReturn(Optional.of(content));
+        when(jdbc.queryForList(anyString(),any(MapSqlParameterSource.class),eq(UUID.class))).thenReturn(List.of(id));
+        when(provider.platform()).thenReturn(MarketingPlatform.YOUTUBE);
+        when(provider.available("channel")).thenReturn(true);
+        when(limiter.allowDistributed(anyString(),anyString(),anyInt(),any())).thenReturn(true);
+        doAnswer(i-> {
+            content.setVersion(content.getVersion()+1);
+            return null;
+        }).when(contents).flush();
+        service=new MarketingContentSyncService(contents,snapshots,access,new TransactionTemplate(manager),jdbc,List.of(provider),
+        limiter);
+    }
+    @Test void successAtomicallyWritesLatestAndSnapshot()
+    {
+        when(provider.fetch(anyString(),anyString(),anyString())).thenAnswer(i-> {
+            verify(manager,atLeast(2)).commit(any());
+            return new MarketingMetricProvider.Metrics(15L,null,2L,null,null);
+        });
+        service.poll();
+        assertThat(content.getViewCount()).isEqualTo(15);
+        assertThat(content.getLikeCount()).isNull();
+        assertThat(content.getSyncStatus()).isEqualTo(MarketingSyncStatus.SUCCESS);
+        var captor=ArgumentCaptor.forClass(MarketingContentMetricSnapshot.class);
+        verify(snapshots).save(captor.capture());
+        assertThat(captor.getValue().getCapturedAt()).isEqualTo(content.getLastSyncedAt());
+        assertThat(captor.getValue().getViewCount()).isEqualTo(15);
+    }
+    @Test void failureKeepsLatestAndNeverCreatesSnapshot()
+    {
+        when(provider.fetch(anyString(),anyString(),anyString())).thenThrow(new MarketingMetricProvider.Failure("PROVIDER_TIMEOUT",
+        null,true));
+        service.poll();
+        assertThat(content.getViewCount()).isEqualTo(10);
+        assertThat(content.getSyncFailureCount()).isEqualTo(1);
+        assertThat(content.getSyncStatus()).isEqualTo(MarketingSyncStatus.FAILED);
+        assertThat(content.getNextSyncAt()).isAfter(LocalDateTime.now());
+        verifyNoInteractions(snapshots);
+    }
+    @Test void staleWorkerCannotOverwriteNewerVersion()
+    {
+        when(provider.fetch(anyString(),anyString(),anyString())).thenAnswer(i-> {
+            content.setVersion(content.getVersion()+1);
+            return new MarketingMetricProvider.Metrics(100L,null,null,null,null);
+        });
+        service.poll();
+        assertThat(content.getViewCount()).isEqualTo(10);
+        verifyNoInteractions(snapshots);
+    }
+    @Test void disabledAccountsAreNeverFetched()
+    {
+        content.getMarketingSocialAccount().setActive(false);
+        service.poll();
+        verify(provider,never()).fetch(anyString(),anyString(),anyString());
+        assertThat(content.getNextSyncAt()).isNull();
+        verifyNoInteractions(snapshots);
+    }
+    @Test void providerRetryAfterControlsBackoff()
+    {
+        when(provider.fetch(anyString(),anyString(),anyString())).thenThrow(new MarketingMetricProvider.Failure("PROVIDER_RATE_LIMITED",
+        Duration.ofHours(4),true));
+        service.poll();
+        assertThat(content.getNextSyncAt()).isAfter(LocalDateTime.now().plusHours(3));
+        verifyNoInteractions(snapshots);
+    }
+}

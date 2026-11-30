@@ -49,6 +49,19 @@ public class RateLimitingService {
         }
     }
 
+    /** Distributed quotas fail closed instead of allowing one local quota per backend instance. */
+    public boolean allowDistributed(String policy,String subject,int limit,Duration window) {
+        long millis=window.toMillis();
+        String key="rate-limit:"+policy+":"+(System.currentTimeMillis()/millis)+":"+subject;
+        try {
+            Long count=redis.execute(INCREMENT,java.util.List.of(key),Long.toString(millis));
+            return count!=null && count<=limit;
+        } catch(RuntimeException unavailable) {
+            warnRedisFallback(unavailable);
+            return false;
+        }
+    }
+
     /**
      * Tác dụng: Thực hiện logic warnRedisFallback của lớp hiện tại.
      * Input: Nhận RuntimeException failure từ caller hoặc request.
@@ -58,7 +71,7 @@ public class RateLimitingService {
         long now = System.currentTimeMillis();
         long next = nextRedisWarningAt.get();
         if (now >= next && nextRedisWarningAt.compareAndSet(next, now + 60_000)) {
-            log.warn("Redis rate-limit unavailable; using instance-local fallback: {}",
+            log.warn("Redis rate-limit unavailable; applying policy-specific fallback: {}",
                     failure.getClass().getSimpleName());
         }
     }

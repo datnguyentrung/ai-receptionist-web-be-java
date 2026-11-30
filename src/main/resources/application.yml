@@ -330,3 +330,23 @@ management:
 facebook:
   app-id: ${FACEBOOK_APP_ID}
   app-secret: ${FACEBOOK_APP_SECRET}
+
+# Marketing uses the existing tenant security, Flyway and secret configuration.
+marketing:
+  sync:
+    batch-size: ${MARKETING_SYNC_BATCH_SIZE:25}
+    poll-delay-ms: ${MARKETING_SYNC_POLL_DELAY_MS:60000}
+    http-timeout-seconds: ${MARKETING_HTTP_TIMEOUT_SECONDS:10}
+    provider-requests-per-minute: ${MARKETING_PROVIDER_REQUESTS_PER_MINUTE:20}
+    manual-cooldown-seconds: ${MARKETING_MANUAL_SYNC_COOLDOWN_SECONDS:300}
+    lease-seconds: ${MARKETING_SYNC_LEASE_SECONDS:600}
+  providers:
+    facebook:
+      graph-version: ${MARKETING_FACEBOOK_GRAPH_VERSION:}
+  alerts:
+    accept-minutes: ${MARKETING_LEAD_ACCEPT_MINUTES:30}
+    follow-up-hours: ${MARKETING_FOLLOW_UP_HOURS:24}
+    reassign-hours: ${MARKETING_REASSIGN_HOURS:48}
+    trial-follow-up-hours: ${MARKETING_TRIAL_FOLLOW_UP_HOURS:24}
+    decline-percentage: ${MARKETING_DECLINE_PERCENTAGE:30}
+    minimum-comparison-sample: ${MARKETING_MINIMUM_COMPARISON_SAMPLE:10}

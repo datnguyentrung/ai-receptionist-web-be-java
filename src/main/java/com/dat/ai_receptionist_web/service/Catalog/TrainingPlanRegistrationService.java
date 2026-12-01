@@ -31,7 +31,7 @@ public class TrainingPlanRegistrationService {
 
     @Transactional(readOnly = true)
     public List<TrainingPlanRegistrationDTO.CatalogItem> catalog() {
-        List<TrainingPlan> plans = planRepository.findByStatusOrderByNameAsc(TrainingPlanStatus.ACTIVE);
+        List<TrainingPlan> plans = planRepository.findByStatusOrderByDurationMonthsAsc(TrainingPlanStatus.ACTIVE);
         if (plans.isEmpty()) return List.of();
         Set<UUID> planIds = plans.stream().map(TrainingPlan::getTrainingPlanId).collect(Collectors.toSet());
         Map<UUID, List<TrainingPlanRequirement>> requirementsByPlan = requirementRepository
@@ -75,7 +75,7 @@ public class TrainingPlanRegistrationService {
         var requirements = planRequirements.stream()
                 .map(r -> new TrainingPlanRegistrationDTO.Requirement(r.getTrainingPlanRequirementId(), r.getSessionType(),
                         r.getSessionsPerWeek())).toList();
-        return new TrainingPlanRegistrationDTO.CatalogItem(plan.getTrainingPlanId(), plan.getName(), plan.getLevel(),
+        return new TrainingPlanRegistrationDTO.CatalogItem(plan.getTrainingPlanId(), plan.getDurationMonths() + " tháng", plan.getLevel(),
                 plan.getDurationMonths(), plan.getIncludedSessionCount(), plan.getBasePrice(), plan.getFinalPrice(), requirements);
     }
 

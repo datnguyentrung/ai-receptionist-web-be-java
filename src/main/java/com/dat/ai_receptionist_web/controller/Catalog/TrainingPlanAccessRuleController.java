@@ -1,7 +1,7 @@
 package com.dat.ai_receptionist_web.controller.Catalog;
 
-import com.dat.ai_receptionist_web.dto.*;
 import com.dat.ai_receptionist_web.dto.Catalog.TrainingPlanAccessRuleDTO;
+import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.service.Catalog.TrainingPlanAccessRuleService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -10,7 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.*;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/training-plan-access-rules")

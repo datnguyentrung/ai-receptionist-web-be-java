@@ -20,10 +20,22 @@ public interface TrainingPlanRepository extends JpaRepository<TrainingPlan, UUID
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<TrainingPlan> findWithLockByTrainingPlanIdAndStatus(UUID trainingPlanId, TrainingPlanStatus status);
 
-    List<TrainingPlan> findByStatusOrderByNameAsc(TrainingPlanStatus status);
+    List<TrainingPlan> findByStatusOrderByDurationMonthsAsc(TrainingPlanStatus status);
 
-    @Query("select p from TrainingPlan p where (:status is null or p.status = :status) and (:level is null or p.level = :level)")
+    @Query("""
+            select p
+            from TrainingPlan p
+            where (:status is null or p.status = :status)
+              and (:level is null or p.level = :level)
+              and (:courseId is null or exists (
+                  select 1
+                  from TrainingPlanAccessRule rule
+                  where rule.trainingPlan = p
+                    and rule.targetCourse.courseId = :courseId
+              ))
+            """)
     Page<TrainingPlan> findAllFiltered(@Param("status") TrainingPlanStatus status,
                                        @Param("level") com.dat.ai_receptionist_web.enums.Core.ScheduleLevel level,
+                                       @Param("courseId") UUID courseId,
                                        Pageable pageable);
 }

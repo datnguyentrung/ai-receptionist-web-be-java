@@ -17,14 +17,12 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.util.StreamUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.io.OutputStream;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -93,28 +91,6 @@ public class PythonAiGatewayClient {
         }
     }
 
-    public ResponseEntity<String> forwardGuestJson(
-            HttpMethod method, String path, Object body, UUID tenantId, String guestUserId
-    ) {
-        requireConfigured();
-        RestClient.RequestBodySpec spec = restClient.method(method)
-                .uri(path)
-                .headers(headers -> applyTrustedContextHeaders(headers, tenantId, guestUserId))
-                .contentType(MediaType.APPLICATION_JSON)
-                .accept(MediaType.APPLICATION_JSON);
-        if (body != null) spec.body(body);
-        try {
-            return spec.retrieve().toEntity(String.class);
-        } catch (RestClientResponseException exception) {
-            MediaType contentType = exception.getResponseHeaders() == null
-                    ? MediaType.APPLICATION_JSON
-                    : exception.getResponseHeaders().getContentType();
-            return ResponseEntity.status(exception.getStatusCode())
-                    .contentType(contentType == null ? MediaType.APPLICATION_JSON : contentType)
-                    .body(exception.getResponseBodyAsString());
-        }
-    }
-
     public ResponseEntity<String> forwardDocument(
             String path, String scopeKey, String title, MultipartFile file
     ) throws IOException {
@@ -130,80 +106,6 @@ public class PythonAiGatewayClient {
                 .body(parts)
                 .retrieve()
                 .toEntity(String.class);
-    }
-
-    public void streamJsonSse(String path, Object body, OutputStream out) {
-        requireConfigured();
-        restClient.post()
-                .uri(path)
-                .headers(this::applyTrustedContextHeaders)
-                .contentType(MediaType.APPLICATION_JSON)
-                .accept(MediaType.TEXT_EVENT_STREAM)
-                .body(body)
-                .exchange((req, res) -> {
-                    StreamUtils.copy(res.getBody(), out);
-                    out.flush();
-                    return null;
-                });
-    }
-
-    /**
-     * Server-side proxy for an unauthenticated visitor.  The public controller
-     * resolves the tenant and derives the guest identity; browser supplied
-     * tenant/user headers are never forwarded to Python.
-     */
-    public void streamGuestJsonSse(
-            String path,
-            Object body,
-            UUID tenantId,
-            String guestUserId,
-            OutputStream out
-    ) {
-        requireConfigured();
-        restClient.post()
-                .uri(path)
-                .headers(headers -> applyTrustedContextHeaders(headers, tenantId, guestUserId))
-                .contentType(MediaType.APPLICATION_JSON)
-                .accept(MediaType.TEXT_EVENT_STREAM)
-                .body(body)
-                .exchange((req, res) -> {
-                    StreamUtils.copy(res.getBody(), out);
-                    out.flush();
-                    return null;
-                });
-    }
-
-    public void streamMultipartSse(
-            String path,
-            String message,
-            String sessionId,
-            boolean streamTokens,
-            List<MultipartFile> files,
-            OutputStream out
-    ) throws IOException {
-        requireConfigured();
-        MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
-        parts.add("message", message == null ? "" : message);
-        if (StringUtils.hasText(sessionId)) {
-            parts.add("session_id", sessionId);
-        }
-        parts.add("stream_tokens", Boolean.toString(streamTokens));
-        if (files != null) {
-            for (MultipartFile file : files) {
-                parts.add("files", toFilePart(file));
-            }
-        }
-        restClient.post()
-                .uri(path)
-                .headers(this::applyTrustedContextHeaders)
-                .contentType(MediaType.MULTIPART_FORM_DATA)
-                .accept(MediaType.TEXT_EVENT_STREAM)
-                .body(parts)
-                .exchange((req, res) -> {
-                    StreamUtils.copy(res.getBody(), out);
-                    out.flush();
-                    return null;
-                });
     }
 
     private void applyTrustedContextHeaders(HttpHeaders headers) {

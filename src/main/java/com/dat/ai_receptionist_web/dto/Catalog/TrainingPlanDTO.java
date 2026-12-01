@@ -2,7 +2,9 @@ package com.dat.ai_receptionist_web.dto.Catalog;
 
 import com.dat.ai_receptionist_web.enums.Catalog.TrainingPlanStatus;
 import com.dat.ai_receptionist_web.enums.Core.ScheduleLevel;
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -14,8 +16,6 @@ public final class TrainingPlanDTO {
     }
 
     public record CreateRequest(
-            @NotBlank
-            String name,
             @NotNull
             ScheduleLevel level,
             @Positive
@@ -34,8 +34,6 @@ public final class TrainingPlanDTO {
     }
 
     public record UpdateRequest(
-            @NotBlank
-            String name,
             @NotNull
             ScheduleLevel level,
             @Positive
@@ -55,7 +53,6 @@ public final class TrainingPlanDTO {
 
     public record BriefResponse(
             UUID trainingPlanId,
-            String name,
             ScheduleLevel level,
             TrainingPlanStatus status
     ) {
@@ -63,7 +60,6 @@ public final class TrainingPlanDTO {
 
     public record SimpleResponse(
             UUID trainingPlanId,
-            String name,
             ScheduleLevel level,
             int durationMonths,
             int includedSessionCount,
@@ -75,7 +71,6 @@ public final class TrainingPlanDTO {
 
     public record Response(
             UUID trainingPlanId,
-            String name,
             ScheduleLevel level,
             int durationMonths,
             int includedSessionCount,

@@ -11,11 +11,11 @@ public interface TrainingPlanMapper {
     @Mapping(target = "requirements", ignore = true) @Mapping(target = "accessRules", ignore = true) @Mapping(target = "addons", ignore = true)
     TrainingPlanDTO.Response toResponse(TrainingPlan entity);
     @BeanMapping(ignoreByDefault = true)
-    @Mapping(target = "name", source = "name") @Mapping(target = "level", source = "level") @Mapping(target = "durationMonths", source = "durationMonths")
+    @Mapping(target = "level", source = "level") @Mapping(target = "durationMonths", source = "durationMonths")
     @Mapping(target = "includedSessionCount", source = "includedSessionCount") @Mapping(target = "basePrice", source = "basePrice") @Mapping(target = "finalPrice", source = "finalPrice") @Mapping(target = "status", source = "status")
     void updateEntity(TrainingPlanDTO.CreateRequest request, @MappingTarget TrainingPlan entity);
     @BeanMapping(ignoreByDefault = true)
-    @Mapping(target = "name", source = "name") @Mapping(target = "level", source = "level") @Mapping(target = "durationMonths", source = "durationMonths")
+    @Mapping(target = "level", source = "level") @Mapping(target = "durationMonths", source = "durationMonths")
     @Mapping(target = "includedSessionCount", source = "includedSessionCount") @Mapping(target = "basePrice", source = "basePrice") @Mapping(target = "finalPrice", source = "finalPrice") @Mapping(target = "status", source = "status")
     void updateEntity(TrainingPlanDTO.UpdateRequest request, @MappingTarget TrainingPlan entity);
 }

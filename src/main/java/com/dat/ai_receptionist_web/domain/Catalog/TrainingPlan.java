@@ -27,10 +27,6 @@ public class TrainingPlan extends TenantScopedEntity {
     @Column(name = "training_plan_id", nullable = false, updatable = false)
     private UUID trainingPlanId;
 
-    /** Tên của gói đào tạo. */
-    @Column(nullable = false, length = 255)
-    private String name;
-
     /** Cấp độ áp dụng của gói đào tạo. */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

@@ -25,11 +25,13 @@ public class TrainingPlanController {
     public PageResponse<TrainingPlanDTO.SimpleResponse> list(
             @RequestParam(required = false) TrainingPlanStatus status,
             @RequestParam(required = false) ScheduleLevel level,
+            @RequestParam(required = false) UUID courseId,
             Pageable pageable
     ) {
         return service.list(
                 status,
                 level,
+                courseId,
                 pageable
         );
     }

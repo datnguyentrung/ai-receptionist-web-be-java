@@ -8,7 +8,7 @@ public final class MarketingAnalyticsDTO {
     private MarketingAnalyticsDTO() {
     }
     public record Filter(LocalDate fromDate,LocalDate toDate,UUID teamId,UUID userId,UUID branchId,MarketingPlatform platform,
-    LeadAcquisitionSource acquisitionSource,LeadRegistrationChannel registrationChannel,String granularity,Boolean comparePreviousPeriod) {
+    LeadAcquisitionSource acquisitionSource,String granularity,Boolean comparePreviousPeriod) {
     }
     public record Recruitment(long leadCount,long contactedCount,long trialBookedCount,long trialAttendedCount,long twoTrialsCount,
     long registeredCount,long paidEnrollmentCount,long unassignedCount,long overdueCount) {

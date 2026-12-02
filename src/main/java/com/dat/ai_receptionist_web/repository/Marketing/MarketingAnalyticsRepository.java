@@ -23,7 +23,7 @@ public class MarketingAnalyticsRepository {
             LocalDate from,
             LocalDate to,
             Filter f) {
-        return new MapSqlParameterSource("tenant", tenant).addValue("from", from.atStartOfDay()).addValue("to", to.atStartOfDay()).addValue("anchor", LocalDate.now().isBefore(from) ? from : LocalDate.now().isBefore(to) ? LocalDate.now() : to.minusDays(1)).addValue("team", f.teamId()).addValue("user", f.userId()).addValue("platform", f.platform() == null ? null : f.platform().name()).addValue("source", f.acquisitionSource() == null ? null : f.acquisitionSource().name()).addValue("channel", f.registrationChannel() == null ? null : f.registrationChannel().name());
+        return new MapSqlParameterSource("tenant", tenant).addValue("from", from.atStartOfDay()).addValue("to", to.atStartOfDay()).addValue("anchor", LocalDate.now().isBefore(from) ? from : LocalDate.now().isBefore(to) ? LocalDate.now() : to.minusDays(1)).addValue("team", f.teamId()).addValue("user", f.userId()).addValue("platform", f.platform() == null ? null : f.platform().name()).addValue("source", f.acquisitionSource() == null ? null : f.acquisitionSource().name());
     }
 
     private String participant(
@@ -42,7 +42,6 @@ public class MarketingAnalyticsRepository {
         String s = " l.tenant_id=:tenant AND l.created_at>=:from AND l.created_at<:to ";
         if (p.getValue("user") != null) s += " AND l.referred_by_user_id=:user";
         if (p.getValue("source") != null) s += " AND l.acquisition_source=:source";
-        if (p.getValue("channel") != null) s += " AND l.registration_channel=:channel";
         if (p.getValue("team") != null)
             s += " AND (EXISTS (SELECT 1 FROM marketing.marketing_referral_event re WHERE re.tenant_id=l.tenant_id AND re.lead_id=l.lead_id AND re.marketing_team_id=:team) OR (NOT EXISTS(SELECT 1 FROM marketing.marketing_referral_event re WHERE re.tenant_id=l.tenant_id AND re.lead_id=l.lead_id) AND EXISTS (SELECT 1 FROM marketing.marketing_content mc WHERE mc.tenant_id=l.tenant_id AND mc.marketing_content_id=l.marketing_content_id AND mc.marketing_team_id=:team)))";
         if (p.getValue("platform") != null)

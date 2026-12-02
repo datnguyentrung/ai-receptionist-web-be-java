@@ -37,7 +37,7 @@ public class MarketingAnalyticsService {
         if(f.teamId()!=null)access.team(f.teamId(),false);
         if(f.userId()!=null)access.historicalUser(f.userId());
         if(f.granularity()!=null&&!Set.of("DAILY","WEEKLY","MONTHLY").contains(f.granularity()))throw MarketingAccessService.invalid("Unsupported granularity");
-        return new Filter(from,to,f.teamId(),f.userId(),null,f.platform(),f.acquisitionSource(),f.registrationChannel(),
+        return new Filter(from,to,f.teamId(),f.userId(),null,f.platform(),f.acquisitionSource(),
         f.granularity(),f.comparePreviousPeriod());
     }
     public Overview overview(Filter request) {
@@ -124,11 +124,11 @@ public class MarketingAnalyticsService {
         return overview(withUser(request,id));
     }
     public Filter withUser(Filter f,UUID id) {
-        return new Filter(f.fromDate(),f.toDate(),f.teamId(),id,f.branchId(),f.platform(),f.acquisitionSource(),f.registrationChannel(),
+        return new Filter(f.fromDate(),f.toDate(),f.teamId(),id,f.branchId(),f.platform(),f.acquisitionSource(),
         f.granularity(),f.comparePreviousPeriod());
     }
     public Filter withTeam(Filter f,UUID id) {
-        return new Filter(f.fromDate(),f.toDate(),id,f.userId(),f.branchId(),f.platform(),f.acquisitionSource(),f.registrationChannel(),
+        return new Filter(f.fromDate(),f.toDate(),id,f.userId(),f.branchId(),f.platform(),f.acquisitionSource(),
         f.granularity(),f.comparePreviousPeriod());
     }
     public List<ReferralBucket> referralTrends(Filter request) {

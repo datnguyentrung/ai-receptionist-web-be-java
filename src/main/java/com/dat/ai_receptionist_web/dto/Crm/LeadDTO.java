@@ -29,12 +29,11 @@ public final class LeadDTO {
             LocalDateTime convertedAt,
             UUID referredByUserId,
             com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource,
-            com.dat.ai_receptionist_web.enums.Crm.LeadRegistrationChannel registrationChannel,
             UUID marketingContentId,
             @Size(max=2048) String referralJourneyToken
     ) {
         public CreateRequest(String fullName,String phoneNumber,String email,LocalDate birthDate,LeadStatus status,UUID assignedUserId,LocalDateTime nextFollowUpAt,LocalDateTime lastContactedAt,String note,UUID convertedPersonId,LocalDateTime convertedAt) {
-            this(fullName,phoneNumber,email,birthDate,status,assignedUserId,nextFollowUpAt,lastContactedAt,note,convertedPersonId,convertedAt,null,null,null,null,null);
+            this(fullName,phoneNumber,email,birthDate,status,assignedUserId,nextFollowUpAt,lastContactedAt,note,convertedPersonId,convertedAt,null,null,null,null);
         }
     }
 
@@ -51,10 +50,9 @@ public final class LeadDTO {
             UUID convertedPersonId,
             LocalDateTime convertedAt,
             com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource,
-            com.dat.ai_receptionist_web.enums.Crm.LeadRegistrationChannel registrationChannel,
             UUID marketingContentId
     ) {
-        public UpdateRequest(String fullName,String phoneNumber,String email,LocalDate birthDate,LeadStatus status,UUID assignedUserId,LocalDateTime nextFollowUpAt,LocalDateTime lastContactedAt,String note,UUID convertedPersonId,LocalDateTime convertedAt){this(fullName,phoneNumber,email,birthDate,status,assignedUserId,nextFollowUpAt,lastContactedAt,note,convertedPersonId,convertedAt,null,null,null);}
+        public UpdateRequest(String fullName,String phoneNumber,String email,LocalDate birthDate,LeadStatus status,UUID assignedUserId,LocalDateTime nextFollowUpAt,LocalDateTime lastContactedAt,String note,UUID convertedPersonId,LocalDateTime convertedAt){this(fullName,phoneNumber,email,birthDate,status,assignedUserId,nextFollowUpAt,lastContactedAt,note,convertedPersonId,convertedAt,null,null);}
     }
 
     public record SimpleResponse(
@@ -64,7 +62,26 @@ public final class LeadDTO {
             LeadStatus status,
             UUID assignedUserId,
             LocalDateTime nextFollowUpAt,
-            LocalDateTime createdAt
+            LocalDateTime createdAt,
+            LocalDate birthDate,
+            com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource,
+            UUID referredByUserId,
+            String referredByUserName,
+            String assignedUserName
+    ) {
+    }
+
+    public record ListFilter(
+            String search,
+            LeadStatus status,
+            com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource
+    ) {
+    }
+
+    public record ReferrerOption(
+            UUID userId,
+            String displayName,
+            String phoneNumber
     ) {
     }
 
@@ -85,7 +102,6 @@ public final class LeadDTO {
             LocalDateTime updatedAt,
             UUID referredByUserId,
             com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource,
-            com.dat.ai_receptionist_web.enums.Crm.LeadRegistrationChannel registrationChannel,
             UUID marketingContentId
     ) {
     }

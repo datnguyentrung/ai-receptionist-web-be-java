@@ -34,7 +34,6 @@ import java.util.UUID;
         @Index(name = "idx_crm_lead_converted_person", columnList = "converted_person_id"),
         @Index(name = "idx_crm_lead_mkt_referrer_created", columnList = "tenant_id,referred_by_user_id,created_at"),
         @Index(name = "idx_crm_lead_mkt_source_created", columnList = "tenant_id,acquisition_source,created_at"),
-        @Index(name = "idx_crm_lead_mkt_channel_created", columnList = "tenant_id,registration_channel,created_at"),
         @Index(name = "idx_crm_lead_mkt_content_created", columnList = "tenant_id,marketing_content_id,created_at")
 })
 public class Lead extends TenantScopedEntity {
@@ -138,10 +137,6 @@ public class Lead extends TenantScopedEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "acquisition_source", length = 30)
     private com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "registration_channel", length = 30)
-    private com.dat.ai_receptionist_web.enums.Crm.LeadRegistrationChannel registrationChannel;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "marketing_content_id")

@@ -27,13 +27,31 @@ public class LeadController {
     private final LeadService service;
 
     /**
-     * Lấy danh sách khách hàng tiềm năng theo phân trang.
+     * Lấy danh sách khách hàng tiềm năng theo bộ lọc và phân trang.
      */
     @GetMapping
     @PreAuthorize(
             "hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).LEAD_READ.getCode())")
-    public PageResponse<LeadDTO.SimpleResponse> list(Pageable pageable) {
-        return service.list(pageable);
+    public PageResponse<LeadDTO.SimpleResponse> list(
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String search,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) com.dat.ai_receptionist_web.enums.Crm.LeadStatus status,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource,
+            Pageable pageable
+    ) {
+        return service.list(new LeadDTO.ListFilter(search, status, acquisitionSource), pageable);
+    }
+
+    /**
+     * Tìm kiếm người giới thiệu (user ACTIVE có membership ACTIVE trong tenant hiện tại).
+     */
+    @GetMapping("/referrers")
+    @PreAuthorize(
+            "hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).LEAD_CREATE.getCode())")
+    public PageResponse<LeadDTO.ReferrerOption> listReferrers(
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String search,
+            Pageable pageable
+    ) {
+        return service.listReferrers(search, pageable);
     }
 
     /**

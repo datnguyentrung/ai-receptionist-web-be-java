@@ -1,11 +1,13 @@
 package com.dat.ai_receptionist_web.service.Crm;
 
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Crm.Lead;
 import com.dat.ai_receptionist_web.domain.Crm.TrialRegistration;
 import com.dat.ai_receptionist_web.domain.Training.ClassSession;
 import com.dat.ai_receptionist_web.dto.Crm.TrialRegistrationDTO;
 import com.dat.ai_receptionist_web.dto.PageResponse;
+import com.dat.ai_receptionist_web.enums.Training.SessionStatus;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.CoreErrorCode;
 import com.dat.ai_receptionist_web.error.code.CrmErrorCode;
@@ -14,6 +16,7 @@ import com.dat.ai_receptionist_web.mapper.Crm.TrialRegistrationMapper;
 import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
 import com.dat.ai_receptionist_web.repository.Crm.LeadRepository;
 import com.dat.ai_receptionist_web.repository.Crm.TrialRegistrationRepository;
+import com.dat.ai_receptionist_web.repository.Crm.TrialRegistrationSpecification;
 import com.dat.ai_receptionist_web.repository.Training.ClassSessionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -32,8 +35,15 @@ public class TrialRegistrationService {
     private final TrialRegistrationMapper mapper;
 
     @Transactional(readOnly = true)
-    public PageResponse<TrialRegistrationDTO.SimpleResponse> list(Pageable pageable) {
-        return PageResponse.of(repository.findAll(pageable), mapper::toSimpleResponse);
+    public PageResponse<TrialRegistrationDTO.SimpleResponse> list(
+            TrialRegistrationDTO.ListFilter filter,
+            Pageable pageable
+    ) {
+        UUID tenantId = TenantContext.requireTenantId();
+        return PageResponse.of(
+                repository.findAll(TrialRegistrationSpecification.withFilter(tenantId, filter), pageable),
+                mapper::toSimpleResponse
+        );
     }
 
     @Transactional(readOnly = true)
@@ -43,18 +53,20 @@ public class TrialRegistrationService {
 
     @Transactional
     public TrialRegistrationDTO.Response create(TrialRegistrationDTO.CreateRequest request) {
+        UUID tenantId = TenantContext.requireTenantId();
         TrialRegistration entity = new TrialRegistration();
         mapper.updateEntity(request, entity);
-        entity.setLead(lead(request.leadId()));
-        applyRelations(entity, request.classSessionId(), request.coachPersonId());
+        entity.setLead(lead(tenantId, request.leadId()));
+        applyRelations(tenantId, entity, request.classSessionId(), request.coachPersonId());
         return mapper.toResponse(repository.save(entity));
     }
 
     @Transactional
     public TrialRegistrationDTO.Response update(UUID id, TrialRegistrationDTO.UpdateRequest request) {
+        UUID tenantId = TenantContext.requireTenantId();
         TrialRegistration entity = findDetailed(id);
         mapper.updateEntity(request, entity);
-        applyRelations(entity, request.classSessionId(), request.coachPersonId());
+        applyRelations(tenantId, entity, request.classSessionId(), request.coachPersonId());
         return mapper.toResponse(repository.save(entity));
     }
 
@@ -64,33 +76,44 @@ public class TrialRegistrationService {
     }
 
     private TrialRegistration findDetailed(UUID id) {
-        return repository.findDetailedByTrialRegistrationId(id)
+        UUID tenantId = TenantContext.requireTenantId();
+        return repository.findByTenantIdAndTrialRegistrationId(tenantId, id)
                 .orElseThrow(() -> new ApiException(CrmErrorCode.TRIAL_REGISTRATION_NOT_FOUND));
     }
 
-    private Lead lead(UUID id) {
-        return leadRepository.findById(id)
+    private Lead lead(UUID tenantId, UUID id) {
+        return leadRepository.findByTenantIdAndLeadId(tenantId, id)
                 .orElseThrow(() -> new ApiException(CrmErrorCode.LEAD_NOT_FOUND));
     }
 
-    private void applyRelations(TrialRegistration entity, UUID classSessionId, UUID coachPersonId) {
-        entity.setClassSession(classSession(classSessionId));
-        entity.setCoachPerson(person(coachPersonId));
+    private void applyRelations(
+            UUID tenantId,
+            TrialRegistration entity,
+            UUID classSessionId,
+            UUID coachPersonId
+    ) {
+        entity.setClassSession(classSession(tenantId, classSessionId));
+        entity.setCoachPerson(person(tenantId, coachPersonId));
     }
 
-    private ClassSession classSession(UUID id) {
+    private ClassSession classSession(UUID tenantId, UUID id) {
         if (id == null) {
             return null;
         }
-        return classSessionRepository.findById(id)
+        ClassSession session = classSessionRepository.findDetailedById(id)
+                .filter(s -> tenantId.equals(s.getTenantId()))
                 .orElseThrow(() -> new ApiException(TrainingErrorCode.CLASS_SESSION_NOT_FOUND));
+        if (session.getStatus() == SessionStatus.CANCELLED) {
+            throw new ApiException(TrainingErrorCode.CLASS_SESSION_NOT_FOUND);
+        }
+        return session;
     }
 
-    private Person person(UUID id) {
+    private Person person(UUID tenantId, UUID id) {
         if (id == null) {
             return null;
         }
-        return personRepository.findById(id)
+        return personRepository.findByTenantIdAndPersonId(tenantId, id)
                 .orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND));
     }
 }

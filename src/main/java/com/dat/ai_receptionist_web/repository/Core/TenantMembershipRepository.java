@@ -34,4 +34,21 @@ public interface TenantMembershipRepository extends JpaRepository<TenantMembersh
     default List<TenantMembership> findActiveMembershipsForUser(UUID userId) {
         return findActiveMembershipsForUser(userId, TenantMembershipStatus.ACTIVE, TenantStatus.ACTIVE);
     }
+
+    @Query("""
+            select tm
+            from TenantMembership tm
+            join fetch tm.user u
+            where tm.tenantId = :tenantId
+              and tm.status = com.dat.ai_receptionist_web.enums.Core.TenantMembershipStatus.ACTIVE
+              and u.status = com.dat.ai_receptionist_web.enums.Security.UserStatus.ACTIVE
+              and (:search is null or :search = ''
+                   or lower(cast(u.userId as string)) like lower(concat('%', :search, '%')))
+            order by u.userId asc
+            """)
+    org.springframework.data.domain.Page<TenantMembership> findActiveReferrersInTenant(
+            @Param("tenantId") UUID tenantId,
+            @Param("search") String search,
+            org.springframework.data.domain.Pageable pageable
+    );
 }

@@ -32,8 +32,28 @@ public class LeadService {
     private final com.dat.ai_receptionist_web.service.Marketing.MarketingReferralEventService referrals;
 
     @Transactional(readOnly = true)
-    public PageResponse<LeadDTO.SimpleResponse> list(Pageable pageable) {
-        return PageResponse.of(repository.findAllByTenantId(com.dat.ai_receptionist_web.context.TenantContext.requireTenantId(),pageable), mapper::toSimpleResponse);
+    public PageResponse<LeadDTO.SimpleResponse> list(LeadDTO.ListFilter filter, Pageable pageable) {
+        UUID tenantId = com.dat.ai_receptionist_web.context.TenantContext.requireTenantId();
+        return PageResponse.of(
+                repository.findAll(
+                        com.dat.ai_receptionist_web.repository.Crm.LeadSpecification.withFilter(tenantId, filter),
+                        pageable
+                ),
+                mapper::toSimpleResponse
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<LeadDTO.ReferrerOption> listReferrers(String search, Pageable pageable) {
+        UUID tenantId = com.dat.ai_receptionist_web.context.TenantContext.requireTenantId();
+        String normalizedSearch = search == null || search.isBlank() ? null : search.trim();
+        return PageResponse.of(
+                memberships.findActiveReferrersInTenant(tenantId, normalizedSearch, pageable),
+                tm -> {
+                    User u = tm.getUser();
+                    return new LeadDTO.ReferrerOption(u.getUserId(), u.getUserId().toString(), null);
+                }
+        );
     }
 
     @Transactional(readOnly = true)

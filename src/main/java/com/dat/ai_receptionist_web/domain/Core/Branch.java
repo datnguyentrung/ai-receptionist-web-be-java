@@ -1,7 +1,9 @@
 package com.dat.ai_receptionist_web.domain.Core;
 
 
-import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;import com.dat.ai_receptionist_web.enums.Core.BranchStatus;
+import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;
+import com.dat.ai_receptionist_web.enums.Core.BranchLocation;
+import com.dat.ai_receptionist_web.enums.Core.BranchStatus;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -58,6 +60,13 @@ public class Branch extends TenantScopedEntity {
     @PastOrPresent(message = "Ngày khai trương phải trong quá khứ hoặc hôm nay")
     @Column(name = "opened_date", nullable = false)
     LocalDate openedDate;
+
+    /** Hình thức địa điểm của chi nhánh (trong nhà, ngoài trời, trực tuyến). */
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Builder.Default
+    @Column(name = "branch_location", nullable = false, length = 50)
+    BranchLocation branchLocation = BranchLocation.INDOOR;
 
     /** Trạng thái hoạt động của chi nhánh. */
     @NotNull

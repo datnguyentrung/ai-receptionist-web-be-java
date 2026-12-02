@@ -1,7 +1,7 @@
 package com.dat.ai_receptionist_web.dto.Training;
 
 import com.dat.ai_receptionist_web.enums.Core.ScheduleLevel;
-import com.dat.ai_receptionist_web.enums.Core.ScheduleLocation;
+import com.dat.ai_receptionist_web.enums.Core.BranchLocation;
 import com.dat.ai_receptionist_web.enums.Core.Weekday;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
@@ -24,7 +24,7 @@ public record SessionAttendanceFilter(
         Long branchId,
         Weekday weekday,
         ScheduleLevel scheduleLevel,
-        ScheduleLocation location
+        BranchLocation location
 ) {
     private static final long MAX_RANGE_DAYS = 93;
 

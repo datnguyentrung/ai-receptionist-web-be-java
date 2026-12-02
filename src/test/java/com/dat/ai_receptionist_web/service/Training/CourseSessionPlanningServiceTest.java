@@ -7,7 +7,7 @@ import com.dat.ai_receptionist_web.domain.Core.Branch;
 import com.dat.ai_receptionist_web.domain.Training.ClassSession;
 import com.dat.ai_receptionist_web.enums.Catalog.CourseStatus;
 import com.dat.ai_receptionist_web.enums.Core.ScheduleLevel;
-import com.dat.ai_receptionist_web.enums.Core.ScheduleLocation;
+import com.dat.ai_receptionist_web.enums.Core.BranchLocation;
 import com.dat.ai_receptionist_web.enums.Core.ScheduleStatus;
 import com.dat.ai_receptionist_web.enums.Core.Weekday;
 import com.dat.ai_receptionist_web.enums.Training.SessionStatus;
@@ -56,7 +56,7 @@ class CourseSessionPlanningServiceTest {
 
         Branch branch = Branch.builder().branchId(1L).build();
         scheduleA = ClassSchedule.builder().scheduleId(UUID.randomUUID())
-                .branch(branch).location(ScheduleLocation.INDOOR)
+                .branch(branch).location(BranchLocation.INDOOR)
                 .weekday(Weekday.MONDAY).startTime(LocalTime.of(18, 0))
                 .endTime(LocalTime.of(19, 30)).status(ScheduleStatus.ACTIVE).build();
 

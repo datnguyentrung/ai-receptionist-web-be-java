@@ -3,8 +3,8 @@ package com.dat.ai_receptionist_web.domain.Training;
 import com.dat.ai_receptionist_web.domain.Catalog.ClassSchedule;
 import com.dat.ai_receptionist_web.domain.Catalog.Course;
 import com.dat.ai_receptionist_web.domain.Catalog.CourseSchedule;
+import com.dat.ai_receptionist_web.enums.Core.BranchLocation;
 import com.dat.ai_receptionist_web.enums.Core.ScheduleLevel;
-import com.dat.ai_receptionist_web.enums.Core.ScheduleLocation;
 import com.dat.ai_receptionist_web.enums.Core.Weekday;
 import com.dat.ai_receptionist_web.enums.Catalog.SessionType;
 import jakarta.persistence.Column;
@@ -40,7 +40,7 @@ public class ClassSessionScheduleSnapshot {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "schedule_location", nullable = false, length = 50)
-    private ScheduleLocation location;
+    private BranchLocation location;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "schedule_session_type", nullable = false, length = 20)
@@ -53,7 +53,7 @@ public class ClassSessionScheduleSnapshot {
                 .branchId(schedule.getBranch().getBranchId())
                 .weekday(schedule.getWeekday())
                 .level(course.getLevel())
-                .location(schedule.getLocation())
+                .location(schedule.getBranch().getBranchLocation())
                 .build();
     }
 

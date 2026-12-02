@@ -29,6 +29,7 @@ public interface BranchMapper {
     @Mapping(target = "address", source = "address")
     @Mapping(target = "hotline", source = "hotline")
     @Mapping(target = "openedDate", source = "openedDate")
+    @Mapping(target = "branchLocation", source = "branchLocation")
     @Mapping(target = "status", source = "status")
     void updateEntity(BranchDTO.UpdateRequest request, @MappingTarget Branch entity);
 }

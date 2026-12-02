@@ -59,7 +59,6 @@ public class ClassScheduleService {
         classSchedule.setBranch(branchRepository.findById(request.branchId())
                 .orElseThrow(() -> new ApiException(CoreErrorCode.BRANCH_NOT_FOUND)));
         classSchedule.setWeekday(request.weekday());
-        classSchedule.setLocation(request.location());
         classSchedule.setStatus(request.status());
         classSchedule.setStartTime(request.startTime());
         classSchedule.setEndTime(request.endTime());

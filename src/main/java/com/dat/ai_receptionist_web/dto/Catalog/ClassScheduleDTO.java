@@ -2,7 +2,6 @@ package com.dat.ai_receptionist_web.dto.Catalog;
 
 import com.dat.ai_receptionist_web.dto.Core.BranchDTO;
 import jakarta.validation.constraints.*;
-import com.dat.ai_receptionist_web.enums.Core.ScheduleLocation;
 import com.dat.ai_receptionist_web.enums.Core.ScheduleStatus;
 import com.dat.ai_receptionist_web.enums.Core.Weekday;
 
@@ -18,7 +17,6 @@ public final class ClassScheduleDTO {
             Long branchId,
             @NotNull
             Weekday weekday,
-            ScheduleLocation location,
             @NotNull
             ScheduleStatus status,
             @NotNull
@@ -33,7 +31,6 @@ public final class ClassScheduleDTO {
             Long branchId,
             @NotNull
             Weekday weekday,
-            ScheduleLocation location,
             @NotNull
             ScheduleStatus status,
             @NotNull
@@ -47,7 +44,6 @@ public final class ClassScheduleDTO {
             UUID scheduleId,
             BranchDTO.Response branch,
             Weekday weekday,
-            ScheduleLocation location,
             ScheduleStatus status,
             LocalTime startTime,
             LocalTime endTime
@@ -58,7 +54,6 @@ public final class ClassScheduleDTO {
             UUID scheduleId,
             BranchDTO.SimpleResponse branch,
             Weekday weekday,
-            ScheduleLocation location,
             ScheduleStatus status,
             LocalTime startTime,
             LocalTime endTime

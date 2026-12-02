@@ -39,10 +39,6 @@ public class ClassSchedule extends TenantScopedEntity {
     private Weekday weekday;
 
     /** Hình thức hoặc địa điểm học của lớp. */
-    @Enumerated(EnumType.STRING)
-    @Column(name = "location", nullable = false, length = 50)
-    private ScheduleLocation location;
-
     /** Trạng thái hoạt động của khung giờ học. */
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)

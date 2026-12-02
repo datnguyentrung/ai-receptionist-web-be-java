@@ -4,6 +4,7 @@ import jakarta.validation.constraints.*;
 
 import java.time.LocalDateTime;
 
+import com.dat.ai_receptionist_web.enums.Core.BranchLocation;
 import com.dat.ai_receptionist_web.enums.Core.BranchStatus;
 
 import java.time.LocalDate;
@@ -21,6 +22,7 @@ public final class BranchDTO {
             String hotline,
             @NotNull
             LocalDate openedDate,
+            BranchLocation branchLocation,
             @NotNull
             BranchStatus status
     ) {
@@ -35,6 +37,7 @@ public final class BranchDTO {
             String hotline,
             @NotNull
             LocalDate openedDate,
+            BranchLocation branchLocation,
             @NotNull
             BranchStatus status
     ) {
@@ -46,6 +49,7 @@ public final class BranchDTO {
             String address,
             String hotline,
             LocalDate openedDate,
+            BranchLocation branchLocation,
             BranchStatus status,
             LocalDateTime createdAt,
             LocalDateTime updatedAt
@@ -57,6 +61,7 @@ public final class BranchDTO {
             String name,
             String address,
             String hotline,
+            BranchLocation branchLocation,
             BranchStatus status
     ) {
     }

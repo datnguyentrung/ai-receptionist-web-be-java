@@ -25,6 +25,15 @@ public final class CoachTimesheetDTO {
     ) {
     }
 
+    public record CheckInRequest(
+            @NotNull UUID classSessionId,
+            @NotNull UUID courseStaffAssignmentId
+    ) {
+    }
+
+    public record CheckOutRequest(String reason) {
+    }
+
     public record AllowedActions(boolean update, boolean delete) {
         public static AllowedActions none() {
             return new AllowedActions(false, false);

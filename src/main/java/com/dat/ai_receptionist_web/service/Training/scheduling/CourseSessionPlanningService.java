@@ -118,18 +118,13 @@ public class CourseSessionPlanningService {
             return List.of();
         }
         List<UUID> sessionIds = cancelled.stream().map(ClassSession::getClassSessionId).toList();
-        List<LeaveRequest> requests = leaveRequestRepository.findByReferencedSessionIds(sessionIds);
+        List<LeaveRequest> requests = leaveRequestRepository.findByClassSessionIds(sessionIds);
         List<CourseScheduleChangeNotifier.AffectedLeaveRequest> affected = new ArrayList<>();
         for (LeaveRequest request : requests) {
             for (ClassSession session : cancelled) {
                 UUID sessionId = session.getClassSessionId();
-                if (request.getLeaveClassSession() != null
-                        && sessionId.equals(request.getLeaveClassSession().getClassSessionId())) {
+                if (sessionId.equals(request.getClassSession().getClassSessionId())) {
                     affected.add(toAffected(request, session, ScheduleImpactType.LEAVE_SESSION));
-                }
-                if (request.getMakeupClassSession() != null
-                        && sessionId.equals(request.getMakeupClassSession().getClassSessionId())) {
-                    affected.add(toAffected(request, session, ScheduleImpactType.MAKEUP_SESSION));
                 }
             }
         }

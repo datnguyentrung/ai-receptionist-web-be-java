@@ -12,15 +12,17 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 @RestController
-@RequestMapping("/api/v1/training")
+@RequestMapping("/api/v1/face-check-in")
 @RequiredArgsConstructor
 public class FaceCheckInController {
     private final FaceCheckInService service;
 
-    @PostMapping(value = {"/face-check-in", "/face-check-ins"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize(
-            "hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).SESSION_ATTENDANCE_CREATE.getCode())" +
-                    " or hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).COACH_TIMESHEET_CREATE.getCode())")
+            "hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition)" +
+                    ".SESSION_ATTENDANCE_CREATE.getCode())" +
+                    " or hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition)" +
+                    ".COACH_TIMESHEET_CREATE.getCode())")
     public FaceCheckInResponse checkIn(@RequestPart MultipartFile file) {
         return service.checkIn(file);
     }

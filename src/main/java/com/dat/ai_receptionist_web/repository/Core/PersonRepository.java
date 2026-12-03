@@ -28,6 +28,9 @@ public interface PersonRepository extends JpaRepository<Person, UUID>, JpaSpecif
     @Query(value = """
         select
             p.person_id as "personId",
+            p.full_name as "fullName",
+            p.person_code as "personCode",
+            p.face_image_path as "faceImagePath",
             (p.face_embedding <=> cast(:embedding as vector)) as "distance"
         from core.person p
         where p.face_embedding is not null
@@ -51,6 +54,9 @@ public interface PersonRepository extends JpaRepository<Person, UUID>, JpaSpecif
 
     interface NearestFaceMatchProjection {
         UUID getPersonId();
+        String getFullName();
+        String getPersonCode();
+        String getFaceImagePath();
         Double getDistance();
     }
 

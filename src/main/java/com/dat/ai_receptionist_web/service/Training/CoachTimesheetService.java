@@ -88,6 +88,27 @@ public class CoachTimesheetService {
     }
 
     @Transactional
+    public CoachTimesheetDTO.Response checkIn(CoachTimesheetDTO.CheckInRequest request) {
+        AccessContext context = currentAccessContextResolver.current();
+        CoachTimesheet entity = checkInResolvedCoach(request.classSessionId(), request.courseStaffAssignmentId(), LocalDateTime.now());
+        return mapper.toResponse(entity, allowedActions(entity, context));
+    }
+
+    @Transactional
+    public CoachTimesheetDTO.Response checkOut(UUID id, String reason) {
+        AccessContext context = currentAccessContextResolver.current();
+        CoachTimesheet entity = findManageable(id, context);
+        accessPolicy.requireCanUpdate(context, entity);
+        if (entity.getCheckOutTime() == null) {
+            entity.setCheckOutTime(LocalTime.now());
+            if (reason != null && !reason.isBlank()) {
+                entity.setNote(reason.trim());
+            }
+        }
+        return mapper.toResponse(repository.save(entity), allowedActions(entity, context));
+    }
+
+    @Transactional
     public CoachTimesheetDTO.Response update(UUID id, CoachTimesheetDTO.UpdateRequest request) {
         AccessContext context = currentAccessContextResolver.current();
         var entity = findManageable(id, context);
@@ -195,13 +216,8 @@ public class CoachTimesheetService {
     }
 
     private CoachTimesheet applyResolvedCoachRescan(CoachTimesheet existing, LocalDateTime now) {
-        if (existing.getCheckOutTime() != null) {
-            return existing;
-        }
-        if (isAtOrAfterSessionEnd(existing.getClassSession(), now.toLocalTime())) {
-            existing.setCheckOutTime(now.toLocalTime());
-            return repository.save(existing);
-        }
+        // A repeated face scan is informational only. Checkout is a deliberate
+        // manual action so a scan cannot silently end a staff shift.
         return existing;
     }
 

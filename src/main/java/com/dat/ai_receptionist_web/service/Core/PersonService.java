@@ -54,6 +54,9 @@ public class PersonService {
     @Value("${face.match-threshold:${FACE_MATCH_THRESHOLD:0.70}}")
     private float faceMatchThreshold = 0.70f;
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
     /**
      * Tác dụng: Tạo mới bản ghi và trả về dữ liệu sau khi tạo.
      * Input: Nhận PersonDTO.CreateRequest request từ caller hoặc request.
@@ -318,13 +321,18 @@ public class PersonService {
         return (System.nanoTime() - startedAtNanos) / 1_000_000;
     }
 
+    @Transactional(readOnly = true)
     public NearestPersonMatch findNearestPersonByEmbedding(List<Float> embeddingVector) {
         return findNearestPersonByEmbedding(embeddingVector, faceMatchThreshold);
     }
 
+    @Transactional(readOnly = true)
     public NearestPersonMatch findNearestPersonByEmbedding(List<Float> embeddingVector, float threshold) {
         if (embeddingVector == null || embeddingVector.isEmpty()) {
             return new NearestPersonMatch(null, 0.0f);
+        }
+        if (entityManager != null) {
+            entityManager.createNativeQuery("SET LOCAL hnsw.iterative_scan = relaxed_order").executeUpdate();
         }
         List<PersonRepository.NearestFaceMatchProjection> matches =
                 personRepository.findNearestFaceMatch(toPgVectorLiteral(embeddingVector));
@@ -336,7 +344,13 @@ public class PersonService {
         float confidence = Math.max(0.0f, Math.min(1.0f, 1.0f - distance));
         return confidence < threshold
                 ? new NearestPersonMatch(null, confidence)
-                : new NearestPersonMatch(match.getPersonId(), confidence);
+                : new NearestPersonMatch(
+                        match.getPersonId(),
+                        confidence,
+                        match.getFullName(),
+                        match.getPersonCode(),
+                        match.getFaceImagePath()
+                );
     }
 
     private ErrorCode resolvePythonBackendErrorCode(PythonBackendClientException exception) {
@@ -400,7 +414,16 @@ public class PersonService {
         return vector.append(']').toString();
     }
 
-    public record NearestPersonMatch(UUID personId, float confidence) {
+    public record NearestPersonMatch(
+            UUID personId,
+            float confidence,
+            String fullName,
+            String personCode,
+            String faceImagePath
+    ) {
+        public NearestPersonMatch(UUID personId, float confidence) {
+            this(personId, confidence, null, null, null);
+        }
     }
 
     private void registerStorageCompensation(UUID personId, String uploadedPath, String oldPath) {

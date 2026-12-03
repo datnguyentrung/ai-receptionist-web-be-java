@@ -29,9 +29,24 @@ public class FaceIdentificationService {
         if (nearestPerson.personId() == null) {
             throw new ApiException(CoreErrorCode.FACE_NOT_MATCHED);
         }
-        return new IdentifiedPerson(nearestPerson.personId(), nearestPerson.confidence());
+        return new IdentifiedPerson(
+                nearestPerson.personId(),
+                nearestPerson.confidence(),
+                nearestPerson.fullName(),
+                nearestPerson.personCode(),
+                nearestPerson.faceImagePath()
+        );
     }
 
-    public record IdentifiedPerson(UUID personId, float confidence) {
+    public record IdentifiedPerson(
+            UUID personId,
+            float confidence,
+            String fullName,
+            String personCode,
+            String faceImagePath
+    ) {
+        public IdentifiedPerson(UUID personId, float confidence) {
+            this(personId, confidence, null, null, null);
+        }
     }
 }

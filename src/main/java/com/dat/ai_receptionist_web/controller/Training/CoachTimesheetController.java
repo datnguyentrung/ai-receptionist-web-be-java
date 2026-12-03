@@ -53,6 +53,19 @@ public class CoachTimesheetController {
         return service.create(request);
     }
 
+    @PostMapping("/check-in")
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).COACH_TIMESHEET_CREATE.getCode())")
+    public CoachTimesheetDTO.Response checkIn(@Valid @RequestBody CoachTimesheetDTO.CheckInRequest request) {
+        return service.checkIn(request);
+    }
+
+    @PostMapping("/{id}/check-out")
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).COACH_TIMESHEET_UPDATE.getCode())")
+    public CoachTimesheetDTO.Response checkOut(@PathVariable UUID id,
+                                                @RequestBody(required = false) CoachTimesheetDTO.CheckOutRequest request) {
+        return service.checkOut(id, request == null ? null : request.reason());
+    }
+
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).COACH_TIMESHEET_UPDATE.getCode())")
     public CoachTimesheetDTO.Response update(

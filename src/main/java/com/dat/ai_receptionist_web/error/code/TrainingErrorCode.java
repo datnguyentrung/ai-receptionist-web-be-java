@@ -20,16 +20,6 @@ public enum TrainingErrorCode implements ErrorCode {
             "Session attendance not found", "Session attendance not found"),
     ATTENDANCE_COMMAND_NOT_FOUND("ATTENDANCE_COMMAND_NOT_FOUND", HttpStatus.NOT_FOUND,
             "Attendance command not found", "Attendance command not found"),
-    FACE_CHECK_IN_SCAN_NOT_FOUND("FACE_CHECK_IN_SCAN_NOT_FOUND", HttpStatus.NOT_FOUND,
-            "Face check-in scan not found", "Face check-in scan not found"),
-    FACE_CHECK_IN_SCAN_DUPLICATE("FACE_CHECK_IN_SCAN_DUPLICATE", HttpStatus.CONFLICT,
-            "Duplicate face check-in scan", "The requestId is already in use"),
-    FACE_CHECK_IN_DEVICE_MISMATCH("FACE_CHECK_IN_DEVICE_MISMATCH", HttpStatus.FORBIDDEN,
-            "Face check-in device mismatch", "The device does not own this face check-in scan"),
-    FACE_CHECK_IN_UPLOAD_TICKET_INVALID("FACE_CHECK_IN_UPLOAD_TICKET_INVALID", HttpStatus.UNAUTHORIZED,
-            "Invalid face check-in upload ticket", "The upload ticket is invalid or expired"),
-    FACE_CHECK_IN_STAGE_INVALID("FACE_CHECK_IN_STAGE_INVALID", HttpStatus.CONFLICT,
-            "Invalid face check-in stage", "The requested stage transition is not allowed"),
     STUDENT_ENROLLMENT_NOT_FOUND("STUDENT_ENROLLMENT_NOT_FOUND", HttpStatus.NOT_FOUND,
             "Student enrollment not found", "Student enrollment not found"),
     STUDENT_ENROLLMENT_SCHEDULE_NOT_FOUND("STUDENT_ENROLLMENT_SCHEDULE_NOT_FOUND", HttpStatus.NOT_FOUND,
@@ -110,9 +100,7 @@ public enum TrainingErrorCode implements ErrorCode {
     FACE_CHECK_IN_ALREADY_CHECKED_IN("FACE_CHECK_IN_ALREADY_CHECKED_IN", HttpStatus.CONFLICT,
             "Already checked in", "This person has already checked in"),
     FACE_CHECK_IN_ALREADY_CHECKED_OUT("FACE_CHECK_IN_ALREADY_CHECKED_OUT", HttpStatus.CONFLICT,
-            "Already checked out", "This coach timesheet is already checked out"),
-    FACE_CHECK_IN_EXPIRED("FACE_CHECK_IN_EXPIRED", HttpStatus.REQUEST_TIMEOUT,
-            "Face check-in expired", "Face check-in request expired before it was completed");
+            "Already checked out", "This coach timesheet is already checked out");
 
     private final String code;
     private final HttpStatus status;

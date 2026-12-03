@@ -3,7 +3,6 @@ package com.dat.ai_receptionist_web.service.Training.command;
 import com.dat.ai_receptionist_web.domain.Training.command.AttendanceCommandType;
 import com.dat.ai_receptionist_web.dto.Training.FaceCheckInResponse;
 import com.dat.ai_receptionist_web.dto.Training.command.AttendanceCommandDTO;
-import com.dat.ai_receptionist_web.dto.Training.command.FaceCheckInCommandMessage;
 import com.dat.ai_receptionist_web.dto.Training.command.SessionAttendanceCommandMessage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -17,12 +16,6 @@ import java.util.UUID;
 public class AttendanceCommandService {
     private final AttendanceCommandStore store;
     private final AttendanceCommandGateway gateway;
-
-    public AttendanceCommandDTO.Receipt enqueueFaceCheckIn(FaceCheckInCommandMessage message) {
-        store.createQueued(message.requestId(), AttendanceCommandType.FACE_CHECK_IN, message);
-        afterCommit(() -> gateway.enqueueFaceCheckIn(message));
-        return receipt(message.requestId(), AttendanceCommandType.FACE_CHECK_IN);
-    }
 
     public AttendanceCommandDTO.Receipt enqueueSessionAttendance(SessionAttendanceCommandMessage message) {
         store.createQueued(message.requestId(), message.type(), message.payloadJson());

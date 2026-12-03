@@ -1,7 +1,6 @@
 package com.dat.ai_receptionist_web.domain.Training.command;
 
 public enum AttendanceCommandType {
-    FACE_CHECK_IN,
     SESSION_ATTENDANCE_BATCH_UPDATE,
     SESSION_ATTENDANCE_STATUS_UPDATE,
     SESSION_ATTENDANCE_EVALUATION_UPDATE,

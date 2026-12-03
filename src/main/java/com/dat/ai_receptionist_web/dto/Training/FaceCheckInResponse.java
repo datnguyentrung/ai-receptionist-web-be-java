@@ -22,12 +22,8 @@ public record FaceCheckInResponse(
         ErrorSummary error
 ) {
     public enum Status {
-        PENDING,
-        PROCESSING,
         SUCCESS,
-        REJECTED,
-        FAILED,
-        EXPIRED
+        REJECTED
     }
 
     public enum Action {

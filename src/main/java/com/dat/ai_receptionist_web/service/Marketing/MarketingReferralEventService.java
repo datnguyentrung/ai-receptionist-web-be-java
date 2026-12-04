@@ -117,7 +117,6 @@ public class MarketingReferralEventService {
             lead.setReferredByUser(v.getReferrerUser());
         }
         else if(manualReferrer!=null) {
-            if(!authorization.loadSnapshot(manualReferrer,access.tenant()).permissionCodes().contains("MARKETING_REFERRAL_READ"))throw invalid("User is not eligible for referral");
             lead.setReferredByUser(access.user(manualReferrer));
         }
         if(contentId!=null)lead.setMarketingContent(access.content(contentId));

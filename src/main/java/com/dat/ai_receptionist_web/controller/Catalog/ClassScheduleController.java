@@ -25,8 +25,10 @@ public class ClassScheduleController {
      */
     @GetMapping
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).CLASS_SCHEDULE_READ.getCode())")
-    public PageResponse<ClassScheduleDTO.Response> list(Pageable pageable) {
-        return service.list(pageable);
+    public PageResponse<ClassScheduleDTO.Response> list(
+            @RequestParam(required = false) Long branchId,
+            Pageable pageable) {
+        return service.list(branchId, pageable);
     }
 
     /**

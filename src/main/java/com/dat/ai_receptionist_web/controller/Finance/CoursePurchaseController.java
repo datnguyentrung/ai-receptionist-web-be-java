@@ -17,6 +17,14 @@ import java.util.UUID;
 public class CoursePurchaseController {
     private final CoursePurchaseService service;
 
+    /** All registered course purchase history grouped by course, newest purchases first. */
+    @GetMapping("/history/persons/{personId}")
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).COURSE_PURCHASE_READ.getCode())")
+    public java.util.List<CoursePurchaseDTO.CoursePurchaseHistoryGroupResponse> historyByPerson(
+            @PathVariable UUID personId) {
+        return service.historyByPerson(personId);
+    }
+
     /**
      * Tác dụng: Lấy danh sách bản ghi theo điều kiện phân trang.
      * Input: Nhận Pageable pageable từ caller hoặc request.

@@ -20,11 +20,31 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class CoursePurchaseService {
+    private final WalletAccessPolicy accessPolicy;
+    private final com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver accessContextResolver;
     private final CoursePurchaseRepository repository;
     private final CoursePurchaseMapper mapper;
     private final PersonRepository personRepository;
     private final TrainingPlanRepository trainingPlanRepository;
     private final WalletTransactionRepository walletTransactionRepository;
+
+    @Transactional(readOnly = true)
+    public java.util.List<CoursePurchaseDTO.CoursePurchaseHistoryGroupResponse> historyByPerson(UUID personId) {
+        accessPolicy.requireCanReadPersonWallet(accessContextResolver.current(), personId);
+        var rows = repository.findHistoryByPersonId(personId,
+                com.dat.ai_receptionist_web.context.TenantContext.requireTenantId());
+        var courses = new java.util.LinkedHashMap<UUID, com.dat.ai_receptionist_web.dto.Catalog.CourseDTO.BriefResponse>();
+        var purchases = new java.util.LinkedHashMap<UUID, java.util.LinkedHashMap<UUID, CoursePurchaseDTO.BriefResponse>>();
+        for (var row : rows) {
+            courses.computeIfAbsent(row.getCourseId(), ignored -> mapper.toCourseBrief(row));
+            purchases.computeIfAbsent(row.getCourseId(), ignored -> new java.util.LinkedHashMap<>())
+                    .computeIfAbsent(row.getCoursePurchaseId(), ignored -> mapper.toBriefResponse(row));
+        }
+        return courses.entrySet().stream()
+                .map(entry -> new CoursePurchaseDTO.CoursePurchaseHistoryGroupResponse(entry.getValue(),
+                        java.util.List.copyOf(purchases.get(entry.getKey()).values())))
+                .toList();
+    }
 
     /**
      * Tác dụng: Lấy danh sách bản ghi theo điều kiện phân trang.

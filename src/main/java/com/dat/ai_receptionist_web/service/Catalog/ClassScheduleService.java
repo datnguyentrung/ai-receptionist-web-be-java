@@ -33,9 +33,11 @@ public class ClassScheduleService {
      * lý.
      */
     @Transactional(readOnly = true)
-    public PageResponse<ClassScheduleDTO.Response> list(Pageable pageable) {
-        return PageResponse.of(classScheduleRepository.findAllDetailed(pageable),
-                classScheduleMapper::toResponse);
+    public PageResponse<ClassScheduleDTO.Response> list(Long branchId, Pageable pageable) {
+        var page = branchId != null
+                ? classScheduleRepository.findAllDetailedByBranchId(branchId, pageable)
+                : classScheduleRepository.findAllDetailed(pageable);
+        return PageResponse.of(page, classScheduleMapper::toResponse);
     }
 
     /**

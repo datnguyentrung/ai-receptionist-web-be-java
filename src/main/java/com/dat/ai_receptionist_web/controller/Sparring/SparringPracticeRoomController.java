@@ -50,6 +50,7 @@ public class SparringPracticeRoomController {
         boolean hasOperatorPermission = SecurityUtil.getJwt().map(jwt -> jwt.getClaimAsStringList("permissions"))
                 .map(values -> values.contains(PermissionDefinition.SPARRING_OPERATE.getCode())).orElse(false);
         boolean operator = switch (role) {
+            // Nếu là judge thì không cần quyền, nếu là operator thì cần quyền SPARRING_OPERATE, còn role khác thì báo lỗi.
             case "judge" -> false;
             case "operator" -> {
                 if (!hasOperatorPermission) throw new ApiException(SparringErrorCode.COMMAND_NOT_ALLOWED);

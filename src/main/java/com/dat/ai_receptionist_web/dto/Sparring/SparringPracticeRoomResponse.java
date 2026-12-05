@@ -48,7 +48,8 @@ public record SparringPracticeRoomResponse(
             boolean canStart,
 
             // Danh sách trạng thái các trọng tài
-            List<Judge> judges
+            List<Judge> judges,
+            long timelineVersion
     ) {
     }
 

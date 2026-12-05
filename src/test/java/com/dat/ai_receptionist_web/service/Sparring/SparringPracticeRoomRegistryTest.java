@@ -10,6 +10,41 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SparringPracticeRoomRegistryTest {
     @Test
+    void timelineVersionChangesOnlyForTimelineControls() throws Exception {
+        var clock = new java.util.concurrent.atomic.AtomicLong(10000);
+        var registry = new SparringPracticeRoomRegistry(500, clock::get);
+        String code = registry.create(new SparringPracticeCreateRequest(1, 1)).roomCode();
+        UUID judge = UUID.randomUUID(), host = UUID.randomUUID();
+        registry.connected(code, judge, false);
+        registry.videoUploaded(code, "video.mp4", "https://example.org/video.mp4");
+        registry.command(code, judge, false, "ready", null, null);
+        long initial = registry.get(code).snapshot().timelineVersion();
+        registry.command(code, judge, false, "heartbeat", null, null);
+        assertEquals(initial, registry.get(code).snapshot().timelineVersion());
+        registry.command(code, host, true, "start", null, null);
+        long countdown = registry.get(code).snapshot().timelineVersion();
+        assertTrue(countdown > initial);
+        clock.addAndGet(3000);
+        var tick = SparringPracticeRoomRegistry.class.getDeclaredMethod("tickAll");
+        tick.setAccessible(true);
+        tick.invoke(registry);
+        long running = registry.get(code).snapshot().timelineVersion();
+        assertTrue(running > countdown);
+        registry.command(code, judge, false, "judgeScore", "red", 2);
+        assertEquals(running, registry.get(code).snapshot().timelineVersion());
+        registry.command(code, host, true, "seek", null, null, 10400L);
+        long seek = registry.get(code).snapshot().timelineVersion();
+        assertTrue(seek > running);
+        assertEquals(10400, registry.get(code).snapshot().mediaOffsetMs());
+        registry.command(code, host, true, "pause", null, null, 10500L);
+        long pause = registry.get(code).snapshot().timelineVersion();
+        assertTrue(pause > seek);
+        assertEquals(10500, registry.get(code).snapshot().mediaOffsetMs());
+        registry.command(code, host, true, "resume", null, null);
+        assertTrue(registry.get(code).snapshot().timelineVersion() > pause);
+    }
+
+    @Test
     void queuesRepeatedVotesAndExpiresUsingConfiguredWindow() throws Exception {
         for (long window : new long[]{500, 2000, 3000}) {
             var clock = new java.util.concurrent.atomic.AtomicLong(10000);

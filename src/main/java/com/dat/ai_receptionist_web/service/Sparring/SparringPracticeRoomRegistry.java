@@ -418,6 +418,7 @@ public class SparringPracticeRoomRegistry {
             if ("start".equals(type) || "resume".equals(type)) {
                 if (!canStart()) throw invalid();
                 // Chuyển sang COUNTDOWN; scheduler sẽ chuyển RUNNING khi hết 3 giây.
+                state.timelineVersion++;
                 state.status = "COUNTDOWN";
                 state.countdownEndsAt = clock.getAsLong() + COUNTDOWN_MS;
                 return state.copy(judges);
@@ -428,6 +429,7 @@ public class SparringPracticeRoomRegistry {
                 pausePlayback();
                 // Ưu tiên vị trí operator đang xem để khung hình dừng khớp với màn hình của họ.
                 if (positionMs != null) state.mediaOffset = validPosition(positionMs);
+                state.timelineVersion++;
                 pendingVotes.clear();
                 return state.copy(judges);
             }
@@ -436,6 +438,7 @@ public class SparringPracticeRoomRegistry {
                 boolean running = "RUNNING".equals(state.status);
                 if (!running && !"PAUSED".equals(state.status) && !"WAITING".equals(state.status)) throw invalid();
                 state.mediaOffset = validPosition(positionMs);
+                state.timelineVersion++;
                 pendingVotes.clear();
                 if (running) state.startedAt = clock.getAsLong();
                 return state.copy(judges);
@@ -450,6 +453,7 @@ public class SparringPracticeRoomRegistry {
             // Đánh dấu phòng đóng; không xóa phòng khỏi registry ở nhánh này.
             if ("close".equals(type)) {
                 pendingVotes.clear();
+            state.timelineVersion++;
             state.status = "CLOSED";
                 return state.copy(judges);
             }
@@ -462,6 +466,7 @@ public class SparringPracticeRoomRegistry {
                     );
                 state.startedAt = 0;
                 pendingVotes.clear();
+                state.timelineVersion++;
                 state.status = "FINISHED";
                 return state.copy(judges);
             }
@@ -488,6 +493,7 @@ public class SparringPracticeRoomRegistry {
          */
         synchronized String close() {
             pendingVotes.clear();
+            state.timelineVersion++;
             state.status = "CLOSED";
             return state.objectPath;
         }
@@ -523,6 +529,7 @@ public class SparringPracticeRoomRegistry {
                 }
             // Khi hết countdown, bắt đầu tính thời gian video chạy từ thời điểm tick hiện tại.
             if ("COUNTDOWN".equals(state.status) && now >= state.countdownEndsAt) {
+                state.timelineVersion++;
                 state.status = "RUNNING";
                 state.startedAt = now;
                 state.countdownEndsAt = 0;
@@ -606,6 +613,7 @@ public class SparringPracticeRoomRegistry {
          * Tạm dừng phát (mất kết nối hoặc operator dừng); giữ lại vị trí video để có thể resume.
          */
         private void pausePlayback() {
+            state.timelineVersion++;
             pendingVotes.clear();
             if ("RUNNING".equals(state.status)) {
                 // Cộng thời gian đã chạy kể từ lần bắt đầu/resume gần nhất vào offset.
@@ -655,6 +663,7 @@ public class SparringPracticeRoomRegistry {
         long countdownEndsAt;
         // Tổng thời gian video đã chạy được tích lũy qua các lần tạm dừng.
         long mediaOffset;
+        long timelineVersion;
         // Mốc bắt đầu chạy gần nhất; được xóa khi pause trong RUNNING, videoEnded hoặc reset.
         long startedAt;
         // Cờ video đã sẵn sàng, đường dẫn object và URL có chữ ký.
@@ -688,6 +697,7 @@ public class SparringPracticeRoomRegistry {
             copy.status = status;
             copy.countdownEndsAt = countdownEndsAt;
             copy.mediaOffset = mediaOffset;
+            copy.timelineVersion = timelineVersion;
             copy.startedAt = startedAt;
             copy.videoUploaded = videoUploaded;
             copy.objectPath = objectPath;
@@ -735,7 +745,8 @@ public class SparringPracticeRoomRegistry {
                     videoUrl,
                     videoUploaded,
                     ready,
-                    list
+                    list,
+                    timelineVersion
             );
         }
 
@@ -743,6 +754,7 @@ public class SparringPracticeRoomRegistry {
          * Reset điểm, trạng thái chạy và phiếu chấm; giữ cấu hình phòng và metadata video.
          */
         void reset() {
+            timelineVersion++;
             redScore = 0;
             blueScore = 0;
             status = "WAITING";

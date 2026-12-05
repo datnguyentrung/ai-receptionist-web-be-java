@@ -28,11 +28,17 @@ public class WebSocketConfig implements WebSocketConfigurer {
     @Override
     // Gắn handler với URL WebSocket và giới hạn origin được phép kết nối.
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        registry.addHandler(classSessionWebSocketHandler, "/ws/class-sessions")
-                .setAllowedOrigins(allowedOrigins.toArray(new String[0]));
-        registry.addHandler(sparringWebSocketHandler, "/ws/sparring")
-                .setAllowedOrigins(allowedOrigins.toArray(new String[0]));
-        registry.addHandler(sparringPracticeWebSocketHandler, "/ws/sparring-practice")
-                .setAllowedOrigins(allowedOrigins.toArray(new String[0]));
+        registry.addHandler(
+                classSessionWebSocketHandler,
+                "/ws/class-sessions"
+        ).setAllowedOrigins(allowedOrigins.toArray(new String[0]));
+        registry.addHandler(
+                sparringWebSocketHandler,
+                "/ws/sparring"
+        ).setAllowedOrigins(allowedOrigins.toArray(new String[0]));
+        registry.addHandler(
+                sparringPracticeWebSocketHandler,
+                "/ws/sparring-practice"
+        ).setAllowedOrigins(allowedOrigins.toArray(new String[0]));
     }
 }

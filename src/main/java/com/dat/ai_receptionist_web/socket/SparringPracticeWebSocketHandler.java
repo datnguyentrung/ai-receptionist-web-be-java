@@ -212,6 +212,10 @@ public class SparringPracticeWebSocketHandler extends TextWebSocketHandler {
                     integer(
                             payload,
                             "points"
+                    ),
+                    longValue(
+                            payload,
+                            "positionMs"
                     )
             );
         } catch (Exception error) {
@@ -384,5 +388,15 @@ public class SparringPracticeWebSocketHandler extends TextWebSocketHandler {
             JsonNode node,
             String field) {
         return node.hasNonNull(field) ? node.get(field).asInt() : null;
+    }
+
+    /**
+     * Lấy một trường JSON dưới dạng Long; trả null nếu trường thiếu, là JSON null hoặc không phải số.
+     * Dùng cho vị trí video (ms) của lệnh pause/seek; việc kiểm tra giới hạn thuộc về Registry.
+     */
+    private static Long longValue(
+            JsonNode node,
+            String field) {
+        return node.hasNonNull(field) && node.get(field).isNumber() ? node.get(field).asLong() : null;
     }
 }

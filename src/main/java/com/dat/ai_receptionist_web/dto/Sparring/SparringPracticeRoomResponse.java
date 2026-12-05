@@ -21,7 +21,7 @@ public record SparringPracticeRoomResponse(
             int consensusJudges,
 
             // Thời gian cho phép chấm điểm (giây)
-            int scoringWindowSeconds,
+            double scoringWindowSeconds,
 
             // Điểm của vận động viên đỏ
             int redScore,

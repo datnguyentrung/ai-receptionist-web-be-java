@@ -5,8 +5,9 @@ import com.dat.ai_receptionist_web.dto.Sparring.SparringPracticeRoomResponse;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.SparringErrorCode;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
+import jakarta.annotation.PostConstruct;
 
-import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Consumer;
@@ -21,8 +22,12 @@ public class SparringPracticeRoomRegistry {
     private static final long HEARTBEAT_TIMEOUT_MS = 15_000;
     // Thời gian đếm ngược trước khi video bắt đầu hoặc tiếp tục chạy (3 giây).
     private static final long COUNTDOWN_MS = 3_000;
-    // Cửa sổ thu thập lượt chấm đồng thuận, tính từ lượt chấm đầu tiên (2 giây).
-    private static final long SCORING_WINDOW_MS = 2_000;
+    // Thời hạn của từng phiếu chấm, lấy từ cấu hình backend.
+    @Value("${sparring.practice.scoring-window-ms:${SPARRING_PRACTICE_SCORING_WINDOW_MS:500}}")
+    private long scoringWindowMs = 500;
+    private final java.util.function.LongSupplier clock;
+    // Vị trí video tối đa chấp nhận khi operator tua/dừng (6 giờ), chặn giá trị rác từ client.
+    private static final long MAX_MEDIA_POSITION_MS = 6L * 60 * 60 * 1000;
     // Danh sách phòng trong RAM: roomCode -> Room. ConcurrentHashMap bảo vệ thao tác trên Map, không tự bảo vệ state
     // bên trong Room.
     private final ConcurrentHashMap<String, Room> rooms = new ConcurrentHashMap<>();
@@ -33,6 +38,22 @@ public class SparringPracticeRoomRegistry {
      * Khởi tạo bộ kiểm tra định kỳ ngay khi Spring tạo service.
      */
     public SparringPracticeRoomRegistry() {
+        this(500, System::currentTimeMillis);
+    }
+
+    public SparringPracticeRoomRegistry(long scoringWindowMs) {
+        this(scoringWindowMs, System::currentTimeMillis);
+    }
+
+    @PostConstruct
+    void validateConfiguration() {
+        if (scoringWindowMs <= 0) throw new IllegalArgumentException("SPARRING_PRACTICE_SCORING_WINDOW_MS must be positive");
+    }
+
+    SparringPracticeRoomRegistry(long scoringWindowMs, java.util.function.LongSupplier clock) {
+        if (scoringWindowMs <= 0) throw new IllegalArgumentException("SPARRING_PRACTICE_SCORING_WINDOW_MS must be positive");
+        this.scoringWindowMs = scoringWindowMs;
+        this.clock = clock;
         // Một thread scheduler duy nhất để kiểm tra trạng thái các phòng theo thời gian.
         ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor();
         // Lần đầu sau 200 ms, sau đó định kỳ 200 ms; không phải độ trễ xử lý lệnh chấm điểm.
@@ -125,7 +146,7 @@ public class SparringPracticeRoomRegistry {
     }
 
     /**
-     * Tiếp nhận lệnh nghiệp vụ, xử lý trong Room rồi phát snapshot và trả DTO.
+     * Tiếp nhận lệnh không mang vị trí video (chấm điểm, ready, start...).
      */
     public SparringPracticeRoomResponse command(
             String roomCode,
@@ -134,13 +155,37 @@ public class SparringPracticeRoomRegistry {
             String type,
             String side,
             Integer points) {
+        return command(
+                roomCode,
+                userId,
+                operator,
+                type,
+                side,
+                points,
+                null
+        );
+    }
+
+    /**
+     * Tiếp nhận lệnh nghiệp vụ, xử lý trong Room rồi phát snapshot và trả DTO.
+     * positionMs chỉ dùng cho pause/seek: vị trí video (ms) mà operator đang xem.
+     */
+    public SparringPracticeRoomResponse command(
+            String roomCode,
+            UUID userId,
+            boolean operator,
+            String type,
+            String side,
+            Integer points,
+            Long positionMs) {
         // Lệnh được xử lý ngay trên thread gọi, không phải chờ scheduler 200 ms.
         Snapshot snapshot = room(roomCode).command(
                 userId,
                 operator,
                 type,
                 side,
-                points
+                points,
+                positionMs
         );
         // Mọi lệnh thành công đi qua đây đều phát snapshot, kể cả heartbeat hoặc lượt chấm chưa đủ đồng thuận.
         publish(snapshot); // Phát tán (publish(snapshot)) ngay lập tức tới toàn bộ Client trong phòng:
@@ -230,7 +275,7 @@ public class SparringPracticeRoomRegistry {
     /**
      * Đóng gói snapshot nghiệp vụ thành response trả về cho tầng gọi.
      */
-    private static SparringPracticeRoomResponse response(Snapshot snapshot) {
+    private SparringPracticeRoomResponse response(Snapshot snapshot) {
         return new SparringPracticeRoomResponse(
                 snapshot.code,
                 snapshot.toDto()
@@ -247,7 +292,9 @@ public class SparringPracticeRoomRegistry {
     /**
      * Trạng thái của một phòng. Các phương thức synchronized khóa theo từng instance Room, không khóa toàn registry.
      */
-    private static final class Room {
+    private final class Room {
+        private record Vote(UUID userId, String key, long at) {}
+        private final List<Vote> pendingVotes = new ArrayList<>();
         // Mã phòng, số trọng tài tối đa và ngưỡng đồng thuận được cố định khi tạo.
         private final String code;
         private final int maximumJudges;
@@ -257,7 +304,7 @@ public class SparringPracticeRoomRegistry {
         // State gốc được thay đổi trực tiếp trong RAM, không truy vấn database.
         private final Snapshot state;
         // Mốc hoạt động gần nhất dùng cho việc dọn phòng bị bỏ quên.
-        private long lastTouched = Instant.now().toEpochMilli();
+        private long lastTouched = clock.getAsLong();
 
         /**
          * Khởi tạo cấu hình và state WAITING của một phòng.
@@ -289,7 +336,7 @@ public class SparringPracticeRoomRegistry {
         synchronized Snapshot connected(
                 UUID userId,
                 boolean operator) {
-            lastTouched = Instant.now().toEpochMilli();
+            lastTouched = clock.getAsLong();
             // Operator không chiếm vị trí trong danh sách trọng tài.
             if (!operator) {
                 JudgeState judge = judges.get(userId);
@@ -306,7 +353,7 @@ public class SparringPracticeRoomRegistry {
                 // Mỗi lần kết nối hoặc kết nối lại đều phải xác nhận ready lại.
                 judge.connected = true;
                 judge.ready = false;
-                judge.lastSeen = Instant.now().toEpochMilli();
+                judge.lastSeen = clock.getAsLong();
             }
             return state.copy(judges);
         }
@@ -315,12 +362,12 @@ public class SparringPracticeRoomRegistry {
          * Đánh dấu trọng tài offline, bỏ ready và tạm dừng nếu phòng đang chạy hoặc đếm ngược.
          */
         synchronized Snapshot disconnected(UUID userId) {
-            lastTouched = Instant.now().toEpochMilli();
+            lastTouched = clock.getAsLong();
             JudgeState judge = judges.get(userId);
             if (judge == null) return state.copy(judges);
             judge.connected = false;
             judge.ready = false;
-            pauseForDisconnect();
+            pausePlayback();
             return state.copy(judges);
         }
 
@@ -332,9 +379,10 @@ public class SparringPracticeRoomRegistry {
                 boolean operator,
                 String type,
                 String side,
-                Integer points) {
+                Integer points,
+                Long positionMs) {
             // Ghi nhận hoạt động ngay khi nhận lệnh, trước khi kiểm tra hợp lệ.
-            lastTouched = Instant.now().toEpochMilli();
+            lastTouched = clock.getAsLong();
             // Heartbeat cập nhật thời điểm nhìn thấy trọng tài lần cuối.
             if ("heartbeat".equals(type)) {
                 touch(
@@ -348,7 +396,7 @@ public class SparringPracticeRoomRegistry {
                 if (operator || !state.videoUploaded) throw invalid();
                 JudgeState judge = requireJudge(userId);
                 judge.ready = true;
-                judge.lastSeen = Instant.now().toEpochMilli();
+                judge.lastSeen = clock.getAsLong();
                 return state.copy(judges);
             }
             // Cho phép trọng tài đang kết nối hủy trạng thái sẵn sàng.
@@ -366,23 +414,43 @@ public class SparringPracticeRoomRegistry {
             );
             // Các lệnh điều khiển phía dưới chỉ dành cho operator.
             if (!operator) throw new ApiException(SparringErrorCode.COMMAND_NOT_ALLOWED);
-            // Start/resume đều yêu cầu đủ trọng tài online, ready và có video.
+            // Start/resume chỉ yêu cầu đủ ngưỡng đồng thuận online, ready và có video.
             if ("start".equals(type) || "resume".equals(type)) {
                 if (!canStart()) throw invalid();
                 // Chuyển sang COUNTDOWN; scheduler sẽ chuyển RUNNING khi hết 3 giây.
                 state.status = "COUNTDOWN";
-                state.countdownEndsAt = Instant.now().toEpochMilli() + COUNTDOWN_MS;
+                state.countdownEndsAt = clock.getAsLong() + COUNTDOWN_MS;
+                return state.copy(judges);
+            }
+            // Operator dừng video: chốt vị trí rồi chuyển PAUSED để mọi client cùng dừng tại một điểm.
+            if ("pause".equals(type)) {
+                if (!"RUNNING".equals(state.status) && !"COUNTDOWN".equals(state.status)) throw invalid();
+                pausePlayback();
+                // Ưu tiên vị trí operator đang xem để khung hình dừng khớp với màn hình của họ.
+                if (positionMs != null) state.mediaOffset = validPosition(positionMs);
+                pendingVotes.clear();
+                return state.copy(judges);
+            }
+            // Operator tua video: đặt lại vị trí gốc; nếu đang chạy thì tiếp tục chạy từ vị trí mới.
+            if ("seek".equals(type)) {
+                boolean running = "RUNNING".equals(state.status);
+                if (!running && !"PAUSED".equals(state.status) && !"WAITING".equals(state.status)) throw invalid();
+                state.mediaOffset = validPosition(positionMs);
+                pendingVotes.clear();
+                if (running) state.startedAt = clock.getAsLong();
                 return state.copy(judges);
             }
             // Reset điểm, đồng hồ và lượt chấm; yêu cầu các trọng tài ready lại.
             if ("reset".equals(type)) {
+                pendingVotes.clear();
                 state.reset();
                 judges.values().forEach(j -> j.ready = false);
                 return state.copy(judges);
             }
             // Đánh dấu phòng đóng; không xóa phòng khỏi registry ở nhánh này.
             if ("close".equals(type)) {
-                state.status = "CLOSED";
+                pendingVotes.clear();
+            state.status = "CLOSED";
                 return state.copy(judges);
             }
             // Khi video kết thúc, chốt offset nếu đang chạy rồi chuyển FINISHED.
@@ -390,9 +458,10 @@ public class SparringPracticeRoomRegistry {
                 if ("RUNNING".equals(state.status))
                     state.mediaOffset += Math.max(
                             0,
-                            Instant.now().toEpochMilli() - state.startedAt
+                            clock.getAsLong() - state.startedAt
                     );
                 state.startedAt = 0;
+                pendingVotes.clear();
                 state.status = "FINISHED";
                 return state.copy(judges);
             }
@@ -406,7 +475,7 @@ public class SparringPracticeRoomRegistry {
         synchronized Snapshot videoUploaded(
                 String objectPath,
                 String signedUrl) {
-            lastTouched = Instant.now().toEpochMilli();
+            lastTouched = clock.getAsLong();
             if (state.videoUploaded) throw invalid();
             state.videoUploaded = true;
             state.objectPath = objectPath;
@@ -418,6 +487,7 @@ public class SparringPracticeRoomRegistry {
          * Đóng phòng và trả đường dẫn video để tầng gọi xử lý storage.
          */
         synchronized String close() {
+            pendingVotes.clear();
             state.status = "CLOSED";
             return state.objectPath;
         }
@@ -440,7 +510,7 @@ public class SparringPracticeRoomRegistry {
          * Kiểm tra các mốc thời gian của phòng; trả null nếu không có thay đổi cần phát.
          */
         synchronized Snapshot tick() {
-            long now = Instant.now().toEpochMilli();
+            long now = clock.getAsLong();
             boolean changed = false;
             // Kiểm tra từng trọng tài: quá 15 giây kể từ lastSeen thì đánh dấu offline và pause nếu đang chạy/đếm
             // ngược.
@@ -448,7 +518,7 @@ public class SparringPracticeRoomRegistry {
                 if (judge.connected && now - judge.lastSeen > HEARTBEAT_TIMEOUT_MS) {
                     judge.connected = false;
                     judge.ready = false;
-                    pauseForDisconnect();
+                    pausePlayback();
                     changed = true;
                 }
             // Khi hết countdown, bắt đầu tính thời gian video chạy từ thời điểm tick hiện tại.
@@ -459,12 +529,7 @@ public class SparringPracticeRoomRegistry {
                 changed = true;
             }
             // Khi hết cửa sổ 2 giây, xóa lượt chấm và cho phép xét đồng thuận mới.
-            if (state.voteWindowEndsAt > 0 && now >= state.voteWindowEndsAt) {
-                state.voteWindowEndsAt = 0;
-                state.votes.clear();
-                state.resolved = false;
-                changed = true;
-            }
+            pendingVotes.removeIf(v -> now - v.at() >= scoringWindowMs);
             return changed ? state.copy(judges) : null;
         }
 
@@ -482,28 +547,19 @@ public class SparringPracticeRoomRegistry {
             // Xác minh userId là trọng tài đang kết nối trong phòng.
             requireJudge(userId);
             // Dùng thời điểm xử lý tại Server, không dùng timestamp lúc client bấm.
-            long now = Instant.now().toEpochMilli();
-            // Lượt đầu tiên hoặc lượt sau khi cửa sổ cũ hết hạn sẽ mở cửa sổ mới 2 giây.
-            if (state.voteWindowEndsAt == 0 || now >= state.voteWindowEndsAt) {
-                state.votes.clear();
-                state.resolved = false;
-                state.voteWindowEndsAt = now + SCORING_WINDOW_MS;
+            long now = clock.getAsLong();
+            pendingVotes.removeIf(v -> now - v.at() >= scoringWindowMs);
+            String key = side + ":" + points;
+            pendingVotes.add(new Vote(userId, key, now));
+            Map<UUID, Vote> candidates = new LinkedHashMap<>();
+            for (Vote vote : pendingVotes) {
+                if (vote.key().equals(key)) candidates.putIfAbsent(vote.userId(), vote);
             }
-            // Mỗi userId chỉ được bỏ một phiếu trong mỗi cửa sổ, bấm lần nữa sẽ bị từ chối.
-            if (state.votes.containsKey(userId)) throw invalid();
-            // Lưu phiếu theo bên và số điểm, ví dụ red:3.
-            state.votes.put(
-                    userId,
-                    side + ":" + points
-            );
-            // Đếm số trọng tài khác nhau có cùng bên và cùng mức điểm.
-            long count = state.votes.values().stream().filter((side + ":" + points)::equals).count();
-            // Chỉ cộng khi vừa đủ ngưỡng đồng thuận và cửa sổ chưa được giải quyết.
-            if (count == consensusJudges && !state.resolved) {
+            if (candidates.size() >= consensusJudges) {
+                List<Vote> matched = candidates.values().stream().limit(consensusJudges).toList();
+                pendingVotes.removeIf(v -> matched.stream().anyMatch(m -> m == v));
                 if ("red".equals(side)) state.redScore += points;
                 else state.blueScore += points;
-                // Đánh dấu đã cộng điểm: không cộng thêm lần nữa trong cửa sổ hiện tại.
-                state.resolved = true;
             }
             // Trả snapshot kể cả khi chưa đủ phiếu; điểm chính thức có thể chưa đổi.
             return state.copy(judges);
@@ -517,7 +573,7 @@ public class SparringPracticeRoomRegistry {
                 boolean operator) {
             if (!operator) {
                 JudgeState j = requireJudge(userId);
-                j.lastSeen = Instant.now().toEpochMilli();
+                j.lastSeen = clock.getAsLong();
             }
         }
 
@@ -531,21 +587,31 @@ public class SparringPracticeRoomRegistry {
         }
 
         /**
-         * Điều kiện start/resume: có video, đủ số trọng tài và tất cả đều online + ready.
+         * Kiểm tra vị trí video client gửi lên: bắt buộc có, không âm, không vượt giới hạn.
          */
-        private boolean canStart() {
-            return state.videoUploaded && judges.size() == maximumJudges && judges.values().stream().allMatch(j -> j.connected && j.ready);
+        private static long validPosition(Long positionMs) {
+            if (positionMs == null || positionMs < 0 || positionMs > MAX_MEDIA_POSITION_MS) throw invalid();
+            return positionMs;
         }
 
         /**
-         * Tạm dừng do mất kết nối; giữ lại vị trí phát video để có thể resume.
+         * Điều kiện start/resume: có video và đủ ngưỡng đồng thuận online + ready.
          */
-        private void pauseForDisconnect() {
+        private boolean canStart() {
+            return state.videoUploaded && judges.values().stream()
+                    .filter(j -> j.connected && j.ready).count() >= consensusJudges;
+        }
+
+        /**
+         * Tạm dừng phát (mất kết nối hoặc operator dừng); giữ lại vị trí video để có thể resume.
+         */
+        private void pausePlayback() {
+            pendingVotes.clear();
             if ("RUNNING".equals(state.status)) {
                 // Cộng thời gian đã chạy kể từ lần bắt đầu/resume gần nhất vào offset.
                 state.mediaOffset += Math.max(
                         0,
-                        Instant.now().toEpochMilli() - state.startedAt
+                        clock.getAsLong() - state.startedAt
                 );
                 state.startedAt = 0;
                 state.status = "PAUSED";
@@ -575,7 +641,7 @@ public class SparringPracticeRoomRegistry {
     /**
      * State nghiệp vụ và bản sao dùng để tạo DTO; không phải bản sao sâu hoàn toàn.
      */
-    private static final class Snapshot {
+    private final class Snapshot {
         // Thông tin định danh và cấu hình phòng.
         final String code;
         final int maximumJudges;
@@ -595,12 +661,6 @@ public class SparringPracticeRoomRegistry {
         boolean videoUploaded;
         String objectPath;
         String videoUrl;
-        // Mốc hết hạn cửa sổ chấm điểm, 0 nghĩa là chưa mở.
-        long voteWindowEndsAt;
-        // Đã cộng điểm chính thức trong cửa sổ hiện tại hay chưa.
-        boolean resolved;
-        // userId -> phiếu chấm (ví dụ red:2). HashMap dùng dưới khóa Room trong luồng cập nhật.
-        final Map<UUID, String> votes = new HashMap<>();
 
         /**
          * Khởi tạo snapshot với cấu hình cố định của phòng.
@@ -632,10 +692,6 @@ public class SparringPracticeRoomRegistry {
             copy.videoUploaded = videoUploaded;
             copy.objectPath = objectPath;
             copy.videoUrl = videoUrl;
-            copy.voteWindowEndsAt = voteWindowEndsAt;
-            copy.resolved = resolved;
-            // Sao chép mapping phiếu chấm; UUID và String là giá trị bất biến.
-            copy.votes.putAll(votes);
             // Lưu ý: chỉ gán tham chiếu judges, không sao chép Map/JudgeState; chưa đảm bảo snapshot độc lập khi đọc
             // ngoài khóa.
             copy.judges = judges;
@@ -652,7 +708,7 @@ public class SparringPracticeRoomRegistry {
             // Nếu RUNNING, cộng thời gian đã chạy từ startedAt đến hiện tại vào offset.
             long offset = mediaOffset + ("RUNNING".equals(status) ? Math.max(
                     0,
-                    Instant.now().toEpochMilli() - startedAt
+                    clock.getAsLong() - startedAt
             ) : 0);
             // Chuyển JudgeState thành DTO gồm vị trí, connected và ready.
             List<SparringPracticeRoomResponse.Judge> list =
@@ -663,13 +719,14 @@ public class SparringPracticeRoomRegistry {
                     )).toList();
             // Tính lại điều kiện sẵn sàng của toàn phòng.
             boolean ready =
-                    videoUploaded && judges.size() == maximumJudges && judges.values().stream().allMatch(j -> j.connected && j.ready);
-            // DTO nhận giá trị cố định 2; cần xem định nghĩa DTO để xác nhận tên và đơn vị trường này.
+                    videoUploaded && judges.values().stream()
+                            .filter(j -> j.connected && j.ready).count() >= consensusJudges;
+            // Trả thời hạn cấu hình theo giây, gồm cả phần thập phân.
             return new SparringPracticeRoomResponse.Snapshot(
                     code,
                     maximumJudges,
                     consensusJudges,
-                    2,
+                    scoringWindowMs / 1000.0,
                     redScore,
                     blueScore,
                     status,
@@ -692,9 +749,6 @@ public class SparringPracticeRoomRegistry {
             countdownEndsAt = 0;
             mediaOffset = 0;
             startedAt = 0;
-            voteWindowEndsAt = 0;
-            resolved = false;
-            votes.clear();
         }
     }
 }

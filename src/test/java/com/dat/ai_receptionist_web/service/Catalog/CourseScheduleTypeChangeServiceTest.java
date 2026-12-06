@@ -31,6 +31,13 @@ class CourseScheduleTypeChangeServiceTest {
     final CourseStaffAssignmentRepository staff = mock(CourseStaffAssignmentRepository.class);
     final EnrollmentAddonPurchaseRepository addons = mock(EnrollmentAddonPurchaseRepository.class);
     final CourseScheduleTypeChangeService service = new CourseScheduleTypeChangeService(schedules, sessions, links, bookings, attendance, staff, addons);
+    {
+        when(schedules.findTypeChangeUsage(any())).thenAnswer(inv -> new CourseScheduleRepository.TypeChangeUsage() {
+            public boolean getHasEnrollments() { return links.existsByCourseSchedule_CourseScheduleId(inv.getArgument(0)); }
+            public boolean getHasBookings() { return bookings.existsForCourseSchedule(inv.getArgument(0)); }
+        });
+    }
+
     final LocalDate cut = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY));
     final CourseSchedule old = CourseSchedule.builder().courseScheduleId(UUID.randomUUID())
             .course(Course.builder().courseId(UUID.randomUUID()).build())
@@ -67,6 +74,7 @@ class CourseScheduleTypeChangeServiceTest {
         assertThat(past.getScheduleSnapshot().getSessionType()).isEqualTo(SessionType.STANDARD);
         verify(sessions).bulkUpdateTypeChange(List.of(future.getClassSessionId()), old.getCourseScheduleId(), SessionType.REQUIRED.name());
         verify(schedules, never()).saveAndFlush(any());
+        verify(links, never()).findForTypeChange(any());
     }
 
     @Test void requiresDateForEitherEnrollmentHistoryOrBookingHistory() {
@@ -74,7 +82,7 @@ class CourseScheduleTypeChangeServiceTest {
         assertThatThrownBy(() -> service.change(old, SessionType.REQUIRED, null))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getErrorCode()).isEqualTo(CatalogErrorCode.COURSE_SCHEDULE_EFFECTIVE_DATE_REQUIRED));
         when(bookings.existsForCourseSchedule(any())).thenReturn(false);
-        when(links.findForTypeChange(any())).thenReturn(List.of(link(enrollment(0, 1), old)));
+        when(links.existsByCourseSchedule_CourseScheduleId(any())).thenReturn(true);
         assertThatThrownBy(() -> service.change(old, SessionType.REQUIRED, null)).isInstanceOf(ApiException.class);
         verify(schedules, never()).save(any());
     }

@@ -44,6 +44,20 @@ public class LeaveRequest extends TenantScopedEntity {
     @JoinColumn(name = "class_session_id", nullable = false)
     private ClassSession classSession;
 
+    // Buổi tập bù được đề xuất kèm theo đơn xin nghỉ (không bắt buộc).
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "makeup_class_session_id")
+    private ClassSession makeupClassSession;
+
+    // Gói học (lượt đăng ký) áp dụng cho buổi tập xin nghỉ.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "student_enrollment_id")
+    private StudentEnrollment studentEnrollment;
+
+    // Xác nhận chấp nhận mất buổi nếu không đăng ký tập bù.
+    @Column(name = "accept_forfeit", nullable = false)
+    private boolean acceptForfeit = false;
+
     // Mục đích xin nghỉ, dùng để phân loại theo nghiệp vụ.
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

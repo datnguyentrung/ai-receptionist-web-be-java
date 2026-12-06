@@ -68,7 +68,10 @@ public class TenantProvisioningService {
                             TenantContext.DEFAULT_TENANT_ID,
                             org.springframework.data.domain.Pageable.unpaged()
                     ).getContent();
+                    map.put(SystemRoleDefinition.GUARDIAN.getCode(),
+                            com.dat.ai_receptionist_web.service.Security.SystemRolePermissionSynchronizer.GUARDIAN_INITIAL_PERMISSIONS);
                     for (Role template : defaultRoles) {
+                        if (SystemRoleDefinition.GUARDIAN.getCode().equals(template.getCode())) continue;
                         var perms = roleRepository.findPermissionsByTenantIdAndRoleCodeIn(
                                 TenantContext.DEFAULT_TENANT_ID, Set.of(template.getCode()));
                         Set<String> permCodes = perms.stream()

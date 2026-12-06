@@ -33,7 +33,7 @@ public class CourseScheduleTypeChangeService {
     private final EnrollmentAddonPurchaseRepository addons;
 
     public CourseScheduleDTO.TypeChangePolicy policy(CourseSchedule schedule) {
-        long enrollmentCount = links.findForTypeChange(schedule.getCourseScheduleId()).size();
+        long enrollmentCount = links.countByCourseSchedule_CourseScheduleId(schedule.getCourseScheduleId());
         long bookingCount = bookings.countByClassSession_CourseSchedule_CourseScheduleId(schedule.getCourseScheduleId());
         LocalDate earliest = max(LocalDate.now(), schedule.getStartDate());
         return new CourseScheduleDTO.TypeChangePolicy(enrollmentCount > 0 || bookingCount > 0,
@@ -43,9 +43,15 @@ public class CourseScheduleTypeChangeService {
     public CourseSchedule change(CourseSchedule old, SessionType type, LocalDate effectiveFrom) {
         if (old.getSuccessorScheduleId() != null) conflict("Lịch này đã được thay thế. Hãy sửa phiên bản lịch mới.");
         if (old.getStatus() != ScheduleStatus.ACTIVE) conflict("Hãy kích hoạt lịch trước khi đổi loại buổi học.");
-        List<StudentEnrollmentSchedule> affectedLinks = links.findForTypeChange(old.getCourseScheduleId());
-        boolean hasBookings = bookings.existsForCourseSchedule(old.getCourseScheduleId());
-        boolean used = !affectedLinks.isEmpty() || hasBookings;
+        List<StudentEnrollmentSchedule> affectedLinks = effectiveFrom == null ? List.of()
+                : links.findForTypeChange(old.getCourseScheduleId());
+        var usage = effectiveFrom == null ? schedules.findTypeChangeUsage(old.getCourseScheduleId()) : null;
+        boolean hasLinks = effectiveFrom == null ? usage.getHasEnrollments()
+                : !affectedLinks.isEmpty();
+        // Existence is sufficient to reject an immediate change. Load details only
+        // for the dated path which actually validates and migrates registrations.
+        boolean hasBookings = effectiveFrom == null ? usage.getHasBookings() : bookings.existsForCourseSchedule(old.getCourseScheduleId());
+        boolean used = hasLinks || hasBookings;
         if (used && effectiveFrom == null) {
             throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_EFFECTIVE_DATE_REQUIRED,
                     "Lịch đã có đăng ký hoặc booking. Vui lòng chọn ngày hiệu lực để giữ nguyên lịch sử.");

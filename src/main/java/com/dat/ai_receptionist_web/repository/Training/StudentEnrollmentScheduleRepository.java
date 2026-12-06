@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.time.LocalDate;
 
 public interface StudentEnrollmentScheduleRepository extends JpaRepository<StudentEnrollmentSchedule, UUID> {
+    long countByCourseSchedule_CourseScheduleId(UUID id);
     @Query("""
         select l from StudentEnrollmentSchedule l
         join fetch l.studentEnrollment e join fetch e.coursePurchase p join fetch p.trainingPlan

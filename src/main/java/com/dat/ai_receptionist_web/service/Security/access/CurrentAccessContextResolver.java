@@ -1,5 +1,6 @@
 package com.dat.ai_receptionist_web.service.Security.access;
 
+import com.dat.ai_receptionist_web.enums.Security.RelationshipType;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.SecurityErrorCode;
 import com.dat.ai_receptionist_web.repository.Core.UserPersonRepository;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -24,18 +26,35 @@ public class CurrentAccessContextResolver {
         UUID userId = SecurityUtil.getCurrentUserId()
                 .orElseThrow(() -> new ApiException(SecurityErrorCode.MISSING_AUTHENTICATED_USER));
         UUID activeUserPersonId = SecurityUtil.getCurrentActiveUserPersonId().orElse(null);
-        var activeUserPerson = activeUserPersonId == null
-                ? null
-                : userPersonRepository.findByUserPersonIdAndUser_UserIdAndActiveTrue(activeUserPersonId, userId)
-                .orElseThrow(() -> new ApiException(SecurityErrorCode.ACTIVE_CONTEXT_UNAVAILABLE));
         Jwt jwt = SecurityUtil.getJwt()
                 .orElseThrow(() -> new ApiException(SecurityErrorCode.MISSING_AUTHENTICATED_USER));
+
+        var verified = VerifiedAccessState.fromRequest()
+                .filter(state -> state.userId().equals(userId)
+                        && Objects.equals(state.activeUserPersonId(), activeUserPersonId))
+                .orElse(null);
+
+        UUID activePersonId;
+        RelationshipType relationshipType;
+        if (verified != null) {
+            activePersonId = activeUserPersonId == null ? null : verified.activePersonId();
+            relationshipType = activeUserPersonId == null || verified.activeRelationshipType() == null
+                    ? null
+                    : RelationshipType.valueOf(verified.activeRelationshipType());
+        } else {
+            var activeUserPerson = activeUserPersonId == null
+                    ? null
+                    : userPersonRepository.findByUserPersonIdAndUser_UserIdAndActiveTrue(activeUserPersonId, userId)
+                    .orElseThrow(() -> new ApiException(SecurityErrorCode.ACTIVE_CONTEXT_UNAVAILABLE));
+            activePersonId = activeUserPerson == null ? null : activeUserPerson.getPerson().getPersonId();
+            relationshipType = activeUserPerson == null ? null : activeUserPerson.getRelationshipType();
+        }
 
         return new AccessContext(
                 userId,
                 activeUserPersonId,
-                activeUserPerson == null ? null : activeUserPerson.getPerson().getPersonId(),
-                activeUserPerson == null ? null : activeUserPerson.getRelationshipType(),
+                activePersonId,
+                relationshipType,
                 claimSet(jwt, "roles"),
                 claimSet(jwt, "permissions")
         );

@@ -8,7 +8,9 @@ import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.SecurityErrorCode;
 import com.dat.ai_receptionist_web.repository.Security.AuthSessionRepository;
 import com.dat.ai_receptionist_web.repository.Security.UserRepository;
+import com.dat.ai_receptionist_web.service.Security.access.VerifiedAccessState;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +28,8 @@ public class AuthorizationService {
 
     private final UserRepository userRepository;
     private final AuthSessionRepository authSessionRepository;
+    @Autowired(required = false)
+    private AuthAccessStateCacheService accessStateCacheService;
 
     @Transactional(readOnly = true)
     public AuthorizationSnapshot loadSnapshot(UUID userId, UUID tenantId) {
@@ -61,60 +65,97 @@ public class AuthorizationService {
         );
     }
 
-    @Transactional(readOnly = true)
-    public void validateAccessToken(Jwt jwt) {
+    public VerifiedAccessState validateAccessToken(Jwt jwt) {
         UUID userId = UUID.fromString(jwt.getSubject());
         UUID sessionId = UUID.fromString(jwt.getClaimAsString("authSessionId"));
-        List<AuthSessionRepository.AccessStateRow> rows = authSessionRepository.findAccessState(sessionId, userId);
-        if (rows.isEmpty()) {
-            throw new StaleAccessTokenException("Session does not exist");
+
+        AuthAccessStateCacheService.CachedAccessState state = accessStateCacheService != null
+                ? accessStateCacheService.get(sessionId, userId).orElse(null)
+                : null;
+        if (state == null) {
+            state = loadAndCacheAccessState(sessionId, userId);
         }
 
-        AuthSessionRepository.AccessStateRow head = rows.getFirst();
-        if (head.getRevoked() || !head.getExpiresAt().isAfter(LocalDateTime.now())) {
+        if (state.revoked() || !state.expiresAt().isAfter(LocalDateTime.now())) {
             throw new StaleAccessTokenException("Session is revoked or expired");
         }
-        if (!UserStatus.ACTIVE.name().equals(head.getUserStatus())) {
+        if (!UserStatus.ACTIVE.name().equals(state.userStatus())) {
             throw new StaleAccessTokenException("User is not active");
         }
-        if (numberClaim(jwt, "authorizationVersion") != head.getAuthorizationVersion()) {
+        if (numberClaim(jwt, "authorizationVersion") != state.authorizationVersion()) {
             throw new StaleAccessTokenException("User authorization version changed");
         }
 
         UUID tokenTenantId = optionalUuid(jwt.getClaimAsString("tenantId"));
-        if (!Objects.equals(tokenTenantId, head.getTenantId())) {
+        if (!Objects.equals(tokenTenantId, state.tenantId())) {
             throw new StaleAccessTokenException("Session tenant changed");
         }
 
         if (tokenTenantId != null) {
-            if (!TenantStatus.ACTIVE.name().equals(head.getTenantStatus())) {
+            if (!TenantStatus.ACTIVE.name().equals(state.tenantStatus())) {
                 throw new StaleAccessTokenException("Tenant is not active");
             }
-            if (!TenantMembershipStatus.ACTIVE.name().equals(head.getMembershipStatus())) {
+            if (!TenantMembershipStatus.ACTIVE.name().equals(state.membershipStatus())) {
                 throw new StaleAccessTokenException("Tenant membership is not active");
             }
 
-            Set<String> currentRoles = new TreeSet<>();
-            Map<String, Long> currentVersions = new TreeMap<>();
-            for (AuthSessionRepository.AccessStateRow row : rows) {
-                if (row.getRoleCode() != null) {
-                    currentRoles.add(row.getRoleCode());
-                    currentVersions.put(row.getRoleCode(), row.getPermissionVersion());
-                }
-            }
+            Map<String, Long> currentVersions = state.rolePermissionVersions() == null
+                    ? Map.of()
+                    : state.rolePermissionVersions();
+            Set<String> currentRoles = new TreeSet<>(currentVersions.keySet());
             Set<String> tokenRoles = new TreeSet<>(Optional.ofNullable(jwt.getClaimAsStringList("roles")).orElse(List.of()));
             if (!currentRoles.equals(tokenRoles) || !currentVersions.equals(versionClaim(jwt))) {
                 throw new StaleAccessTokenException("Role permission version changed");
             }
 
             UUID tokenContext = optionalUuid(jwt.getClaimAsString("activeUserPersonId"));
-            if (!Objects.equals(tokenContext, head.getActiveUserPersonId())) {
+            if (!Objects.equals(tokenContext, state.activeUserPersonId())) {
                 throw new StaleAccessTokenException("Active person context changed");
             }
-            if (head.getActiveUserPersonId() != null && !head.getActiveUserPersonActive()) {
+            if (state.activeUserPersonId() != null && !state.activeUserPersonActive()) {
                 throw new StaleAccessTokenException("Active person context is disabled");
             }
         }
+        return new VerifiedAccessState(
+                userId,
+                sessionId,
+                state.tenantId(),
+                state.activeUserPersonId(),
+                state.activePersonId(),
+                state.activeRelationshipType()
+        );
+    }
+
+    private AuthAccessStateCacheService.CachedAccessState loadAndCacheAccessState(UUID sessionId, UUID userId) {
+        List<AuthSessionRepository.AccessStateRow> rows = authSessionRepository.findAccessState(sessionId, userId);
+        if (rows.isEmpty()) {
+            throw new StaleAccessTokenException("Session does not exist");
+        }
+        AuthSessionRepository.AccessStateRow head = rows.getFirst();
+        Map<String, Long> roleVersions = new TreeMap<>();
+        for (AuthSessionRepository.AccessStateRow row : rows) {
+            if (row.getRoleCode() != null) {
+                roleVersions.put(row.getRoleCode(), row.getPermissionVersion());
+            }
+        }
+        AuthAccessStateCacheService.CachedAccessState state = new AuthAccessStateCacheService.CachedAccessState(
+                head.getRevoked(),
+                head.getExpiresAt(),
+                head.getTenantId(),
+                head.getTenantStatus(),
+                head.getMembershipStatus(),
+                head.getActiveUserPersonId(),
+                head.getActivePersonId(),
+                head.getActiveRelationshipType(),
+                head.getActiveUserPersonActive(),
+                head.getUserStatus(),
+                head.getAuthorizationVersion(),
+                Collections.unmodifiableMap(roleVersions)
+        );
+        if (accessStateCacheService != null && !state.revoked() && state.expiresAt().isAfter(LocalDateTime.now())) {
+            accessStateCacheService.put(sessionId, userId, state);
+        }
+        return state;
     }
 
     private long numberClaim(Jwt jwt, String name) {

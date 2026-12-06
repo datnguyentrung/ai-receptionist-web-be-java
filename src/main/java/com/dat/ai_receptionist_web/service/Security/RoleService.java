@@ -73,7 +73,7 @@ public class RoleService {
         role.setCode(request.code());
         role.setName(request.name());
         role.setDescription(request.description());
-        role.setPermissionVersion(request.permissionVersion());
+        role.setPermissionVersion(0L);
         return roleMapper.toResponse(roleRepository.save(role), List.of());
     }
 

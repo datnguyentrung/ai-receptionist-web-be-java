@@ -37,7 +37,7 @@ public class Role {
     private String description;
 
     /** Phiên bản quyền dùng để làm mới thông tin phân quyền đã lưu. */
-    @Column(name = "permission_version", nullable = false)
+    @Column(name = "permission_version", nullable = false, updatable = false)
     @Builder.Default
     private long permissionVersion = 1;
 

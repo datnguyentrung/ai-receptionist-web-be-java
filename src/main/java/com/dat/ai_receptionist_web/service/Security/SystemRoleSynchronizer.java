@@ -25,6 +25,7 @@ import java.util.stream.Collectors;
 public class SystemRoleSynchronizer implements ApplicationRunner {
 
     private final RoleRepository roleRepository;
+    private final RolePermissionService rolePermissionService;
 
     /**
      * Tác dụng: Chạy tác vụ khởi động hoặc đồng bộ dữ liệu theo ngữ cảnh của lớp.
@@ -62,6 +63,10 @@ public class SystemRoleSynchronizer implements ApplicationRunner {
                                 .build()
                 );
 
+                if (definition == SystemRoleDefinition.GUARDIAN) {
+                    TenantContext.runWithTenant(defaultTenantId, () -> rolePermissionService.replaceInternal(
+                            definition.getCode(), SystemRolePermissionSynchronizer.GUARDIAN_INITIAL_PERMISSIONS));
+                }
                 inserted++;
                 continue;
             }

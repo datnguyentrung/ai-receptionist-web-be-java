@@ -24,6 +24,7 @@ import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import com.dat.ai_receptionist_web.service.Core.SupabaseStorageService;
 import com.dat.ai_receptionist_web.util.RefreshTokenUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -46,6 +47,9 @@ public class AuthSessionService {
 
     @Value("${jwt.refresh-token-validity-in-seconds}")
     private long refreshTokenValidity;
+
+    @Autowired(required = false)
+    private AuthAccessStateCacheService authAccessStateCacheService;
 
     @Transactional(readOnly = true)
     public PageResponse<AuthSessionDTO.SimpleResponse> list(Pageable pageable) {
@@ -80,13 +84,18 @@ public class AuthSessionService {
     @Transactional
     public AuthSessionDTO.Response update(UUID id, AuthSessionDTO.UpdateRequest request) {
         AuthSession session = find(id);
+        if (session.isRevoked() && !request.revoked()) {
+            throw new ApiException(SecurityErrorCode.TOKEN_STALE, "Revoked session cannot be reactivated");
+        }
         session.setUser(userRepository.findById(request.userId())
                 .orElseThrow(() -> new ApiException(SecurityErrorCode.USER_NOT_FOUND)));
         session.setActiveUserPerson(request.activeUserPersonId() == null ? null
                 : userPersonRepository.findById(request.activeUserPersonId())
                 .orElseThrow(() -> new ApiException(CoreErrorCode.USER_PERSON_NOT_FOUND)));
         authSessionMapper.updateEntity(request, session);
-        return authSessionMapper.toResponse(sessionRepository.save(session));
+        AuthSession saved = sessionRepository.save(session);
+        evictSessionAfterCommit(saved.getAuthSessionId(), saved.getUser().getUserId());
+        return authSessionMapper.toResponse(saved);
     }
 
     @Transactional
@@ -131,6 +140,7 @@ public class AuthSessionService {
         }
         session.setRefreshTokenHash(RefreshTokenUtil.sha256(rawNewToken));
         session.setExpiresAt(LocalDateTime.now().plusSeconds(refreshTokenValidity));
+        evictSessionAfterCommit(session.getAuthSessionId(), session.getUser().getUserId());
         return session;
     }
 
@@ -188,6 +198,7 @@ public class AuthSessionService {
 
         List<LoginRes.TenantRes> availableTenants = tenants(userId);
         LoginRes.TenantRes activeTenant = toTenantRes(tenant);
+        evictSessionAfterCommit(sessionId, userId);
         return new TenantSwitchResult(activeTenant, availableTenants, activeContext, availableContexts);
     }
 
@@ -204,6 +215,7 @@ public class AuthSessionService {
                 .findByUserPersonIdAndTenantIdAndUser_UserIdAndActiveTrue(userPersonId, tenantId, userId)
                 .orElseThrow(() -> new ApiException(SecurityErrorCode.PERSON_CONTEXT_NOT_OWNED));
         session.setActiveUserPerson(target);
+        evictSessionAfterCommit(sessionId, userId);
         List<LoginRes.UserContextRes> available = contexts(userId, tenantId);
         return new ContextSwitchResult(toLoginContext(target), available);
     }
@@ -268,6 +280,13 @@ public class AuthSessionService {
         if (!session.isRevoked()) {
             session.setRevoked(true);
             session.setRevokedAt(LocalDateTime.now());
+            evictSessionAfterCommit(session.getAuthSessionId(), session.getUser().getUserId());
+        }
+    }
+
+    private void evictSessionAfterCommit(UUID sessionId, UUID userId) {
+        if (authAccessStateCacheService != null) {
+            authAccessStateCacheService.evictSessionAfterCommit(sessionId, userId);
         }
     }
 

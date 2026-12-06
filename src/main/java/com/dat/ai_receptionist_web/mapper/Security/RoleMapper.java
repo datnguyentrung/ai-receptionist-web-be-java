@@ -105,6 +105,6 @@ public interface RoleMapper {
     @Mapping(target = "code", ignore = true)
     @Mapping(target = "name", source = "name")
     @Mapping(target = "description", source = "description")
-    @Mapping(target = "permissionVersion", source = "permissionVersion")
+    @Mapping(target = "permissionVersion", ignore = true)
     void updateEntity(RoleDTO.UpdateRequest request, @MappingTarget Role entity);
 }

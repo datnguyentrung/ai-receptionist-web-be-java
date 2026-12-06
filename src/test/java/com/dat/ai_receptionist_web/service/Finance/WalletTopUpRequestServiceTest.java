@@ -79,6 +79,41 @@ class WalletTopUpRequestServiceTest {
         verify(transactions, times(1)).save(any());
     }
 
+    @Test
+    void pendingRequestsAreScopedToSelectedPersonAndRequesterForGuardian() {
+        UUID userId = UUID.randomUUID();
+        UUID personId = UUID.randomUUID();
+        var page = org.springframework.data.domain.PageRequest.of(0, 20);
+        when(contexts.current()).thenReturn(new AccessContext(userId, UUID.randomUUID(), personId,
+                RelationshipType.GUARDIAN, Set.of(), Set.of()));
+        when(requests.findPendingForPerson(personId, WalletTopUpRequestStatus.PENDING, userId, page))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+        service.listPendingForPerson(personId, page);
+        verify(requests).findPendingForPerson(personId, WalletTopUpRequestStatus.PENDING, userId, page);
+    }
+
+    @Test
+    void financeStaffCanSeeAllPendingRequestsForSelectedPerson() {
+        UUID personId = UUID.randomUUID();
+        var page = org.springframework.data.domain.PageRequest.of(0, 20);
+        when(contexts.current()).thenReturn(new AccessContext(UUID.randomUUID(), null, null, null,
+                Set.of(SystemRoleDefinition.FINANCE_STAFF.getCode()), Set.of()));
+        when(requests.findPendingForPerson(personId, WalletTopUpRequestStatus.PENDING, null, page))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+        service.listPendingForPerson(personId, page);
+        verify(requests).findPendingForPerson(personId, WalletTopUpRequestStatus.PENDING, null, page);
+    }
+
+    @Test
+    void guardianCannotListPendingRequestsForAnotherPerson() {
+        when(contexts.current()).thenReturn(new AccessContext(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                RelationshipType.GUARDIAN, Set.of(), Set.of()));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.listPendingForPerson(
+                UUID.randomUUID(), org.springframework.data.domain.PageRequest.of(0, 20)))
+                .isInstanceOf(com.dat.ai_receptionist_web.error.ApiException.class);
+        verifyNoInteractions(requests);
+    }
+
     private Wallet wallet(UUID personId, String balance) {
         return Wallet.builder()
                 .walletId(UUID.randomUUID())

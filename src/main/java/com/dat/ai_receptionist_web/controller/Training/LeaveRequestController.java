@@ -30,6 +30,14 @@ public class LeaveRequestController {
         return service.get(id);
     }
 
+    @GetMapping("/makeup-options")
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).LEAVE_REQUEST_CREATE.getCode())")
+    public LeaveRequestDTO.MakeupOptionsResponse makeupOptions(
+            @RequestParam UUID personId,
+            @RequestParam UUID classSessionId) {
+        return service.getMakeupOptions(personId, classSessionId);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).LEAVE_REQUEST_CREATE.getCode())")

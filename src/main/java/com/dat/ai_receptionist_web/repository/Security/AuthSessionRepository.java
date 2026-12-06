@@ -46,6 +46,8 @@ public interface AuthSessionRepository extends JpaRepository<AuthSession, UUID> 
                    t.status AS tenantStatus,
                    tm.status AS membershipStatus,
                    s.active_user_person_id AS activeUserPersonId,
+                   up.person_id AS activePersonId,
+                   up.relationship_type AS activeRelationshipType,
                    CASE
                        WHEN s.active_user_person_id IS NULL THEN TRUE
                        WHEN up.active = TRUE AND up.user_id = s.user_id AND up.tenant_id = s.tenant_id THEN TRUE
@@ -75,6 +77,8 @@ public interface AuthSessionRepository extends JpaRepository<AuthSession, UUID> 
         String getTenantStatus();
         String getMembershipStatus();
         UUID getActiveUserPersonId();
+        UUID getActivePersonId();
+        String getActiveRelationshipType();
         boolean getActiveUserPersonActive();
         String getUserStatus();
         long getAuthorizationVersion();

@@ -253,6 +253,15 @@ public class WalletTopUpRequestService {
     }
 
     @Transactional(readOnly = true)
+    public PageResponse<WalletTopUpRequestDTO.Response> listPendingForPerson(UUID personId, Pageable pageable) {
+        AccessContext context = accessContextResolver.current();
+        accessPolicy.requireCanReadPersonWallet(context, personId);
+        UUID requesterId = accessPolicy.isFinanceStaff(context) ? null : context.userId();
+        return PageResponse.of(requestRepository.findPendingForPerson(
+                personId, WalletTopUpRequestStatus.PENDING, requesterId, pageable), this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
     public PageResponse<WalletTopUpRequestDTO.Response> listForReview(
             WalletTopUpRequestStatus status, Pageable pageable) {
         accessPolicy.requireFinanceStaff(accessContextResolver.current());

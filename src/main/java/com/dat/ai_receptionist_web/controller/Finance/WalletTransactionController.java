@@ -8,6 +8,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
+import com.dat.ai_receptionist_web.enums.Finance.WalletTransactionDirection;
 
 @RestController
 @RequestMapping("/api/v1/wallet-transactions")
@@ -22,7 +23,10 @@ public class WalletTransactionController {
      */
     @GetMapping
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).WALLET_TRANSACTION_READ.getCode())")
-    public PageResponse<WalletTransactionDTO.SimpleResponse> list(Pageable pageable) { return service.list(pageable); }
+    public PageResponse<WalletTransactionDTO.SimpleResponse> list(
+            @RequestParam(required = false) UUID personId,
+            @RequestParam(required = false) WalletTransactionDirection direction,
+            Pageable pageable) { return service.list(personId, direction, pageable); }
 
     /**
      * Tác dụng: Lấy chi tiết một bản ghi theo khóa định danh.

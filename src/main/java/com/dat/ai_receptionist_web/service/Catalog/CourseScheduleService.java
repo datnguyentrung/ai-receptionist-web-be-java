@@ -42,6 +42,7 @@ public class CourseScheduleService {
     private final StudentEnrollmentScheduleRepository studentEnrollmentScheduleRepository;
     private final CourseScheduleLearningProgressService courseScheduleLearningProgressService;
     private final CourseScheduleTypeChangeService typeChangeService;
+    private final com.dat.ai_receptionist_web.service.Core.PersonFaceImageUrlResolver faceImageUrlResolver;
 
     @Transactional(readOnly = true)
     public PageResponse<CourseScheduleDTO.SimpleResponse> list(Pageable pageable) {
@@ -90,14 +91,20 @@ public class CourseScheduleService {
                 throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
                         "Hãy lưu thay đổi ngày, giờ hoặc trạng thái riêng trước khi đổi loại buổi học.");
             }
-            return toResponseWithStaff(typeChangeService.change(schedule, request.sessionType(), request.effectiveFrom()));
+            return mutationResponse(typeChangeService.change(schedule, request.sessionType(), request.effectiveFrom()).getCourseScheduleId());
         }
         if (request.effectiveFrom() != null) {
             throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
                     "Ngày hiệu lực chỉ áp dụng khi đổi loại buổi học.");
         }
         apply(schedule, request.classScheduleId(), request.startDate(), request.endDate(), request.status(), request.sessionType());
-        return toResponseWithStaff(repository.save(schedule));
+        return mutationResponse(repository.save(schedule).getCourseScheduleId());
+    }
+
+    private CourseScheduleDTO.Response mutationResponse(UUID id) {
+        var rows = repository.findMutationResponse(id, LocalDate.now());
+        if (rows.isEmpty()) throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND);
+        return com.dat.ai_receptionist_web.dto.Catalog.CourseScheduleResponseRow.toResponse(rows, faceImageUrlResolver::resolve);
     }
 
     @Transactional(readOnly = true)
@@ -208,8 +215,10 @@ public class CourseScheduleService {
             throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
                     "Schedule end date must not precede start date");
         }
-        schedule.setClassSchedule(classScheduleRepository.findById(classScheduleId)
-                .orElseThrow(() -> new ApiException(CatalogErrorCode.CLASS_SCHEDULE_NOT_FOUND)));
+        if (schedule.getClassSchedule() == null || !schedule.getClassSchedule().getScheduleId().equals(classScheduleId)) {
+            schedule.setClassSchedule(classScheduleRepository.findById(classScheduleId)
+                    .orElseThrow(() -> new ApiException(CatalogErrorCode.CLASS_SCHEDULE_NOT_FOUND)));
+        }
         schedule.setStartDate(startDate);
         schedule.setEndDate(normalizedEndDate);
         schedule.setStatus(status);

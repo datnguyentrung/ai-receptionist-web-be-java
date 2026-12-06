@@ -61,10 +61,10 @@ class SystemRolePermissionSynchronizerTest {
                 PermissionDefinition.COURSE_PURCHASE_READ.getCode(),
                 PermissionDefinition.COURSE_PURCHASE_CREATE.getCode(),
                 PermissionDefinition.WALLET_TOP_UP_REQUEST_READ.getCode(),
-                PermissionDefinition.WALLET_TOP_UP_REQUEST_CREATE.getCode()
+                PermissionDefinition.WALLET_TOP_UP_REQUEST_CREATE.getCode(),
+                PermissionDefinition.LEAVE_REQUEST_CREATE.getCode()
         );
         assertThat(permissions).doesNotContain(
-                PermissionDefinition.LEAVE_REQUEST_CREATE.getCode(),
                 PermissionDefinition.LEAVE_REQUEST_UPDATE.getCode(),
                 PermissionDefinition.AUTH_SESSION_READ.getCode(),
                 PermissionDefinition.AUTH_SESSION_CREATE.getCode(),
@@ -114,7 +114,6 @@ class SystemRolePermissionSynchronizerTest {
         assertThat(desired.getValue().keySet()).containsExactlyInAnyOrder(
                 SystemRoleDefinition.SUPER_ADMIN.getCode(),
                 SystemRoleDefinition.SYSTEM_ADMIN.getCode(),
-                SystemRoleDefinition.GUARDIAN.getCode(),
                 SystemRoleDefinition.FINANCE_STAFF.getCode()
         );
     }

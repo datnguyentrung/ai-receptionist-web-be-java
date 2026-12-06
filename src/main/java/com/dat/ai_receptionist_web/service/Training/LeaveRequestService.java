@@ -1,10 +1,21 @@
 package com.dat.ai_receptionist_web.service.Training;
 
+import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Security.User;
+import com.dat.ai_receptionist_web.domain.Training.ClassSession;
 import com.dat.ai_receptionist_web.domain.Training.LeaveRequest;
+import com.dat.ai_receptionist_web.domain.Training.SessionAttendance;
+import com.dat.ai_receptionist_web.domain.Training.StudentEnrollment;
+import com.dat.ai_receptionist_web.domain.Training.StudentSessionBooking;
 import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.dto.Training.LeaveRequestDTO;
+import com.dat.ai_receptionist_web.enums.Catalog.SessionType;
+import com.dat.ai_receptionist_web.enums.Training.AttendanceStatus;
+import com.dat.ai_receptionist_web.enums.Training.BookingSource;
+import com.dat.ai_receptionist_web.enums.Training.BookingStatus;
 import com.dat.ai_receptionist_web.enums.Training.LeaveRequestStatus;
+import com.dat.ai_receptionist_web.enums.Training.SessionStatus;
+import com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.CoreErrorCode;
 import com.dat.ai_receptionist_web.error.code.SecurityErrorCode;
@@ -14,43 +25,407 @@ import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
 import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import com.dat.ai_receptionist_web.repository.Training.ClassSessionRepository;
 import com.dat.ai_receptionist_web.repository.Training.LeaveRequestRepository;
+import com.dat.ai_receptionist_web.repository.Training.SessionAttendanceRepository;
+import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentRepository;
+import com.dat.ai_receptionist_web.repository.Training.StudentSessionBookingRepository;
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
 import com.dat.ai_receptionist_web.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.time.LocalDateTime;
-import java.util.UUID;
 
-@Service @RequiredArgsConstructor
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
 public class LeaveRequestService {
+    private static final EnumSet<LeaveRequestStatus> ACTIVE_REQUEST_STATUSES =
+            EnumSet.of(LeaveRequestStatus.PENDING, LeaveRequestStatus.APPROVED);
+
     private final LeaveRequestRepository repository;
     private final LeaveRequestMapper mapper;
     private final PersonRepository personRepository;
     private final ClassSessionRepository classSessionRepository;
+    private final StudentEnrollmentRepository enrollmentRepository;
+    private final StudentSessionBookingRepository bookingRepository;
+    private final SessionAttendanceRepository attendanceRepository;
     private final UserRepository userRepository;
     private final CurrentAccessContextResolver accessContextResolver;
 
-    @Transactional(readOnly = true) public PageResponse<LeaveRequestDTO.SimpleResponse> list(Pageable pageable) { return PageResponse.of(repository.findAllDetailed(pageable), mapper::toSimpleResponse); }
-    @Transactional(readOnly = true) public LeaveRequestDTO.Response get(UUID id) { return mapper.toResponse(detailed(id)); }
-    @Transactional public LeaveRequestDTO.Response create(LeaveRequestDTO.CreateRequest input) {
+    @Transactional(readOnly = true)
+    public PageResponse<LeaveRequestDTO.SimpleResponse> list(Pageable pageable) {
+        return PageResponse.of(
+                repository.findAllDetailed(pageable),
+                mapper::toSimpleResponse
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public LeaveRequestDTO.Response get(UUID id) {
+        return mapper.toResponse(detailed(id));
+    }
+
+    @Transactional(readOnly = true)
+    public LeaveRequestDTO.MakeupOptionsResponse getMakeupOptions(UUID personId, UUID classSessionId) {
+        requireOwnerOrAdmin(personId);
+        ClassSession leaveSession = classSessionRepository.findDetailedById(classSessionId)
+                .orElseThrow(() -> new ApiException(TrainingErrorCode.CLASS_SESSION_NOT_FOUND));
+        StudentEnrollment enrollment = resolveEffectiveEnrollment(personId, leaveSession);
+        var plan = enrollment.getCoursePurchase().getTrainingPlan();
+        var course = plan.getCourse();
+        String planLabel = course.getName() + " · " + plan.getDurationMonths() + " tháng";
+        SessionType leaveSessionType = leaveSession.getScheduleSnapshot() != null
+                ? leaveSession.getScheduleSnapshot().getSessionType()
+                : SessionType.STANDARD;
+
+        List<ClassSession> candidates = classSessionRepository.findFutureBookableCandidates(
+                LocalDate.now(), enrollment.getEndDate());
+        if (candidates.isEmpty()) {
+            return new LeaveRequestDTO.MakeupOptionsResponse(
+                    enrollment.getStudentEnrollmentId(),
+                    course.getCourseId(),
+                    course.getName(),
+                    planLabel,
+                    plan.getDurationMonths(),
+                    leaveSessionType,
+                    List.of()
+            );
+        }
+
+        List<StudentSessionBooking> activeBookings = bookingRepository.findReservedByPersonId(personId);
+        Map<UUID, Long> bookedCounts = bookingRepository.countBySessionIds(
+                        candidates.stream().map(ClassSession::getClassSessionId).toList())
+                .stream()
+                .collect(Collectors.toMap(
+                        StudentSessionBookingRepository.SessionBookingCount::getSessionId,
+                        StudentSessionBookingRepository.SessionBookingCount::getBookingCount));
+
+        LocalDateTime now = LocalDateTime.now();
+        List<LeaveRequestDTO.MakeupOption> options = candidates.stream()
+                .filter(candidate -> isMakeupEligible(
+                        enrollment, leaveSession, candidate, activeBookings,
+                        bookedCounts.getOrDefault(candidate.getClassSessionId(), 0L), now))
+                .map(candidate -> toMakeupOption(
+                        candidate, bookedCounts.getOrDefault(candidate.getClassSessionId(), 0L)))
+                .toList();
+
+        return new LeaveRequestDTO.MakeupOptionsResponse(
+                enrollment.getStudentEnrollmentId(),
+                course.getCourseId(),
+                course.getName(),
+                planLabel,
+                plan.getDurationMonths(),
+                leaveSessionType,
+                options
+        );
+    }
+
+    @Transactional
+    public LeaveRequestDTO.Response create(LeaveRequestDTO.CreateRequest input) {
         requireOwnerOrAdmin(input.personId());
-        if (repository.existsByPerson_PersonIdAndClassSession_ClassSessionIdAndPurposeAndStatus(input.personId(), input.classSessionId(), input.purpose(), LeaveRequestStatus.PENDING))
+        if (repository.existsByPerson_PersonIdAndClassSession_ClassSessionIdAndPurposeAndStatusIn(
+                input.personId(),
+                input.classSessionId(),
+                input.purpose(),
+                ACTIVE_REQUEST_STATUSES
+        )) {
             throw new ApiException(TrainingErrorCode.LEAVE_REQUEST_ALREADY_EXISTS);
+        }
+
+        Person person = personRepository.findById(input.personId())
+                .orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND));
+        ClassSession leaveSession = classSessionRepository.findDetailedById(input.classSessionId())
+                .orElseThrow(() -> new ApiException(TrainingErrorCode.CLASS_SESSION_NOT_FOUND));
+
+        requireBeforeLeaveDeadline(leaveSession);
+        StudentEnrollment enrollment = resolveEffectiveEnrollment(input.personId(), leaveSession);
+
+        ClassSession makeupSession = null;
+        boolean acceptForfeit = false;
+        if (input.makeupClassSessionId() != null) {
+            makeupSession = classSessionRepository.findDetailedById(input.makeupClassSessionId())
+                    .orElseThrow(() -> new ApiException(TrainingErrorCode.CLASS_SESSION_NOT_FOUND));
+            validateMakeupEligibility(enrollment, leaveSession, makeupSession, input.personId());
+        } else {
+            if (!Boolean.TRUE.equals(input.acceptForfeit())) {
+                throw new ApiException(TrainingErrorCode.LEAVE_REQUEST_FORFEIT_CONFIRMATION_REQUIRED);
+            }
+            acceptForfeit = true;
+        }
+
         LeaveRequest request = new LeaveRequest();
-        request.setPerson(personRepository.findById(input.personId()).orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND)));
-        request.setClassSession(classSessionRepository.findById(input.classSessionId()).orElseThrow(() -> new ApiException(TrainingErrorCode.CLASS_SESSION_NOT_FOUND)));
-        request.setPurpose(input.purpose()); request.setReason(input.reason().trim()); request.setStatus(LeaveRequestStatus.PENDING); request.setCreatedByUser(currentUser());
+        request.setPerson(person);
+        request.setClassSession(leaveSession);
+        request.setStudentEnrollment(enrollment);
+        request.setMakeupClassSession(makeupSession);
+        request.setAcceptForfeit(acceptForfeit);
+        request.setPurpose(input.purpose());
+        request.setReason(input.reason().trim());
+        request.setStatus(LeaveRequestStatus.PENDING);
+        request.setCreatedByUser(currentUser());
         return mapper.toResponse(repository.save(request));
     }
-    @Transactional public LeaveRequestDTO.Response approve(UUID id, String note) { return review(id, LeaveRequestStatus.APPROVED, note); }
-    @Transactional public LeaveRequestDTO.Response reject(UUID id, String note) { return review(id, LeaveRequestStatus.REJECTED, note); }
-    @Transactional public LeaveRequestDTO.Response cancel(UUID id) { LeaveRequest request=pending(id); requireOwnerOrAdmin(request.getPerson().getPersonId()); request.setStatus(LeaveRequestStatus.CANCELLED); return mapper.toResponse(request); }
-    private LeaveRequestDTO.Response review(UUID id, LeaveRequestStatus status, String note) { requireAdminReviewer(); LeaveRequest request=pending(id); request.setStatus(status); request.setReviewedByUser(currentUser()); request.setReviewedAt(LocalDateTime.now()); request.setReviewNote(note); return mapper.toResponse(request); }
-    private LeaveRequest pending(UUID id) { LeaveRequest request=repository.findByIdForUpdate(id).orElseThrow(() -> new ApiException(TrainingErrorCode.LEAVE_REQUEST_NOT_FOUND)); if(request.getStatus()!=LeaveRequestStatus.PENDING) throw new ApiException(TrainingErrorCode.LEAVE_REQUEST_ALREADY_PROCESSED); return request; }
-    private LeaveRequest detailed(UUID id) { return repository.findDetailedById(id).orElseThrow(() -> new ApiException(TrainingErrorCode.LEAVE_REQUEST_NOT_FOUND)); }
-    private void requireAdminReviewer() { if(!accessContextResolver.current().hasUnrestrictedRole()) throw new ApiException(TrainingErrorCode.LEAVE_REQUEST_REVIEW_ADMIN_REQUIRED); }
-    private void requireOwnerOrAdmin(UUID personId) { var c=accessContextResolver.current(); if(!c.hasUnrestrictedRole() && !personId.equals(c.activePersonId())) throw new ApiException(SecurityErrorCode.ACCESS_DENIED); }
-    private User currentUser() { UUID id=SecurityUtil.getCurrentUserId().orElseThrow(() -> new ApiException(SecurityErrorCode.MISSING_AUTHENTICATED_USER)); return userRepository.findById(id).orElseThrow(() -> new ApiException(SecurityErrorCode.USER_NOT_FOUND)); }
+
+    @Transactional
+    public LeaveRequestDTO.Response approve(UUID id, String note) {
+        requireAdminReviewer();
+        LeaveRequest request = pending(id);
+
+        StudentEnrollment enrollment = request.getStudentEnrollment();
+        if (enrollment != null) {
+            ClassSession leaveSession = request.getClassSession();
+            Optional<StudentSessionBooking> sourceBooking = bookingRepository
+                    .findByEnrollment_StudentEnrollmentIdAndClassSession_ClassSessionId(
+                            enrollment.getStudentEnrollmentId(),
+                            leaveSession.getClassSessionId());
+
+            if (request.getMakeupClassSession() != null) {
+                ClassSession makeupSession = classSessionRepository
+                        .findDetailedByIdForUpdate(request.getMakeupClassSession().getClassSessionId())
+                        .orElseThrow(() -> new ApiException(TrainingErrorCode.CLASS_SESSION_NOT_FOUND));
+                validateMakeupEligibility(
+                        enrollment, leaveSession, makeupSession, request.getPerson().getPersonId());
+
+                sourceBooking.filter(b -> b.getStatus() == BookingStatus.RESERVED).ifPresent(b -> {
+                    b.setStatus(BookingStatus.CANCELLED);
+                    b.setCancelledAt(LocalDateTime.now());
+                });
+
+                StudentSessionBooking makeupBooking = StudentSessionBooking.builder()
+                        .enrollment(enrollment)
+                        .classSession(makeupSession)
+                        .leaveRequest(request)
+                        .source(BookingSource.MAKEUP)
+                        .status(BookingStatus.RESERVED)
+                        .bookedAt(LocalDateTime.now())
+                        .build();
+                bookingRepository.save(makeupBooking);
+                recordExcusedAttendanceIfMissing(leaveSession, enrollment, request.getPerson());
+            } else if (request.isAcceptForfeit()) {
+                sourceBooking.filter(b -> b.getStatus() == BookingStatus.RESERVED).ifPresent(b -> {
+                    b.setStatus(BookingStatus.SETTLED);
+                    b.setSettledAt(LocalDateTime.now());
+                });
+                recordExcusedAttendanceIfMissing(leaveSession, enrollment, request.getPerson());
+            }
+        }
+
+        request.setStatus(LeaveRequestStatus.APPROVED);
+        request.setReviewedByUser(currentUser());
+        request.setReviewedAt(LocalDateTime.now());
+        request.setReviewNote(note);
+        return mapper.toResponse(request);
+    }
+
+    @Transactional
+    public LeaveRequestDTO.Response reject(UUID id, String note) {
+        return reviewWithoutScheduleChange(id, LeaveRequestStatus.REJECTED, note);
+    }
+
+    @Transactional
+    public LeaveRequestDTO.Response cancel(UUID id) {
+        LeaveRequest request = pending(id);
+        requireOwnerOrAdmin(request.getPerson().getPersonId());
+        request.setStatus(LeaveRequestStatus.CANCELLED);
+        return mapper.toResponse(request);
+    }
+
+    private LeaveRequestDTO.Response reviewWithoutScheduleChange(
+            UUID id,
+            LeaveRequestStatus status,
+            String note
+    ) {
+        requireAdminReviewer();
+        LeaveRequest request = pending(id);
+        request.setStatus(status);
+        request.setReviewedByUser(currentUser());
+        request.setReviewedAt(LocalDateTime.now());
+        request.setReviewNote(note);
+        return mapper.toResponse(request);
+    }
+
+    private void requireBeforeLeaveDeadline(ClassSession leaveSession) {
+        if (!LocalDate.now().isBefore(leaveSession.getSessionDate())) {
+            throw new ApiException(TrainingErrorCode.LEAVE_REQUEST_DEADLINE_PASSED);
+        }
+    }
+
+    private StudentEnrollment resolveEffectiveEnrollment(UUID personId, ClassSession leaveSession) {
+        List<StudentSessionBooking> bookings = bookingRepository
+                .findReservedByPersonAndClassSession(personId, leaveSession.getClassSessionId());
+        if (!bookings.isEmpty()) {
+            StudentEnrollment enrollment = bookings.get(0).getEnrollment();
+            if (enrollment.getStatus() == StudentEnrollmentStatus.ACTIVE) {
+                return enrollment;
+            }
+        }
+        return enrollmentRepository.findDetailedForAttendanceByPersonAndCourseSchedule(
+                        personId,
+                        leaveSession.getCourseSchedule().getCourseScheduleId(),
+                        leaveSession.getSessionDate())
+                .filter(e -> e.getStatus() == StudentEnrollmentStatus.ACTIVE)
+                .orElseThrow(() -> new ApiException(TrainingErrorCode.MAKEUP_SOURCE_BOOKING_INVALID));
+    }
+
+    private void validateMakeupEligibility(
+            StudentEnrollment enrollment,
+            ClassSession leaveSession,
+            ClassSession makeupSession,
+            UUID personId
+    ) {
+        List<StudentSessionBooking> activeBookings = bookingRepository.findReservedByPersonId(personId);
+        long bookedCount = bookingRepository.countByClassSession_ClassSessionIdAndStatusNot(
+                makeupSession.getClassSessionId(), BookingStatus.CANCELLED);
+        if (!isMakeupEligible(enrollment, leaveSession, makeupSession, activeBookings, bookedCount, LocalDateTime.now())) {
+            throw new ApiException(TrainingErrorCode.LEAVE_REQUEST_MAKEUP_UNAVAILABLE);
+        }
+    }
+
+    private boolean isMakeupEligible(
+            StudentEnrollment enrollment,
+            ClassSession leaveSession,
+            ClassSession candidate,
+            List<StudentSessionBooking> activeBookings,
+            long bookedCount,
+            LocalDateTime now
+    ) {
+        if (candidate.getClassSessionId().equals(leaveSession.getClassSessionId())) {
+            return false;
+        }
+        if (candidate.getStatus() != SessionStatus.SCHEDULED) {
+            return false;
+        }
+        LocalDateTime candidateStart = LocalDateTime.of(candidate.getSessionDate(), candidate.getStartTime());
+        if (!candidateStart.isAfter(now)) {
+            return false;
+        }
+        if (candidate.getSessionDate().isBefore(enrollment.getStartDate())
+                || candidate.getSessionDate().isAfter(enrollment.getEndDate())) {
+            return false;
+        }
+        var plan = enrollment.getCoursePurchase() != null ? enrollment.getCoursePurchase().getTrainingPlan() : null;
+        if (plan == null || plan.getCourse() == null
+                || !plan.getCourse().getCourseId().equals(candidate.getCourse().getCourseId())) {
+            return false;
+        }
+        SessionType leaveType = leaveSession.getScheduleSnapshot() != null
+                ? leaveSession.getScheduleSnapshot().getSessionType()
+                : SessionType.STANDARD;
+        SessionType candidateType = candidate.getScheduleSnapshot() != null
+                ? candidate.getScheduleSnapshot().getSessionType()
+                : null;
+        if (candidateType == null) {
+            return false;
+        }
+        if (leaveType == SessionType.STANDARD && candidateType != SessionType.STANDARD) {
+            return false;
+        }
+        if (leaveType == SessionType.REQUIRED
+                && candidateType != SessionType.REQUIRED
+                && candidateType != SessionType.STANDARD) {
+            return false;
+        }
+        boolean alreadyEnrolledOnSchedule = enrollment.getSchedules().stream().anyMatch(link ->
+                link.getCourseSchedule().getCourseScheduleId()
+                        .equals(candidate.getCourseSchedule().getCourseScheduleId())
+                        && (link.getEffectiveFrom() == null || !link.getEffectiveFrom().isAfter(candidate.getSessionDate()))
+                        && (link.getEffectiveTo() == null || !link.getEffectiveTo().isBefore(candidate.getSessionDate())));
+        if (alreadyEnrolledOnSchedule) {
+            return false;
+        }
+        boolean alreadyBookedOrOverlapping = activeBookings.stream().anyMatch(b -> {
+            ClassSession s = b.getClassSession();
+            if (s.getClassSessionId().equals(candidate.getClassSessionId())) {
+                return true;
+            }
+            return s.getSessionDate().equals(candidate.getSessionDate())
+                    && s.getStartTime().isBefore(candidate.getEndTime())
+                    && candidate.getStartTime().isBefore(s.getEndTime());
+        });
+        if (alreadyBookedOrOverlapping) {
+            return false;
+        }
+        return candidate.getCourse().getCapacity() - Math.toIntExact(bookedCount) > 0;
+    }
+
+    private LeaveRequestDTO.MakeupOption toMakeupOption(ClassSession session, long bookedCount) {
+        int remaining = Math.max(session.getCourse().getCapacity() - Math.toIntExact(bookedCount), 0);
+        String locationName = session.getScheduleSnapshot() != null && session.getScheduleSnapshot().getLocation() != null
+                ? session.getScheduleSnapshot().getLocation().name()
+                : null;
+        SessionType sessionType = session.getScheduleSnapshot() != null
+                ? session.getScheduleSnapshot().getSessionType()
+                : SessionType.STANDARD;
+        return new LeaveRequestDTO.MakeupOption(
+                session.getClassSessionId(),
+                session.getCourse().getCourseId(),
+                session.getCourse().getName(),
+                session.getSessionDate(),
+                session.getStartTime(),
+                session.getEndTime(),
+                locationName,
+                sessionType,
+                remaining
+        );
+    }
+
+    private void recordExcusedAttendanceIfMissing(
+            ClassSession leaveSession,
+            StudentEnrollment enrollment,
+            Person person
+    ) {
+        if (attendanceRepository.existsByClassSession_ClassSessionIdAndPerson_PersonId(
+                leaveSession.getClassSessionId(), person.getPersonId())) {
+            return;
+        }
+        SessionAttendance attendance = SessionAttendance.builder()
+                .classSession(leaveSession)
+                .person(person)
+                .studentEnrollment(enrollment)
+                .attendanceStatus(AttendanceStatus.EXCUSED)
+                .build();
+        attendanceRepository.save(attendance);
+    }
+
+    private LeaveRequest pending(UUID id) {
+        LeaveRequest request = repository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ApiException(TrainingErrorCode.LEAVE_REQUEST_NOT_FOUND));
+        if (request.getStatus() != LeaveRequestStatus.PENDING) {
+            throw new ApiException(TrainingErrorCode.LEAVE_REQUEST_ALREADY_PROCESSED);
+        }
+        return request;
+    }
+
+    private LeaveRequest detailed(UUID id) {
+        return repository.findDetailedById(id)
+                .orElseThrow(() -> new ApiException(TrainingErrorCode.LEAVE_REQUEST_NOT_FOUND));
+    }
+
+    private void requireAdminReviewer() {
+        if (!accessContextResolver.current().hasUnrestrictedRole()) {
+            throw new ApiException(TrainingErrorCode.LEAVE_REQUEST_REVIEW_ADMIN_REQUIRED);
+        }
+    }
+
+    private void requireOwnerOrAdmin(UUID personId) {
+        var c = accessContextResolver.current();
+        if (!c.hasUnrestrictedRole() && !personId.equals(c.activePersonId())) {
+            throw new ApiException(SecurityErrorCode.ACCESS_DENIED);
+        }
+    }
+
+    private User currentUser() {
+        UUID id = SecurityUtil.getCurrentUserId()
+                .orElseThrow(() -> new ApiException(SecurityErrorCode.MISSING_AUTHENTICATED_USER));
+        return userRepository.findById(id)
+                .orElseThrow(() -> new ApiException(SecurityErrorCode.USER_NOT_FOUND));
+    }
 }

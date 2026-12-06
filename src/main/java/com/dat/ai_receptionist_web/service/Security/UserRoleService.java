@@ -11,6 +11,7 @@ import com.dat.ai_receptionist_web.mapper.Security.UserRoleMapper;
 import com.dat.ai_receptionist_web.repository.Core.TenantMembershipRepository;
 import com.dat.ai_receptionist_web.repository.Security.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,9 @@ public class UserRoleService {
     private final RoleRepository roleRepository;
     private final UserRoleRepository userRoleRepository;
     private final TenantMembershipRepository tenantMembershipRepository;
+
+    @Autowired(required = false)
+    private AuthAccessStateCacheService authAccessStateCacheService;
     private final UserRoleMapper userRoleMapper;
     private final PlatformOwnerService platformOwnerService;
 
@@ -59,6 +63,7 @@ public class UserRoleService {
         rejectSystemAdminAssignment(roleCode);
         userRoleRepository.delete(find(userId, roleCode));
         userRepository.incrementAuthorizationVersion(userId);
+        evictUserAfterCommit(userId);
     }
 
     @Transactional
@@ -149,7 +154,10 @@ public class UserRoleService {
         toCreate.stream()
                 .map(UserRoleKey::userId)
                 .collect(Collectors.toCollection(LinkedHashSet::new))
-                .forEach(userRepository::incrementAuthorizationVersion);
+                .forEach(uid -> {
+                    userRepository.incrementAuthorizationVersion(uid);
+                    evictUserAfterCommit(uid);
+                });
         return userRoles.size();
     }
 
@@ -209,9 +217,16 @@ public class UserRoleService {
             }
 
             userRepository.incrementAuthorizationVersion(userId);
+            evictUserAfterCommit(userId);
         }
 
         return userRoleMapper.toResponse(userId, desired);
+    }
+
+    private void evictUserAfterCommit(UUID userId) {
+        if (authAccessStateCacheService != null) {
+            authAccessStateCacheService.evictUserSessionsAfterCommit(userId);
+        }
     }
 
     private void ensureActiveMembership(UUID tenantId, UUID userId) {

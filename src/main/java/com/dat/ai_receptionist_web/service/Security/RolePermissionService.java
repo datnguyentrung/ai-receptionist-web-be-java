@@ -13,7 +13,9 @@ import com.dat.ai_receptionist_web.mapper.Security.RolePermissionMapper;
 import com.dat.ai_receptionist_web.repository.Security.PermissionRepository;
 import com.dat.ai_receptionist_web.repository.Security.RolePermissionRepository;
 import com.dat.ai_receptionist_web.repository.Security.RoleRepository;
+import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -30,6 +32,11 @@ public class RolePermissionService {
     private final RolePermissionRepository rolePermissionRepository;
     private final RolePermissionMapper rolePermissionMapper;
     private final PlatformOwnerService platformOwnerService;
+
+    @Autowired(required = false)
+    private UserRepository userRepository;
+    @Autowired(required = false)
+    private AuthAccessStateCacheService authAccessStateCacheService;
 
     @Transactional(readOnly = true)
     public PageResponse<RolePermissionDTO.SimpleResponse> list(Pageable pageable) {
@@ -66,6 +73,7 @@ public class RolePermissionService {
                 new RolePermission.Key(tenantId, role.getCode(), permission.getPermissionId()), role, permission);
         RolePermission saved = rolePermissionRepository.save(entity);
         roleRepository.incrementPermissionVersion(tenantId, role.getCode());
+        evictRoleUsersAfterCommit(tenantId, role.getCode());
         return rolePermissionMapper.toResponse(saved);
     }
 
@@ -76,6 +84,7 @@ public class RolePermissionService {
         UUID tenantId = TenantContext.requireTenantId();
         rolePermissionRepository.delete(find(roleCode, permissionId));
         roleRepository.incrementPermissionVersion(tenantId, roleCode);
+        evictRoleUsersAfterCommit(tenantId, roleCode);
     }
 
     @Transactional
@@ -141,6 +150,7 @@ public class RolePermissionService {
             roleRepository.incrementPermissionVersion(tenantId, normalizedRoleCode);
             permissionVersion++;
             lockedRole.setPermissionVersion(permissionVersion);
+            evictRoleUsersAfterCommit(tenantId, normalizedRoleCode);
         }
 
         return new SyncResult(
@@ -224,6 +234,7 @@ public class RolePermissionService {
             applyDiff(tenantId, code, lockedRoles.get(code), diff);
             if (diff.changed()) {
                 roleRepository.incrementPermissionVersion(tenantId, code);
+                evictRoleUsersAfterCommit(tenantId, code);
                 added += diff.toAdd().size();
                 removed += diff.toRemove().size();
             }
@@ -243,6 +254,14 @@ public class RolePermissionService {
         }
         SyncResult result = replaceInternal(roleCode, permissionCodes);
         return new BulkSyncResult(result.addedCount(), result.removedCount());
+    }
+
+    private void evictRoleUsersAfterCommit(UUID tenantId, String roleCode) {
+        if (authAccessStateCacheService == null || userRepository == null) {
+            return;
+        }
+        userRepository.findUserIdsByRoleCode(tenantId, roleCode)
+                .forEach(authAccessStateCacheService::evictUserSessionsAfterCommit);
     }
 
     private RolePermission find(String roleCode, Integer permissionId) {

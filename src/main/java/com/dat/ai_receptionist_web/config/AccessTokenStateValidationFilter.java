@@ -5,6 +5,7 @@ import com.dat.ai_receptionist_web.enums.Security.PermissionDefinition;
 import com.dat.ai_receptionist_web.error.ApiErrorResponseFactory;
 import com.dat.ai_receptionist_web.error.code.SecurityErrorCode;
 import com.dat.ai_receptionist_web.service.Security.AuthorizationService;
+import com.dat.ai_receptionist_web.service.Security.access.VerifiedAccessState;
 import com.dat.ai_receptionist_web.util.SecurityUtil;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -12,6 +13,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -72,7 +74,16 @@ public class AccessTokenStateValidationFilter extends OncePerRequestFilter {
                     ? null : SecurityContextHolder.getContext().getAuthentication().getPrincipal();
             if (principal instanceof Jwt jwt) {
                 try {
-                    authorizationService.validateAccessToken(jwt);
+                    VerifiedAccessState verified = authorizationService.validateAccessToken(jwt);
+                    request.setAttribute(VerifiedAccessState.REQUEST_ATTRIBUTE, verified);
+                } catch (AuthorizationService.StaleAccessTokenException | IllegalArgumentException exception) {
+                    SecurityContextHolder.clearContext();
+                    errorResponseFactory.write(response, SecurityErrorCode.TOKEN_STALE, request);
+                    return;
+                } catch (DataAccessException exception) {
+                    SecurityContextHolder.clearContext();
+                    errorResponseFactory.write(response, SecurityErrorCode.AUTH_STATE_UNAVAILABLE, request);
+                    return;
                 } catch (RuntimeException exception) {
                     SecurityContextHolder.clearContext();
                     errorResponseFactory.write(response, SecurityErrorCode.TOKEN_STALE, request);
@@ -94,6 +105,7 @@ public class AccessTokenStateValidationFilter extends OncePerRequestFilter {
             }
             chain.doFilter(request, response);
         } finally {
+            request.removeAttribute(VerifiedAccessState.REQUEST_ATTRIBUTE);
             TenantContext.clear();
         }
     }

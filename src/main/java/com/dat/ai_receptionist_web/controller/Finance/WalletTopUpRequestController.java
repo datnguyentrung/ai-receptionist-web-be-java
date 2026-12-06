@@ -89,6 +89,13 @@ public class WalletTopUpRequestController {
         return service.listMine(pageable);
     }
 
+    @GetMapping("/person/{personId}/pending")
+    @PreAuthorize(REQUEST_READ)
+    public PageResponse<WalletTopUpRequestDTO.Response> listPendingForPerson(
+            @PathVariable UUID personId, Pageable pageable) {
+        return service.listPendingForPerson(personId, pageable);
+    }
+
     @GetMapping("/review")
     @PreAuthorize(REVIEW)
     public PageResponse<WalletTopUpRequestDTO.Response> listForReview(

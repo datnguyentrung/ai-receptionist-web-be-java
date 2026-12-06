@@ -15,14 +15,16 @@ import java.util.Collection;
 import java.util.UUID;
 
 public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, UUID> {
-    @Query("select lr from LeaveRequest lr join fetch lr.person join fetch lr.classSession join fetch lr.createdByUser left join fetch lr.reviewedByUser")
+    @Query("select lr from LeaveRequest lr join fetch lr.person join fetch lr.classSession left join fetch lr.makeupClassSession left join fetch lr.studentEnrollment join fetch lr.createdByUser left join fetch lr.reviewedByUser")
     Page<LeaveRequest> findAllDetailed(Pageable pageable);
-    @Query("select lr from LeaveRequest lr join fetch lr.person join fetch lr.classSession join fetch lr.createdByUser left join fetch lr.reviewedByUser where lr.leaveRequestId=:id")
+    @Query("select lr from LeaveRequest lr join fetch lr.person join fetch lr.classSession left join fetch lr.makeupClassSession left join fetch lr.studentEnrollment se left join fetch se.coursePurchase cp left join fetch cp.trainingPlan tp left join fetch tp.course join fetch lr.createdByUser left join fetch lr.reviewedByUser where lr.leaveRequestId=:id")
     Optional<LeaveRequest> findDetailedById(@Param("id") UUID id);
-    @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select lr from LeaveRequest lr where lr.leaveRequestId=:id")
+    @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select lr from LeaveRequest lr left join fetch lr.makeupClassSession left join fetch lr.studentEnrollment where lr.leaveRequestId=:id")
     Optional<LeaveRequest> findByIdForUpdate(@Param("id") UUID id);
-    boolean existsByPerson_PersonIdAndClassSession_ClassSessionIdAndPurposeAndStatus(
-            UUID personId, UUID classSessionId, LeaveRequestPurpose purpose, LeaveRequestStatus status);
+    boolean existsByPerson_PersonIdAndClassSession_ClassSessionIdAndPurposeAndStatusIn(
+            UUID personId, UUID classSessionId, LeaveRequestPurpose purpose, Collection<LeaveRequestStatus> statuses);
+    boolean existsByPerson_PersonIdAndMakeupClassSession_ClassSessionIdAndStatusIn(
+            UUID personId, UUID makeupClassSessionId, Collection<LeaveRequestStatus> statuses);
     @Query("select lr from LeaveRequest lr where lr.classSession.classSessionId in :sessionIds")
     java.util.List<LeaveRequest> findByClassSessionIds(@Param("sessionIds") Collection<UUID> sessionIds);
 }

@@ -24,6 +24,7 @@ import com.dat.ai_receptionist_web.service.Core.UserPersonService;
 import com.dat.ai_receptionist_web.util.PhoneNumberUtil;
 import com.dat.ai_receptionist_web.error.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -48,6 +49,9 @@ public class UserService {
     private final PersonMapper personMapper;
     private final UserRoleRepository userRoleRepository;
     private final RoleMapper roleMapper;
+
+    @Autowired(required = false)
+    private AuthAccessStateCacheService authAccessStateCacheService;
 
     /**
      * Tác dụng: Lấy danh sách bản ghi theo điều kiện phân trang.
@@ -186,7 +190,11 @@ public class UserService {
         User user = find(id);
         userMapper.updateEntity(request, user);
         user.setPasswordHash(passwordEncoder.encode(request.passwordHash()));
-        return toResponse(userRepository.save(user));
+        User saved = userRepository.save(user);
+        if (authAccessStateCacheService != null) {
+            authAccessStateCacheService.evictUserSessionsAfterCommit(id);
+        }
+        return toResponse(saved);
     }
 
     /**
@@ -198,6 +206,9 @@ public class UserService {
     public void delete(UUID id) {
         User user = find(id);
         user.setStatus(UserStatus.DISABLED);
+        if (authAccessStateCacheService != null) {
+            authAccessStateCacheService.evictUserSessionsAfterCommit(id);
+        }
     }
 
     /**

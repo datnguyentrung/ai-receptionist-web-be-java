@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Order(3)
 public class SystemRolePermissionSynchronizer implements ApplicationRunner {
-    private static final Set<String> GUARDIAN_PERMISSIONS = Set.of(
+    public static final Set<String> GUARDIAN_INITIAL_PERMISSIONS = Set.of(
             PermissionDefinition.STUDENT_ENROLLMENT_READ.getCode(),
             PermissionDefinition.SESSION_ATTENDANCE_READ.getCode(),
             PermissionDefinition.CLASS_SESSION_READ.getCode(),
@@ -31,7 +31,8 @@ public class SystemRolePermissionSynchronizer implements ApplicationRunner {
             PermissionDefinition.COURSE_PURCHASE_READ.getCode(),
             PermissionDefinition.COURSE_PURCHASE_CREATE.getCode(),
             PermissionDefinition.WALLET_TOP_UP_REQUEST_READ.getCode(),
-            PermissionDefinition.WALLET_TOP_UP_REQUEST_CREATE.getCode()
+            PermissionDefinition.WALLET_TOP_UP_REQUEST_CREATE.getCode(),
+            PermissionDefinition.LEAVE_REQUEST_CREATE.getCode()
     );
 
     private static final Set<String> FINANCE_STAFF_PERMISSIONS = Set.of(
@@ -54,6 +55,7 @@ public class SystemRolePermissionSynchronizer implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         Map<String, Set<String>> desiredByRole = Arrays.stream(SystemRoleDefinition.values())
+                .filter(role -> role != SystemRoleDefinition.GUARDIAN)
                 .collect(Collectors.toMap(
                         SystemRoleDefinition::getCode,
                         this::getPermissionsForRole,
@@ -88,7 +90,7 @@ public class SystemRolePermissionSynchronizer implements ApplicationRunner {
 
     Set<String> getPermissionsForRole(SystemRoleDefinition role) {
         if (role == SystemRoleDefinition.GUARDIAN) {
-            return Collections.unmodifiableSet(new TreeSet<>(GUARDIAN_PERMISSIONS));
+            return Collections.unmodifiableSet(new TreeSet<>(GUARDIAN_INITIAL_PERMISSIONS));
         }
         if (role == SystemRoleDefinition.FINANCE_STAFF) {
             return Collections.unmodifiableSet(new TreeSet<>(FINANCE_STAFF_PERMISSIONS));

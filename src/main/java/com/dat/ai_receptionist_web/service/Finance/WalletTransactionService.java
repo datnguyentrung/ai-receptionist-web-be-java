@@ -11,6 +11,7 @@ import com.dat.ai_receptionist_web.repository.Finance.WalletTransactionRepositor
 import com.dat.ai_receptionist_web.repository.Finance.WalletRepository;
 import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import com.dat.ai_receptionist_web.enums.Finance.WalletTransactionStatus;
+import com.dat.ai_receptionist_web.enums.Finance.WalletTransactionDirection;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -35,12 +36,21 @@ public class WalletTransactionService {
      */
     @Transactional(readOnly = true)
     public PageResponse<WalletTransactionDTO.SimpleResponse> list(Pageable pageable) {
+        return list(null, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<WalletTransactionDTO.SimpleResponse> list(
+            UUID personId, WalletTransactionDirection direction, Pageable pageable) {
         var context = accessContextResolver.current();
-        if (accessPolicy.isFinanceStaff(context)) {
-            return PageResponse.of(repository.findAllDetailed(pageable), mapper::toSimpleResponse);
+        UUID targetPersonId = personId;
+        if (targetPersonId != null) {
+            accessPolicy.requireCanReadPersonWallet(context, targetPersonId);
+        } else if (!accessPolicy.isFinanceStaff(context)) {
+            targetPersonId = context.activePersonId();
+            if (targetPersonId == null) throw new ApiException(SecurityErrorCode.ACCESS_DENIED);
         }
-        if (context.activePersonId() == null) throw new ApiException(SecurityErrorCode.ACCESS_DENIED);
-        return PageResponse.of(repository.findAllDetailedByPersonId(context.activePersonId(), pageable), mapper::toSimpleResponse);
+        return PageResponse.of(repository.findFiltered(targetPersonId, direction, pageable), mapper::toSimpleResponse);
     }
 
     /**

@@ -4,6 +4,7 @@ import com.dat.ai_receptionist_web.domain.Catalog.Course;
 import com.dat.ai_receptionist_web.domain.Catalog.CourseSchedule;
 import com.dat.ai_receptionist_web.domain.Catalog.ClassSchedule;
 import com.dat.ai_receptionist_web.dto.Catalog.CourseScheduleDTO;
+import com.dat.ai_receptionist_web.dto.Catalog.CourseScheduleResponseRow;
 import com.dat.ai_receptionist_web.enums.Core.ScheduleStatus;
 import com.dat.ai_receptionist_web.dto.Training.CourseStaffAssignmentDTO;
 import com.dat.ai_receptionist_web.enums.Training.AssignmentType;
@@ -45,7 +46,7 @@ class CourseScheduleServiceTest {
                 mock(ClassSessionRepository.class),
                 mock(CourseStaffAssignmentRepository.class),
                 mock(StudentEnrollmentScheduleRepository.class),
-                mock(CourseScheduleLearningProgressService.class), mock(CourseScheduleTypeChangeService.class)
+                mock(CourseScheduleLearningProgressService.class), mock(CourseScheduleTypeChangeService.class), mock(com.dat.ai_receptionist_web.service.Core.PersonFaceImageUrlResolver.class)
         );
         UUID courseId = UUID.randomUUID();
         Course course = Course.builder().courseId(courseId).build();
@@ -156,13 +157,17 @@ class CourseScheduleServiceTest {
                 repository, courses, classSchedules, mock(CourseScheduleMapper.class),
                 assignmentService, mock(ClassSessionRepository.class),
                 mock(CourseStaffAssignmentRepository.class), mock(StudentEnrollmentScheduleRepository.class),
-                mock(CourseScheduleLearningProgressService.class), mock(CourseScheduleTypeChangeService.class));
+                mock(CourseScheduleLearningProgressService.class), mock(CourseScheduleTypeChangeService.class), mock(com.dat.ai_receptionist_web.service.Core.PersonFaceImageUrlResolver.class));
         UUID id = UUID.randomUUID();
         CourseSchedule schedule = CourseSchedule.builder().courseScheduleId(id).status(ScheduleStatus.ACTIVE).build();
         when(repository.findDetailedById(id)).thenReturn(Optional.of(schedule));
         when(repository.findByIdForUpdate(id)).thenReturn(Optional.of(schedule));
         when(classSchedules.findById(any())).thenReturn(Optional.of(new ClassSchedule()));
         when(repository.save(schedule)).thenReturn(schedule);
+        when(repository.findMutationResponse(eq(id), any())).thenAnswer(inv -> List.of(new CourseScheduleResponseRow(
+                id, null, schedule.getStartDate(), schedule.getEndDate(), schedule.getStatus(), schedule.getSessionType(),
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null)));
         when(assignmentService.getEffectiveBriefByCourseScheduleIds(any(), any())).thenReturn(Map.of());
 
         LocalDate futureStart = LocalDate.now().plusDays(3);
@@ -185,7 +190,7 @@ class CourseScheduleServiceTest {
                 repository, courses, classSchedules, mock(CourseScheduleMapper.class),
                 assignmentService, mock(ClassSessionRepository.class),
                 mock(CourseStaffAssignmentRepository.class), mock(StudentEnrollmentScheduleRepository.class),
-                mock(CourseScheduleLearningProgressService.class), mock(CourseScheduleTypeChangeService.class));
+                mock(CourseScheduleLearningProgressService.class), mock(CourseScheduleTypeChangeService.class), mock(com.dat.ai_receptionist_web.service.Core.PersonFaceImageUrlResolver.class));
         UUID id = UUID.randomUUID();
         CourseSchedule schedule = CourseSchedule.builder()
                 .courseScheduleId(id)
@@ -196,6 +201,10 @@ class CourseScheduleServiceTest {
         when(repository.findByIdForUpdate(id)).thenReturn(Optional.of(schedule));
         when(classSchedules.findById(any())).thenReturn(Optional.of(new ClassSchedule()));
         when(repository.save(schedule)).thenReturn(schedule);
+        when(repository.findMutationResponse(eq(id), any())).thenAnswer(inv -> List.of(new CourseScheduleResponseRow(
+                id, null, schedule.getStartDate(), schedule.getEndDate(), schedule.getStatus(), schedule.getSessionType(),
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null)));
         when(assignmentService.getEffectiveBriefByCourseScheduleIds(any(), any())).thenReturn(Map.of());
 
         service.update(id, new CourseScheduleDTO.UpdateRequest(
@@ -220,7 +229,7 @@ class CourseScheduleServiceTest {
                 sessions,
                 assignments,
                 enrollments,
-                mock(CourseScheduleLearningProgressService.class), mock(CourseScheduleTypeChangeService.class)
+                mock(CourseScheduleLearningProgressService.class), mock(CourseScheduleTypeChangeService.class), mock(com.dat.ai_receptionist_web.service.Core.PersonFaceImageUrlResolver.class)
         );
     }
 

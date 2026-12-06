@@ -77,6 +77,33 @@ public interface StudentSessionBookingRepository extends JpaRepository<StudentSe
 
     Optional<StudentSessionBooking> findByLeaveRequest_LeaveRequestId(UUID leaveRequestId);
 
+    Optional<StudentSessionBooking> findByEnrollment_StudentEnrollmentIdAndClassSession_ClassSessionId(
+            UUID enrollmentId, UUID classSessionId);
+
+    @Query("""
+        select b from StudentSessionBooking b
+        join fetch b.enrollment e
+        join fetch e.coursePurchase p
+        join fetch p.trainingPlan tp
+        join fetch tp.course
+        join fetch b.classSession session
+        where e.studentPerson.personId = :personId
+          and b.classSession.classSessionId = :classSessionId
+          and b.status = com.dat.ai_receptionist_web.enums.Training.BookingStatus.RESERVED
+        """)
+    List<StudentSessionBooking> findReservedByPersonAndClassSession(
+            @Param("personId") UUID personId,
+            @Param("classSessionId") UUID classSessionId);
+
+    @Query("""
+        select b from StudentSessionBooking b
+        join fetch b.classSession session
+        join fetch session.course
+        where b.enrollment.studentPerson.personId = :personId
+          and b.status = com.dat.ai_receptionist_web.enums.Training.BookingStatus.RESERVED
+        """)
+    List<StudentSessionBooking> findReservedByPersonId(@Param("personId") UUID personId);
+
     @Query("""
         select b from StudentSessionBooking b
         join fetch b.classSession session

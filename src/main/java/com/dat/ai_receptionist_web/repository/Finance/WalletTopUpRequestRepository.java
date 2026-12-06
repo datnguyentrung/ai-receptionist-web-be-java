@@ -10,8 +10,21 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.repository.query.Param;
 
 public interface WalletTopUpRequestRepository extends JpaRepository<WalletTopUpRequest, UUID> {
+    @EntityGraph(attributePaths = {"wallet", "wallet.person", "requestedByUser", "reviewedByUser", "walletTransaction"})
+    @Query("""
+            select request from WalletTopUpRequest request
+            where request.wallet.person.personId = :personId and request.status = :status
+              and (:requesterId is null or request.requestedByUser.userId = :requesterId)
+            """)
+    Page<WalletTopUpRequest> findPendingForPerson(
+            @Param("personId") UUID personId,
+            @Param("status") WalletTopUpRequestStatus status,
+            @Param("requesterId") UUID requesterId,
+            Pageable pageable);
+
     /**
      * Serializes creation attempts for the same client-generated UUID, including
      * the interval before a row exists and can be locked normally.

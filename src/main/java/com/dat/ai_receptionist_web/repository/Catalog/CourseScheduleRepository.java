@@ -13,6 +13,37 @@ import java.util.List;
 import java.util.UUID;
 
 public interface CourseScheduleRepository extends JpaRepository<CourseSchedule, UUID> {
+    interface TypeChangeUsage {
+        boolean getHasEnrollments();
+        boolean getHasBookings();
+    }
+
+    @Query(value = """
+        select exists(select 1 from training.student_enrollment_schedule where course_schedule_id = :id) as "hasEnrollments",
+               exists(select 1 from training.student_session_booking b
+                      join training.class_session s on s.class_session_id = b.class_session_id
+                      left join training.leave_request r on r.leave_request_id = b.leave_request_id
+                      left join training.class_session source on source.class_session_id = r.class_session_id
+                      where s.course_schedule_id = :id or source.course_schedule_id = :id) as "hasBookings"
+        """, nativeQuery = true)
+    TypeChangeUsage findTypeChangeUsage(@Param("id") UUID id);
+    @Query("""
+        select new com.dat.ai_receptionist_web.dto.Catalog.CourseScheduleResponseRow(
+            cs.courseScheduleId, cs.course.courseId, cs.startDate, cs.endDate, cs.status, cs.sessionType,
+            cs.createdAt, cs.updatedAt, cs.successorScheduleId,
+            s.scheduleId, s.weekday, s.status, s.startTime, s.endTime,
+            b.branchId, b.name, b.address, b.hotline, b.openedDate, b.branchLocation, b.status, b.createdAt, b.updatedAt,
+            a.courseStaffAssignmentId, a.assignmentType, p.personId, p.fullName, p.personCode, p.currentBelt, p.status, p.faceImagePath)
+        from CourseSchedule cs join cs.classSchedule s join s.branch b
+        left join CourseStaffAssignment a on a.courseSchedule = cs
+            and a.startDate <= :effectiveDate and (a.endDate is null or a.endDate >= :effectiveDate)
+            and a.assignmentStatus in (com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ACTIVE,
+                                      com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ENDED)
+        left join a.staffPerson p
+        where cs.courseScheduleId = :id
+        """)
+    List<com.dat.ai_receptionist_web.dto.Catalog.CourseScheduleResponseRow> findMutationResponse(
+            @Param("id") UUID id, @Param("effectiveDate") LocalDate effectiveDate);
     @Query("select s.course.courseId from CourseSchedule s where s.courseScheduleId = :id")
     java.util.Optional<UUID> findCourseIdByScheduleId(@Param("id") UUID id);
 

@@ -83,7 +83,9 @@ public enum SecurityErrorCode implements ErrorCode {
     TENANT_ACCESS_DENIED("TENANT_ACCESS_DENIED", HttpStatus.FORBIDDEN,
             "Tenant access denied", "User does not have access to this tenant"),
     TENANT_ALREADY_EXISTS("TENANT_ALREADY_EXISTS", HttpStatus.CONFLICT,
-            "Tenant already exists", "Tenant code already exists");
+            "Tenant already exists", "Tenant code already exists"),
+    AUTH_STATE_UNAVAILABLE("AUTH_STATE_UNAVAILABLE", HttpStatus.SERVICE_UNAVAILABLE,
+            "Authentication service unavailable", "Unable to verify authentication state at this time");
 
     private final String code;
     private final HttpStatus status;

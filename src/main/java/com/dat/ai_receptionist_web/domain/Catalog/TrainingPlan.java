@@ -27,10 +27,17 @@ public class TrainingPlan extends TenantScopedEntity {
     @Column(name = "training_plan_id", nullable = false, updatable = false)
     private UUID trainingPlanId;
 
-    /** Cấp độ áp dụng của gói đào tạo. */
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private ScheduleLevel level;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "course_id", nullable = false)
+    private Course course;
+
+    @Column(name = "required_sessions_per_week", nullable = false)
+    private int requiredSessionsPerWeek;
+    @Column(name = "standard_sessions_per_week", nullable = false)
+    private int standardSessionsPerWeek;
+
+    @Transient
+    public ScheduleLevel getLevel() { return course == null ? null : course.getLevel(); }
 
     /** Thời lượng của gói đào tạo, tính theo tháng. */
     @Column(name = "duration_months", nullable = false)

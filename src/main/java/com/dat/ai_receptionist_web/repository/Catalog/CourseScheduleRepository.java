@@ -13,8 +13,18 @@ import java.util.List;
 import java.util.UUID;
 
 public interface CourseScheduleRepository extends JpaRepository<CourseSchedule, UUID> {
+    @Query("select s.course.courseId from CourseSchedule s where s.courseScheduleId = :id")
+    java.util.Optional<UUID> findCourseIdByScheduleId(@Param("id") UUID id);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_READ)
+    @Query("select s from CourseSchedule s join fetch s.course join fetch s.classSchedule c join fetch c.branch where s.courseScheduleId in :ids order by s.courseScheduleId")
+    List<CourseSchedule> findDetailedForUsage(@Param("ids") java.util.Collection<UUID> ids);
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from CourseSchedule s where s.courseScheduleId = :id")
+    java.util.Optional<CourseSchedule> findByIdForUpdate(@Param("id") UUID id);
     long countByClassSchedule_ScheduleId(UUID scheduleId);
     long countByCourse_CourseId(UUID courseId);
+    boolean existsBySuccessorScheduleId(UUID id);
     @Query("""
         select cs from CourseSchedule cs join fetch cs.classSchedule s join fetch s.branch
         where cs.course.courseId = :courseId order by cs.startDate, cs.courseScheduleId

@@ -6,8 +6,6 @@ import com.dat.ai_receptionist_web.controller.Training.CourseStaffAssignmentCont
 import com.dat.ai_receptionist_web.controller.Training.SessionAttendanceController;
 import com.dat.ai_receptionist_web.controller.Training.StudentEnrollmentController;
 import com.dat.ai_receptionist_web.controller.Catalog.TrainingPlanController;
-import com.dat.ai_receptionist_web.controller.Catalog.TrainingPlanRequirementController;
-import com.dat.ai_receptionist_web.controller.Catalog.TrainingPlanAccessRuleController;
 import com.dat.ai_receptionist_web.controller.Catalog.TrainingPlanAddonController;
 import com.dat.ai_receptionist_web.controller.Finance.EnrollmentAddonPurchaseController;
 import com.dat.ai_receptionist_web.dto.Training.ClassSessionDTO;
@@ -153,8 +151,6 @@ class TrainingAuthorizationContractTest {
     @Test
     void trainingPlanManagementEndpointsUseDedicatedPermissions() {
         assertControllerUsesPermission(TrainingPlanController.class, PermissionDefinition.TRAINING_PLAN_READ);
-        assertControllerUsesPermission(TrainingPlanRequirementController.class, PermissionDefinition.TRAINING_PLAN_REQUIREMENT_READ);
-        assertControllerUsesPermission(TrainingPlanAccessRuleController.class, PermissionDefinition.TRAINING_PLAN_ACCESS_RULE_READ);
         assertControllerUsesPermission(TrainingPlanAddonController.class, PermissionDefinition.TRAINING_PLAN_ADDON_READ);
         assertControllerUsesPermission(EnrollmentAddonPurchaseController.class, PermissionDefinition.ENROLLMENT_ADDON_PURCHASE_READ);
     }

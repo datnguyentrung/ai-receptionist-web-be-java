@@ -8,7 +8,6 @@ import com.dat.ai_receptionist_web.enums.Training.SessionStatus;
 import com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.TrainingErrorCode;
-import com.dat.ai_receptionist_web.repository.Catalog.TrainingPlanAccessRuleRepository;
 import com.dat.ai_receptionist_web.repository.Training.ClassSessionRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentSessionBookingRepository;
@@ -27,7 +26,6 @@ public class StudentSessionBookingService {
     private final StudentEnrollmentRepository enrollmentRepository;
     private final ClassSessionRepository classSessionRepository;
     private final StudentSessionBookingRepository bookingRepository;
-    private final TrainingPlanAccessRuleRepository accessRuleRepository;
     private final EnrollmentQuotaService quotaService;
 
     @Transactional(readOnly = true)
@@ -60,8 +58,14 @@ public class StudentSessionBookingService {
         if (source.getStatus() != BookingStatus.RESERVED || source.getSource() == BookingSource.MAKEUP) {
             throw new ApiException(TrainingErrorCode.MAKEUP_SOURCE_BOOKING_INVALID);
         }
-        return classSessionRepository.findFutureBookableCandidates(LocalDate.now(), enrollment.getEndDate()).stream()
-                .map(session -> makeupOption(enrollment, source, session)).toList();
+        var candidates = classSessionRepository.findFutureBookableCandidates(LocalDate.now(), enrollment.getEndDate());
+        if (candidates.isEmpty()) return List.of();
+        var existing = bookingRepository.findDetailedByEnrollmentId(enrollmentId);
+        var counts = bookingRepository.countBySessionIds(candidates.stream().map(com.dat.ai_receptionist_web.domain.Training.ClassSession::getClassSessionId).toList())
+                .stream().collect(java.util.stream.Collectors.toMap(StudentSessionBookingRepository.SessionBookingCount::getSessionId,
+                        StudentSessionBookingRepository.SessionBookingCount::getBookingCount));
+        return candidates.stream().map(session -> makeupOption(enrollment, source, session, existing,
+                counts.getOrDefault(session.getClassSessionId(), 0L))).toList();
     }
 
     @Transactional
@@ -109,37 +113,21 @@ public class StudentSessionBookingService {
                 booking.getSource(), booking.getStatus(), booking.getBookedAt(), booking.getCancelledAt(), booking.getSettledAt());
     }
 
-    private String optionUnavailableReason(com.dat.ai_receptionist_web.domain.Training.StudentEnrollment enrollment,
-                                           com.dat.ai_receptionist_web.domain.Training.ClassSession session) {
-        var plan = enrollment.getCoursePurchase().getTrainingPlan();
-        if (enrollment.getStatus() != StudentEnrollmentStatus.ACTIVE) return "Gói học chưa hoạt động";
-        if (session.getSessionDate().isBefore(enrollment.getStartDate()) || session.getSessionDate().isAfter(enrollment.getEndDate())) return "Ngoài thời hạn gói học";
-        if (!LocalDateTime.now().isBefore(LocalDateTime.of(session.getSessionDate(), session.getStartTime()))) return "Buổi học đã bắt đầu";
-        if (!accessRuleRepository.existsByTrainingPlan_TrainingPlanIdAndTargetCourse_CourseIdAndSessionType(
-                plan.getTrainingPlanId(), session.getCourse().getCourseId(), session.getScheduleSnapshot().getSessionType())) return "Gói học không áp dụng cho buổi này";
-        if (bookingRepository.existsByEnrollment_StudentEnrollmentIdAndClassSession_ClassSessionId(enrollment.getStudentEnrollmentId(), session.getClassSessionId())) return "Đã có booking";
-        if (bookingRepository.existsReservedTimeConflict(enrollment.getStudentEnrollmentId(), session.getSessionDate(), session.getStartTime(), session.getEndTime())) return "Trùng giờ với booking khác";
-        if (bookingRepository.countByClassSession_ClassSessionIdAndStatusNot(session.getClassSessionId(), BookingStatus.CANCELLED) >= session.getCourse().getCapacity()) return "Lớp đã đủ chỗ";
-        if (quotaService.reservedNormalInWeek(enrollment, session.getSessionDate()) >= quotaService.weeklyQuota(enrollment, session.getSessionDate())) return "Đã đủ quota tuần";
-        long committed = quotaService.normalDebits(enrollment) + bookingRepository.countNormalReserved(enrollment.getStudentEnrollmentId());
-        if (committed >= quotaService.totalGranted(enrollment)) return "Đã dùng hết lượt";
-        return null;
-    }
-
     private StudentSessionBookingDTO.SessionOption makeupOption(
             com.dat.ai_receptionist_web.domain.Training.StudentEnrollment enrollment,
             StudentSessionBooking source,
-            com.dat.ai_receptionist_web.domain.Training.ClassSession session) {
+            com.dat.ai_receptionist_web.domain.Training.ClassSession session,
+            List<StudentSessionBooking> existing, long booked) {
         String reason = null;
         LocalDateTime leaveStart = LocalDateTime.of(source.getClassSession().getSessionDate(), source.getClassSession().getStartTime());
         LocalDateTime start = LocalDateTime.of(session.getSessionDate(), session.getStartTime());
         var plan = enrollment.getCoursePurchase().getTrainingPlan();
         if (!start.isAfter(leaveStart)) reason = "Buổi học bù phải sau buổi nghỉ";
-        else if (plan == null || !accessRuleRepository.existsByTrainingPlan_TrainingPlanIdAndTargetCourse_CourseIdAndSessionType(
-                plan.getTrainingPlanId(), session.getCourse().getCourseId(), session.getScheduleSnapshot().getSessionType())) reason = "Gói học không áp dụng cho buổi này";
-        else if (bookingRepository.existsByEnrollment_StudentEnrollmentIdAndClassSession_ClassSessionId(enrollment.getStudentEnrollmentId(), session.getClassSessionId())) reason = "Đã có booking";
-        else if (bookingRepository.existsReservedTimeConflict(enrollment.getStudentEnrollmentId(), session.getSessionDate(), session.getStartTime(), session.getEndTime())) reason = "Trùng giờ với booking khác";
-        int remaining = Math.max(session.getCourse().getCapacity() - (int) bookingRepository.countByClassSession_ClassSessionIdAndStatusNot(session.getClassSessionId(), BookingStatus.CANCELLED), 0);
+        else if (plan == null || !plan.getCourse().getCourseId().equals(session.getCourse().getCourseId())
+                || source.getClassSession().getScheduleSnapshot().getSessionType() != session.getScheduleSnapshot().getSessionType()) reason = "Gói học không áp dụng cho buổi này";
+        else if (existing.stream().anyMatch(b -> b.getClassSession().getClassSessionId().equals(session.getClassSessionId()))) reason = "Đã có booking";
+        else if (existing.stream().anyMatch(b -> b.getStatus() == BookingStatus.RESERVED && b.getClassSession().getSessionDate().equals(session.getSessionDate()) && b.getClassSession().getStartTime().isBefore(session.getEndTime()) && session.getStartTime().isBefore(b.getClassSession().getEndTime()))) reason = "Trùng giờ với booking khác";
+        int remaining = Math.max(session.getCourse().getCapacity() - Math.toIntExact(booked), 0);
         if (remaining == 0 && reason == null) reason = "Lớp đã đủ chỗ";
         return new StudentSessionBookingDTO.SessionOption(session.getClassSessionId(), session.getCourse().getCourseId(), session.getCourse().getName(),
                 session.getSessionDate(), session.getStartTime(), session.getEndTime(), remaining, reason == null, reason);

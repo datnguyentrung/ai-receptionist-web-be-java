@@ -16,8 +16,9 @@ public final class TrainingPlanDTO {
     }
 
     public record CreateRequest(
-            @NotNull
-            ScheduleLevel level,
+            @NotNull UUID courseId,
+            @PositiveOrZero int requiredSessionsPerWeek,
+            @PositiveOrZero int standardSessionsPerWeek,
             @Positive
             int durationMonths,
             @Positive
@@ -34,8 +35,9 @@ public final class TrainingPlanDTO {
     }
 
     public record UpdateRequest(
-            @NotNull
-            ScheduleLevel level,
+            @NotNull UUID courseId,
+            @PositiveOrZero int requiredSessionsPerWeek,
+            @PositiveOrZero int standardSessionsPerWeek,
             @Positive
             int durationMonths,
             @Positive
@@ -53,6 +55,9 @@ public final class TrainingPlanDTO {
 
     public record BriefResponse(
             UUID trainingPlanId,
+            CourseDTO.BriefResponse course,
+            int requiredSessionsPerWeek,
+            int standardSessionsPerWeek,
             ScheduleLevel level,
             TrainingPlanStatus status
     ) {
@@ -60,6 +65,9 @@ public final class TrainingPlanDTO {
 
     public record SimpleResponse(
             UUID trainingPlanId,
+            CourseDTO.BriefResponse course,
+            int requiredSessionsPerWeek,
+            int standardSessionsPerWeek,
             ScheduleLevel level,
             int durationMonths,
             int includedSessionCount,
@@ -71,6 +79,9 @@ public final class TrainingPlanDTO {
 
     public record Response(
             UUID trainingPlanId,
+            CourseDTO.BriefResponse course,
+            int requiredSessionsPerWeek,
+            int standardSessionsPerWeek,
             ScheduleLevel level,
             int durationMonths,
             int includedSessionCount,
@@ -79,8 +90,6 @@ public final class TrainingPlanDTO {
             TrainingPlanStatus status,
             LocalDateTime createdAt,
             LocalDateTime updatedAt,
-            List<TrainingPlanRequirementDTO.SimpleResponse> requirements,
-            List<TrainingPlanAccessRuleDTO.SimpleResponse> accessRules,
             List<TrainingPlanAddonDTO.SimpleResponse> addons
     ) {
     }

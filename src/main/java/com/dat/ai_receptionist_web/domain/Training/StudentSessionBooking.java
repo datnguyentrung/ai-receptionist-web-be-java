@@ -1,7 +1,7 @@
 package com.dat.ai_receptionist_web.domain.Training;
+import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;
 
 
-import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;import com.dat.ai_receptionist_web.domain.Catalog.TrainingPlanRequirement;
 import com.dat.ai_receptionist_web.domain.Finance.EnrollmentAddonPurchase;
 import com.dat.ai_receptionist_web.enums.Training.BookingSource;
 import com.dat.ai_receptionist_web.enums.Training.BookingStatus;
@@ -42,9 +42,6 @@ public class StudentSessionBooking extends TenantScopedEntity {
     @JoinColumn(name = "class_session_id", nullable = false)
     private ClassSession classSession;
     /** Yêu cầu của gói đào tạo mà lượt đăng ký này đáp ứng. */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "training_plan_requirement_id")
-    private TrainingPlanRequirement requirement;
     /** Giao dịch mua gói bổ sung cung cấp buổi học, nếu có. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "enrollment_addon_purchase_id")

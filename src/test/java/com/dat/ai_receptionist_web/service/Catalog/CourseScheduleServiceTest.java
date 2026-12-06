@@ -45,7 +45,7 @@ class CourseScheduleServiceTest {
                 mock(ClassSessionRepository.class),
                 mock(CourseStaffAssignmentRepository.class),
                 mock(StudentEnrollmentScheduleRepository.class),
-                mock(CourseScheduleLearningProgressService.class)
+                mock(CourseScheduleLearningProgressService.class), mock(CourseScheduleTypeChangeService.class)
         );
         UUID courseId = UUID.randomUUID();
         Course course = Course.builder().courseId(courseId).build();
@@ -148,20 +148,25 @@ class CourseScheduleServiceTest {
         CourseScheduleRepository repository = mock(CourseScheduleRepository.class);
         ClassScheduleRepository classSchedules = mock(ClassScheduleRepository.class);
         CourseStaffAssignmentService assignmentService = mock(CourseStaffAssignmentService.class);
+        CourseRepository courses = mock(CourseRepository.class);
+        UUID courseId = UUID.randomUUID();
+        when(repository.findCourseIdByScheduleId(any())).thenReturn(Optional.of(courseId));
+        when(courses.findByIdForUpdate(courseId)).thenReturn(Optional.of(Course.builder().courseId(courseId).build()));
         CourseScheduleService service = new CourseScheduleService(
-                repository, mock(CourseRepository.class), classSchedules, mock(CourseScheduleMapper.class),
+                repository, courses, classSchedules, mock(CourseScheduleMapper.class),
                 assignmentService, mock(ClassSessionRepository.class),
                 mock(CourseStaffAssignmentRepository.class), mock(StudentEnrollmentScheduleRepository.class),
-                mock(CourseScheduleLearningProgressService.class));
+                mock(CourseScheduleLearningProgressService.class), mock(CourseScheduleTypeChangeService.class));
         UUID id = UUID.randomUUID();
         CourseSchedule schedule = CourseSchedule.builder().courseScheduleId(id).status(ScheduleStatus.ACTIVE).build();
         when(repository.findDetailedById(id)).thenReturn(Optional.of(schedule));
+        when(repository.findByIdForUpdate(id)).thenReturn(Optional.of(schedule));
         when(classSchedules.findById(any())).thenReturn(Optional.of(new ClassSchedule()));
         when(repository.save(schedule)).thenReturn(schedule);
         when(assignmentService.getEffectiveBriefByCourseScheduleIds(any(), any())).thenReturn(Map.of());
 
         LocalDate futureStart = LocalDate.now().plusDays(3);
-        service.update(id, new CourseScheduleDTO.UpdateRequest(UUID.randomUUID(), futureStart, null, ScheduleStatus.INACTIVE));
+        service.update(id, new CourseScheduleDTO.UpdateRequest(UUID.randomUUID(), futureStart, null, ScheduleStatus.INACTIVE, com.dat.ai_receptionist_web.enums.Catalog.SessionType.STANDARD));
 
         assertThat(schedule.getEndDate()).isEqualTo(futureStart);
         assertThat(schedule.getStatus()).isEqualTo(ScheduleStatus.INACTIVE);
@@ -172,11 +177,15 @@ class CourseScheduleServiceTest {
         CourseScheduleRepository repository = mock(CourseScheduleRepository.class);
         ClassScheduleRepository classSchedules = mock(ClassScheduleRepository.class);
         CourseStaffAssignmentService assignmentService = mock(CourseStaffAssignmentService.class);
+        CourseRepository courses = mock(CourseRepository.class);
+        UUID courseId = UUID.randomUUID();
+        when(repository.findCourseIdByScheduleId(any())).thenReturn(Optional.of(courseId));
+        when(courses.findByIdForUpdate(courseId)).thenReturn(Optional.of(Course.builder().courseId(courseId).build()));
         CourseScheduleService service = new CourseScheduleService(
-                repository, mock(CourseRepository.class), classSchedules, mock(CourseScheduleMapper.class),
+                repository, courses, classSchedules, mock(CourseScheduleMapper.class),
                 assignmentService, mock(ClassSessionRepository.class),
                 mock(CourseStaffAssignmentRepository.class), mock(StudentEnrollmentScheduleRepository.class),
-                mock(CourseScheduleLearningProgressService.class));
+                mock(CourseScheduleLearningProgressService.class), mock(CourseScheduleTypeChangeService.class));
         UUID id = UUID.randomUUID();
         CourseSchedule schedule = CourseSchedule.builder()
                 .courseScheduleId(id)
@@ -184,12 +193,13 @@ class CourseScheduleServiceTest {
                 .endDate(LocalDate.now())
                 .build();
         when(repository.findDetailedById(id)).thenReturn(Optional.of(schedule));
+        when(repository.findByIdForUpdate(id)).thenReturn(Optional.of(schedule));
         when(classSchedules.findById(any())).thenReturn(Optional.of(new ClassSchedule()));
         when(repository.save(schedule)).thenReturn(schedule);
         when(assignmentService.getEffectiveBriefByCourseScheduleIds(any(), any())).thenReturn(Map.of());
 
         service.update(id, new CourseScheduleDTO.UpdateRequest(
-                UUID.randomUUID(), LocalDate.now().minusDays(1), LocalDate.now(), ScheduleStatus.ACTIVE));
+                UUID.randomUUID(), LocalDate.now().minusDays(1), LocalDate.now(), ScheduleStatus.ACTIVE, com.dat.ai_receptionist_web.enums.Catalog.SessionType.STANDARD));
 
         assertThat(schedule.getEndDate()).isNull();
         assertThat(schedule.getStatus()).isEqualTo(ScheduleStatus.ACTIVE);
@@ -210,7 +220,7 @@ class CourseScheduleServiceTest {
                 sessions,
                 assignments,
                 enrollments,
-                mock(CourseScheduleLearningProgressService.class)
+                mock(CourseScheduleLearningProgressService.class), mock(CourseScheduleTypeChangeService.class)
         );
     }
 
@@ -219,15 +229,8 @@ class CourseScheduleServiceTest {
             List<CourseStaffAssignmentDTO.BriefResponse> staff
     ) {
         return new CourseScheduleDTO.Response(
-                schedule.getCourseScheduleId(),
-                schedule.getCourse().getCourseId(),
-                null,
-                staff,
-                null,
-                null,
-                null,
-                null,
-                null
+                schedule.getCourseScheduleId(), schedule.getCourse().getCourseId(), null, staff,
+                schedule.getStartDate(), schedule.getEndDate(), schedule.getStatus(), schedule.getSessionType(), null, null
         );
     }
 }

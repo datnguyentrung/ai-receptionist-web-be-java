@@ -19,6 +19,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -26,6 +27,7 @@ public interface SessionAttendanceRepository extends
         JpaRepository<SessionAttendance, UUID>,
         JpaSpecificationExecutor<SessionAttendance>,
         SessionAttendanceQueryRepository {
+    boolean existsByClassSession_ClassSessionIdIn(Collection<UUID> ids);
 
     boolean existsByClassSession_ClassSessionIdAndStudentEnrollment_StudentEnrollmentId(
             UUID classSessionId,

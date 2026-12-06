@@ -2,7 +2,6 @@ package com.dat.ai_receptionist_web.domain.Training;
 
 
 import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;import com.dat.ai_receptionist_web.domain.Catalog.CourseSchedule;
-import com.dat.ai_receptionist_web.domain.Catalog.TrainingPlanRequirement;
 import com.dat.ai_receptionist_web.enums.Training.EnrollmentScheduleStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -36,9 +35,6 @@ public class StudentEnrollmentSchedule extends TenantScopedEntity {
     private CourseSchedule courseSchedule;
 
     /** Yêu cầu của gói đào tạo mà lịch này đáp ứng. */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "training_plan_requirement_id")
-    private TrainingPlanRequirement requirement;
 
     /** Ngày bắt đầu hiệu lực của lịch đăng ký. */
     @Column(name = "effective_from")

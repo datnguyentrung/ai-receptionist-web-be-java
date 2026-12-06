@@ -57,6 +57,10 @@ public class CourseSchedule extends TenantScopedEntity {
     @Builder.Default
     private SessionType sessionType = SessionType.STANDARD;
 
+    /** Successor created by a dated type change; this version is immutable. */
+    @Column(name = "successor_schedule_id")
+    private UUID successorScheduleId;
+
     /** Thời điểm bản ghi được tạo. */
     @CreatedDate @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

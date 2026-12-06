@@ -30,6 +30,6 @@ public interface CourseScheduleMapper {
             ClassSessionDTO.LearningProgress learningProgress
     ) {
         return new CourseScheduleDTO.SimpleResponse(base.courseScheduleId(), base.course(), base.classSchedule(),
-                base.startDate(), base.endDate(), base.status(), learningProgress);
+                base.startDate(), base.endDate(), base.status(), base.sessionType(), learningProgress, base.successorScheduleId());
     }
 }

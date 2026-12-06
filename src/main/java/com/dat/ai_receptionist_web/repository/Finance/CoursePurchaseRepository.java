@@ -44,7 +44,7 @@ public interface CoursePurchaseRepository extends JpaRepository<CoursePurchase, 
     @Query("""
         select distinct c.courseId as courseId, c.name as courseName,
             p.coursePurchaseId as coursePurchaseId, e.studentEnrollmentId as studentEnrollmentId,
-            tp.trainingPlanId as trainingPlanId, tp.level as trainingPlanLevel,
+            tp.trainingPlanId as trainingPlanId, tp.course.level as trainingPlanLevel,
             tp.durationMonths as durationMonths, tx.walletTransactionId as debitTransactionId,
             tx.createdAt as purchasedAt, e.startDate as startDate, e.endDate as endDate,
             e.status as enrollmentStatus

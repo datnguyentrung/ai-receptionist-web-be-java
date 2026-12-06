@@ -12,7 +12,16 @@ import java.util.UUID;
 import java.time.LocalDate;
 
 public interface StudentEnrollmentScheduleRepository extends JpaRepository<StudentEnrollmentSchedule, UUID> {
-    boolean existsByRequirement_TrainingPlanRequirementId(UUID requirementId);
+    @Query("""
+        select l from StudentEnrollmentSchedule l
+        join fetch l.studentEnrollment e join fetch e.coursePurchase p join fetch p.trainingPlan
+        where l.courseSchedule.courseScheduleId = :id
+        """)
+    List<StudentEnrollmentSchedule> findForTypeChange(@Param("id") UUID id);
+    interface ScheduleEnrollmentCount { UUID getScheduleId(); long getEnrollmentCount(); }
+    @Query("select link.courseSchedule.courseScheduleId as scheduleId, count(link) as enrollmentCount from StudentEnrollmentSchedule link where link.courseSchedule.courseScheduleId in :ids and link.status = com.dat.ai_receptionist_web.enums.Training.EnrollmentScheduleStatus.ACTIVE and (link.effectiveFrom is null or link.effectiveFrom <= :date) and (link.effectiveTo is null or link.effectiveTo >= :date) group by link.courseSchedule.courseScheduleId")
+    List<ScheduleEnrollmentCount> countEffectiveByScheduleIds(@Param("ids") java.util.Collection<UUID> ids, @Param("date") LocalDate date);
+
     boolean existsByCourseSchedule_CourseScheduleId(UUID courseScheduleId);
     @Query("""
         select link from StudentEnrollmentSchedule link
@@ -83,7 +92,6 @@ public interface StudentEnrollmentScheduleRepository extends JpaRepository<Stude
         select link from StudentEnrollmentSchedule link
         join fetch link.studentEnrollment enrollment
         join fetch link.courseSchedule courseSchedule
-        left join fetch link.requirement
         where link.courseSchedule.courseScheduleId in :courseScheduleIds
           and enrollment.status in (com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus.ACTIVE,
                                     com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus.PENDING_START)

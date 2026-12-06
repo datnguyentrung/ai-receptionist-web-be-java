@@ -22,7 +22,8 @@ public final class CourseScheduleDTO {
             LocalDate startDate,
             LocalDate endDate,
             @NotNull
-            ScheduleStatus status
+            ScheduleStatus status,
+            @NotNull com.dat.ai_receptionist_web.enums.Catalog.SessionType sessionType
     ) {
     }
 
@@ -33,9 +34,18 @@ public final class CourseScheduleDTO {
             LocalDate startDate,
             LocalDate endDate,
             @NotNull
-            ScheduleStatus status
+            ScheduleStatus status,
+            @NotNull com.dat.ai_receptionist_web.enums.Catalog.SessionType sessionType,
+            LocalDate effectiveFrom
     ) {
+        public UpdateRequest(UUID classScheduleId, LocalDate startDate, LocalDate endDate,
+                             ScheduleStatus status, com.dat.ai_receptionist_web.enums.Catalog.SessionType sessionType) {
+            this(classScheduleId, startDate, endDate, status, sessionType, null);
+        }
     }
+
+    public record TypeChangePolicy(boolean requiresEffectiveDate, long enrollmentCount, long bookingCount,
+                                   LocalDate suggestedEffectiveFrom) {}
 
     public record UpsertRequest(
             @NotNull
@@ -44,7 +54,8 @@ public final class CourseScheduleDTO {
             LocalDate startDate,
             LocalDate endDate,
             @NotNull
-            ScheduleStatus status
+            ScheduleStatus status,
+            @NotNull com.dat.ai_receptionist_web.enums.Catalog.SessionType sessionType
     ) {
     }
 
@@ -56,9 +67,17 @@ public final class CourseScheduleDTO {
             LocalDate startDate,
             LocalDate endDate,
             ScheduleStatus status,
+            com.dat.ai_receptionist_web.enums.Catalog.SessionType sessionType,
             LocalDateTime createdAt,
-            LocalDateTime updatedAt
+            LocalDateTime updatedAt,
+            UUID successorScheduleId
     ) {
+        public Response(UUID courseScheduleId, UUID courseId, ClassScheduleDTO.Response classSchedule,
+                        java.util.List<CourseStaffAssignmentDTO.BriefResponse> staffAssignments, LocalDate startDate,
+                        LocalDate endDate, ScheduleStatus status, com.dat.ai_receptionist_web.enums.Catalog.SessionType sessionType,
+                        LocalDateTime createdAt, LocalDateTime updatedAt) {
+            this(courseScheduleId, courseId, classSchedule, staffAssignments, startDate, endDate, status, sessionType, createdAt, updatedAt, null);
+        }
     }
 
     public record SimpleResponse(
@@ -68,12 +87,20 @@ public final class CourseScheduleDTO {
             LocalDate startDate,
             LocalDate endDate,
             ScheduleStatus status,
-            ClassSessionDTO.LearningProgress learningProgress
+            com.dat.ai_receptionist_web.enums.Catalog.SessionType sessionType,
+            ClassSessionDTO.LearningProgress learningProgress,
+            UUID successorScheduleId
     ) {
         public SimpleResponse(UUID courseScheduleId, CourseDTO.BriefResponse course,
                               ClassScheduleDTO.SimpleResponse classSchedule, LocalDate startDate,
+                              LocalDate endDate, ScheduleStatus status, com.dat.ai_receptionist_web.enums.Catalog.SessionType sessionType,
+                              ClassSessionDTO.LearningProgress learningProgress) {
+            this(courseScheduleId, course, classSchedule, startDate, endDate, status, sessionType, learningProgress, null);
+        }
+        public SimpleResponse(UUID courseScheduleId, CourseDTO.BriefResponse course,
+                              ClassScheduleDTO.SimpleResponse classSchedule, LocalDate startDate,
                               LocalDate endDate, ScheduleStatus status) {
-            this(courseScheduleId, course, classSchedule, startDate, endDate, status, null);
+            this(courseScheduleId, course, classSchedule, startDate, endDate, status, com.dat.ai_receptionist_web.enums.Catalog.SessionType.STANDARD, null);
         }
     }
 }

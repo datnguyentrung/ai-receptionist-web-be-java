@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.UUID;
 
 public interface EnrollmentAddonPurchaseRepository extends JpaRepository<EnrollmentAddonPurchase, UUID> {
+    @Query("select p from EnrollmentAddonPurchase p join fetch p.addon where p.studentEnrollment.studentEnrollmentId in :ids")
+    List<EnrollmentAddonPurchase> findForTypeChange(@Param("ids") java.util.Collection<UUID> ids);
     @Query("""
         select p from EnrollmentAddonPurchase p
         join fetch p.addon
@@ -26,5 +28,6 @@ public interface EnrollmentAddonPurchaseRepository extends JpaRepository<Enrollm
     Page<EnrollmentAddonPurchase> findAllDetailed(@Param("enrollmentId") UUID enrollmentId, @Param("addonId") UUID addonId, Pageable pageable);
     @Query("select p from EnrollmentAddonPurchase p join fetch p.studentEnrollment join fetch p.addon join fetch p.walletTransaction where p.enrollmentAddonPurchaseId = :id")
     java.util.Optional<EnrollmentAddonPurchase> findDetailedById(@Param("id") UUID id);
+    List<EnrollmentAddonPurchase> findByStudentEnrollment_StudentEnrollmentId(UUID enrollmentId);
     boolean existsByAddon_TrainingPlanAddonId(UUID addonId);
 }

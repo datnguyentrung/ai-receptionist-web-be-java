@@ -40,6 +40,12 @@ public class CourseScheduleController {
         return service.update(id, request);
     }
 
+    @GetMapping("/{id}/type-change-policy")
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).COURSE_UPDATE.getCode())")
+    public CourseScheduleDTO.TypeChangePolicy typeChangePolicy(@PathVariable UUID id) {
+        return service.typeChangePolicy(id);
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).COURSE_UPDATE.getCode())")

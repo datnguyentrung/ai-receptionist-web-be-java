@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface CourseStaffAssignmentRepository extends JpaRepository<CourseStaffAssignment, UUID> {
+    List<CourseStaffAssignment> findByCourseSchedule_CourseScheduleId(UUID id);
     boolean existsByCourseSchedule_CourseScheduleId(UUID courseScheduleId);
 
     @Query("""

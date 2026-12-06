@@ -15,7 +15,43 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface StudentSessionBookingRepository extends JpaRepository<StudentSessionBooking, UUID> {
-    boolean existsByRequirement_TrainingPlanRequirementId(UUID requirementId);
+    @Query("select count(b) from StudentSessionBooking b join b.classSession s left join b.leaveRequest r left join r.classSession sourceSession left join sourceSession.courseSchedule sourceSchedule where s.courseSchedule.courseScheduleId = :id or sourceSchedule.courseScheduleId = :id")
+    long countByClassSession_CourseSchedule_CourseScheduleId(@Param("id") UUID id);
+
+    @Query(value = """
+        select exists(
+            select 1 from training.student_session_booking ssb
+            join training.class_session cs on cs.class_session_id = ssb.class_session_id
+            left join training.leave_request lr on lr.leave_request_id = ssb.leave_request_id
+            left join training.class_session cs2 on cs2.class_session_id = lr.class_session_id
+            where cs.course_schedule_id = :id or cs2.course_schedule_id = :id
+        )
+        """, nativeQuery = true)
+    boolean existsForCourseSchedule(@Param("id") UUID id);
+
+    @Query("""
+        select b from StudentSessionBooking b join fetch b.enrollment e
+        join fetch e.coursePurchase p join fetch p.trainingPlan
+        join fetch b.classSession s
+        left join b.leaveRequest r
+        left join r.classSession sourceSession
+        left join sourceSession.courseSchedule sourceSchedule
+        where (s.courseSchedule.courseScheduleId = :id and s.sessionDate >= :fromDate)
+           or (sourceSchedule.courseScheduleId = :id and sourceSession.sessionDate >= :fromDate)
+        """)
+    List<StudentSessionBooking> findForTypeChange(@Param("id") UUID id, @Param("fromDate") LocalDate fromDate);
+
+    @Query("""
+        select b from StudentSessionBooking b join fetch b.enrollment e join fetch b.classSession s
+        left join fetch b.leaveRequest leaveRequest left join fetch leaveRequest.classSession
+        where e.studentEnrollmentId in :ids and s.sessionDate >= :fromDate
+        """)
+    List<StudentSessionBooking> findForTypeChangeValidation(@Param("ids") Collection<UUID> ids,
+                                                          @Param("fromDate") LocalDate fromDate);
+    interface SessionBookingCount { UUID getSessionId(); long getBookingCount(); }
+    @Query("select b.classSession.classSessionId as sessionId, count(b) as bookingCount from StudentSessionBooking b where b.classSession.classSessionId in :ids and b.status <> com.dat.ai_receptionist_web.enums.Training.BookingStatus.CANCELLED group by b.classSession.classSessionId")
+    List<SessionBookingCount> countBySessionIds(@Param("ids") Collection<UUID> ids);
+
     long countByClassSession_ClassSessionIdAndStatusNot(UUID classSessionId, BookingStatus status);
     Optional<StudentSessionBooking> findByStudentSessionBookingIdAndEnrollment_StudentEnrollmentId(UUID bookingId, UUID enrollmentId);
     boolean existsByEnrollment_StudentEnrollmentIdAndClassSession_ClassSessionId(UUID enrollmentId, UUID classSessionId);

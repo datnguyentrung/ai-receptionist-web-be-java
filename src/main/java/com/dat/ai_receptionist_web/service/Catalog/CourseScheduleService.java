@@ -41,6 +41,7 @@ public class CourseScheduleService {
     private final CourseStaffAssignmentRepository courseStaffAssignmentRepository;
     private final StudentEnrollmentScheduleRepository studentEnrollmentScheduleRepository;
     private final CourseScheduleLearningProgressService courseScheduleLearningProgressService;
+    private final CourseScheduleTypeChangeService typeChangeService;
 
     @Transactional(readOnly = true)
     public PageResponse<CourseScheduleDTO.SimpleResponse> list(Pageable pageable) {
@@ -63,21 +64,55 @@ public class CourseScheduleService {
         CourseSchedule schedule = new CourseSchedule();
         schedule.setCourse(courseRepository.findById(request.courseId())
                 .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_NOT_FOUND)));
-        apply(schedule, request.classScheduleId(), request.startDate(), request.endDate(), request.status());
+        apply(schedule, request.classScheduleId(), request.startDate(), request.endDate(), request.status(), request.sessionType());
         return toResponseWithStaff(repository.save(schedule));
     }
 
     @Transactional
     public CourseScheduleDTO.Response update(UUID id, CourseScheduleDTO.UpdateRequest request) {
-        CourseSchedule schedule = find(id);
-        apply(schedule, request.classScheduleId(), request.startDate(), request.endDate(), request.status());
+        // Resolve only the scalar first: loading a managed entity before waiting for
+        // the lock could retain stale type/end-date values from a concurrent edit.
+        UUID courseId = repository.findCourseIdByScheduleId(id)
+                .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND));
+        courseRepository.findByIdForUpdate(courseId)
+                .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_NOT_FOUND));
+        CourseSchedule schedule = repository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND));
+        if (schedule.getSuccessorScheduleId() != null) {
+            throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
+                    "Lịch này đã được thay thế. Hãy sửa phiên bản lịch mới.");
+        }
+        if (schedule.getSessionType() != request.sessionType()) {
+            if (!java.util.Objects.equals(schedule.getClassSchedule().getScheduleId(), request.classScheduleId())
+                    || !java.util.Objects.equals(schedule.getStartDate(), request.startDate())
+                    || !java.util.Objects.equals(schedule.getEndDate(), request.endDate())
+                    || schedule.getStatus() != request.status()) {
+                throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
+                        "Hãy lưu thay đổi ngày, giờ hoặc trạng thái riêng trước khi đổi loại buổi học.");
+            }
+            return toResponseWithStaff(typeChangeService.change(schedule, request.sessionType(), request.effectiveFrom()));
+        }
+        if (request.effectiveFrom() != null) {
+            throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
+                    "Ngày hiệu lực chỉ áp dụng khi đổi loại buổi học.");
+        }
+        apply(schedule, request.classScheduleId(), request.startDate(), request.endDate(), request.status(), request.sessionType());
         return toResponseWithStaff(repository.save(schedule));
+    }
+
+    @Transactional(readOnly = true)
+    public CourseScheduleDTO.TypeChangePolicy typeChangePolicy(UUID id) {
+        return typeChangeService.policy(find(id));
     }
 
     @Transactional
     public void delete(UUID id) {
         CourseSchedule schedule = find(id);
         UUID scheduleId = schedule.getCourseScheduleId();
+        if (schedule.getSuccessorScheduleId() != null || repository.existsBySuccessorScheduleId(id)) {
+            throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
+                    "Không thể xóa lịch thuộc chuỗi phiên bản đổi loại. Hãy kết thúc phiên bản hiện tại nếu cần ngừng sử dụng.");
+        }
         if (repository.countByCourse_CourseId(schedule.getCourse().getCourseId()) <= 1) {
             throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
                     "A course must retain at least one schedule");
@@ -126,7 +161,7 @@ public class CourseScheduleService {
         for (CourseScheduleDTO.UpsertRequest request : requests) {
             CourseSchedule schedule = new CourseSchedule();
             schedule.setCourse(course);
-            apply(schedule, request.classScheduleId(), request.startDate(), request.endDate(), request.status());
+            apply(schedule, request.classScheduleId(), request.startDate(), request.endDate(), request.status(), request.sessionType());
             repository.save(schedule);
         }
     }
@@ -159,7 +194,8 @@ public class CourseScheduleService {
     }
 
     private void apply(CourseSchedule schedule, UUID classScheduleId,
-                       java.time.LocalDate startDate, java.time.LocalDate endDate, ScheduleStatus status) {
+                       java.time.LocalDate startDate, java.time.LocalDate endDate, ScheduleStatus status, com.dat.ai_receptionist_web.enums.Catalog.SessionType sessionType) {
+        schedule.setSessionType(sessionType);
         LocalDate normalizedEndDate = endDate;
         if (status == ScheduleStatus.INACTIVE && normalizedEndDate == null) {
             LocalDate today = LocalDate.now();

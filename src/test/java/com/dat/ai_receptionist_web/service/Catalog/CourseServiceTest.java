@@ -50,7 +50,7 @@ class CourseServiceTest {
         when(mapper.withSchedules(response, List.of())).thenReturn(response);
         when(courseScheduleService.findResponsesByCourseId(courseId)).thenReturn(List.of());
 
-        CourseService service = new CourseService(
+        CourseService service = new CourseService(mock(com.dat.ai_receptionist_web.repository.Catalog.TrainingPlanRepository.class),
                 repository,
                 mapper,
                 courseScheduleService,
@@ -83,12 +83,11 @@ class CourseServiceTest {
                 course.getCourseId(),
                 List.of(),
                 course.getName(),
-                ScheduleLevel.BASIC,
                 0,
                 3,
                 CourseStatus.ACTIVE);
 
-        when(repository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(course)));
+        when(repository.findList(null, null, pageable)).thenReturn(new PageImpl<>(List.of(course)));
         when(studentEnrollmentRepository.countCurrentStudentsByCourseIds(
                 anyList(),
                 eq(LocalDate.now()))).thenReturn(List.of(new CourseStudentCountRow(course.getCourseId(), 3)));
@@ -96,7 +95,7 @@ class CourseServiceTest {
         when(mapper.withSchedules(eq(response), anyList())).thenReturn(response);
         when(courseScheduleService.findSimpleResponsesByCourseIds(anyList())).thenReturn(Map.of());
 
-        CourseService service = new CourseService(
+        CourseService service = new CourseService(mock(com.dat.ai_receptionist_web.repository.Catalog.TrainingPlanRepository.class),
                 repository,
                 mapper,
                 courseScheduleService,

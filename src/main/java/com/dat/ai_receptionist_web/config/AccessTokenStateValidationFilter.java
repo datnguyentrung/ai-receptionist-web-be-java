@@ -51,8 +51,6 @@ public class AccessTokenStateValidationFilter extends OncePerRequestFilter {
             PermissionDefinition.CLASS_SCHEDULE_READ,
             PermissionDefinition.COURSE_READ,
             PermissionDefinition.TRAINING_PLAN_READ,
-            PermissionDefinition.TRAINING_PLAN_REQUIREMENT_READ,
-            PermissionDefinition.TRAINING_PLAN_ACCESS_RULE_READ,
             PermissionDefinition.TRAINING_PLAN_ADDON_READ,
             PermissionDefinition.CLASS_SESSION_READ,
             PermissionDefinition.COURSE_STAFF_ASSIGNMENT_READ,

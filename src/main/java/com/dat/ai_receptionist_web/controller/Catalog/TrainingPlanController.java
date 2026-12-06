@@ -38,7 +38,7 @@ public class TrainingPlanController {
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).TRAINING_PLAN_READ.getCode())")
-    public TrainingPlanDTO.Response get(@PathVariable UUID id) {
+    public TrainingPlanDTO.SimpleResponse get(@PathVariable UUID id) {
         return service.get(id);
     }
 

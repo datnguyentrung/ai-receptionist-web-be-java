@@ -40,7 +40,6 @@ public interface CourseMapper {
     @Mapping(target = "courseSchedules", ignore = true)
     @Mapping(target = "courseId", source = "entity.courseId")
     @Mapping(target = "name", source = "entity.name")
-    @Mapping(target = "level", source = "entity.level")
     @Mapping(target = "capacity", source = "entity.capacity")
     @Mapping(target = "currentStudentCount", source = "currentStudentCount")
     @Mapping(target = "status", source = "entity.status")
@@ -53,7 +52,7 @@ public interface CourseMapper {
     }
 
     default CourseDTO.SimpleResponse withSchedules(CourseDTO.SimpleResponse base, List<com.dat.ai_receptionist_web.dto.Catalog.CourseScheduleDTO.SimpleResponse> schedules) {
-        return new CourseDTO.SimpleResponse(base.courseId(), schedules, base.name(), base.level(), base.capacity(),
+        return new CourseDTO.SimpleResponse(base.courseId(), schedules, base.name(), base.capacity(),
                 base.currentStudentCount(), base.status());
     }
 

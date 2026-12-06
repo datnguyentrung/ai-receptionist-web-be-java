@@ -64,22 +64,48 @@ public final class CourseDTO {
             UUID courseId,
             List<CourseScheduleDTO.SimpleResponse> courseSchedules,
             String name,
-            ScheduleLevel level,
+//            ScheduleLevel level,
             int capacity,
             int currentStudentCount,
             CourseStatus status
     ) {
     }
 
-    /** Course summary for embedding in another resource; deliberately contains no schedules. */
+    /**
+     * Course summary for embedding in another resource; deliberately contains no schedules.
+     */
     public record BriefResponse(
             UUID courseId,
-            String name
+            String name,
+            ScheduleLevel level,
+
+            int capacity,
+            int currentStudentCount,
+
+            CourseStatus status,
+            LocalDate classSessionGeneratedUntil,
+            LocalDateTime createdAt,
+            LocalDateTime updatedAt
+    ) {
+        public BriefResponse(UUID courseId, String name) {
+            this(courseId, name, null, 0, 0, null, null, null, null);
+        }
+    }
+
+    /**
+     * Internal compatibility type while the session planner is migrated. Not exposed by CourseController.
+     */
+    public record ScheduleChangeRequest(
+            UUID classScheduleId,
+            LocalDate effectiveFrom
     ) {
     }
 
-    /** Internal compatibility type while the session planner is migrated. Not exposed by CourseController. */
-    public record ScheduleChangeRequest(UUID classScheduleId, LocalDate effectiveFrom) {}
-    public record CourseScheduleChangeResponse(Response course, List<UUID> cancelledSessionIds, List<UUID> generatedSessionIds) {}
+    public record CourseScheduleChangeResponse(
+            Response course,
+            List<UUID> cancelledSessionIds,
+            List<UUID> generatedSessionIds
+    ) {
+    }
 
 }

@@ -13,7 +13,6 @@ import com.dat.ai_receptionist_web.error.code.CatalogErrorCode;
 import com.dat.ai_receptionist_web.error.code.SecurityErrorCode;
 import com.dat.ai_receptionist_web.error.code.TrainingErrorCode;
 import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleRepository;
-import com.dat.ai_receptionist_web.repository.Catalog.TrainingPlanAccessRuleRepository;
 import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import com.dat.ai_receptionist_web.repository.Training.EnrollmentScheduleChangeRequestRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentScheduleRepository;
@@ -34,7 +33,6 @@ public class EnrollmentScheduleChangeRequestService {
     private final EnrollmentScheduleChangeRequestRepository repository;
     private final StudentEnrollmentScheduleRepository enrollmentScheduleRepository;
     private final CourseScheduleRepository courseScheduleRepository;
-    private final TrainingPlanAccessRuleRepository accessRuleRepository;
     private final UserRepository userRepository;
     private final CurrentAccessContextResolver accessContextResolver;
 
@@ -43,24 +41,22 @@ public class EnrollmentScheduleChangeRequestService {
         StudentEnrollmentSchedule current = enrollmentScheduleRepository.findDetailedById(currentScheduleId)
                 .orElseThrow(() -> new ApiException(TrainingErrorCode.STUDENT_ENROLLMENT_SCHEDULE_NOT_FOUND));
         requireOwnerOrAdmin(current);
-        if (current.getRequirement() == null || current.getStudentEnrollment().getCoursePurchase().getTrainingPlan() == null) {
+        if (current.getStudentEnrollment().getCoursePurchase().getTrainingPlan() == null) {
             return List.of();
         }
         var plan = current.getStudentEnrollment().getCoursePurchase().getTrainingPlan();
-        var candidateCourseIds = accessRuleRepository.findByTrainingPlan_TrainingPlanId(plan.getTrainingPlanId()).stream()
-                .filter(rule -> rule.getSessionType() == current.getRequirement().getSessionType())
-                .map(rule -> rule.getTargetCourse().getCourseId())
-                .distinct()
-                .toList();
-        if (candidateCourseIds.isEmpty()) {
-            return List.of();
-        }
-        return courseScheduleRepository.findActiveOverlappingByCourseIds(
-                        candidateCourseIds, ScheduleStatus.ACTIVE, effectiveFrom, current.getStudentEnrollment().getEndDate())
-                .stream()
-                .filter(candidate -> isEligible(current, candidate, effectiveFrom))
-                .map(candidate -> toOption(candidate, effectiveFrom))
-                .toList();
+        var candidateCourseIds = List.of(plan.getCourse().getCourseId());
+        var candidates = courseScheduleRepository.findActiveOverlappingByCourseIds(
+                candidateCourseIds, ScheduleStatus.ACTIVE, effectiveFrom, current.getStudentEnrollment().getEndDate());
+        if (candidates.isEmpty()) return List.of();
+        var active = enrollmentScheduleRepository.findEffectiveByEnrollmentAndDate(current.getStudentEnrollment().getStudentEnrollmentId(), effectiveFrom);
+        var counts = enrollmentScheduleRepository.countEffectiveByScheduleIds(candidates.stream().map(CourseSchedule::getCourseScheduleId).toList(), effectiveFrom).stream()
+                .collect(java.util.stream.Collectors.toMap(StudentEnrollmentScheduleRepository.ScheduleEnrollmentCount::getScheduleId,
+                        StudentEnrollmentScheduleRepository.ScheduleEnrollmentCount::getEnrollmentCount));
+        return candidates.stream().filter(candidate -> isEligible(current, candidate, effectiveFrom, active,
+                        counts.getOrDefault(candidate.getCourseScheduleId(), 0L)))
+                .map(candidate -> toOption(candidate, current.getCourseSchedule().getSessionType(),
+                        counts.getOrDefault(candidate.getCourseScheduleId(), 0L))).toList();
     }
 
     @Transactional
@@ -87,7 +83,7 @@ public class EnrollmentScheduleChangeRequestService {
         current.setEffectiveTo(entity.getEffectiveFrom().minusDays(1));
         enrollmentScheduleRepository.save(StudentEnrollmentSchedule.builder()
                 .studentEnrollment(current.getStudentEnrollment()).courseSchedule(entity.getTargetCourseSchedule())
-                .requirement(current.getRequirement()).effectiveFrom(entity.getEffectiveFrom())
+                .effectiveFrom(entity.getEffectiveFrom())
                 .effectiveTo(current.getStudentEnrollment().getEndDate()).status(EnrollmentScheduleStatus.ACTIVE).build());
         entity.setStatus(EnrollmentScheduleChangeRequestStatus.APPROVED);
         entity.setReviewedByUser(currentUser());
@@ -114,38 +110,44 @@ public class EnrollmentScheduleChangeRequestService {
     }
 
     private boolean isEligible(StudentEnrollmentSchedule current, CourseSchedule target, LocalDate effectiveFrom) {
+        return isEligible(current, target, effectiveFrom,
+                enrollmentScheduleRepository.findEffectiveByEnrollmentAndDate(current.getStudentEnrollment().getStudentEnrollmentId(), effectiveFrom),
+                enrollmentScheduleRepository.findEffectiveByCourseScheduleAndDate(target.getCourseScheduleId(), effectiveFrom).size());
+    }
+
+    private boolean isEligible(StudentEnrollmentSchedule current, CourseSchedule target, LocalDate effectiveFrom,
+                               List<StudentEnrollmentSchedule> active, long booked) {
         var enrollment = current.getStudentEnrollment();
         var plan = enrollment.getCoursePurchase().getTrainingPlan();
-        if (current.getRequirement() == null
-                || current.getCourseSchedule().getCourseScheduleId().equals(target.getCourseScheduleId())
+        if ( current.getCourseSchedule().getCourseScheduleId().equals(target.getCourseScheduleId())
                 || effectiveFrom.isBefore(LocalDate.now()) || effectiveFrom.isBefore(enrollment.getStartDate())
                 || effectiveFrom.isAfter(enrollment.getEndDate()) || target.getStatus() != ScheduleStatus.ACTIVE
+                || (current.getEffectiveFrom() != null && current.getEffectiveFrom().isAfter(effectiveFrom))
+                || (current.getEffectiveTo() != null && current.getEffectiveTo().isBefore(effectiveFrom))
+                || (current.getCourseSchedule().getEndDate() != null && current.getCourseSchedule().getEndDate().isBefore(effectiveFrom))
                 || target.getStartDate().isAfter(effectiveFrom)
-                || (target.getEndDate() != null && target.getEndDate().isBefore(effectiveFrom))
-                || target.getSessionType() != current.getRequirement().getSessionType()
-                || plan == null || !accessRuleRepository.existsByTrainingPlan_TrainingPlanIdAndTargetCourse_CourseIdAndSessionType(
-                plan.getTrainingPlanId(), target.getCourse().getCourseId(), target.getSessionType())) {
+                || (target.getEndDate() != null && target.getEndDate().isBefore(enrollment.getEndDate()))
+                || plan == null || !plan.getCourse().getCourseId().equals(target.getCourse().getCourseId())
+                || target.getSessionType() != current.getCourseSchedule().getSessionType()) {
             return false;
         }
-        boolean overlaps = enrollmentScheduleRepository.findEffectiveByEnrollmentAndDate(
-                        enrollment.getStudentEnrollmentId(), effectiveFrom).stream()
+        boolean overlaps = active.stream()
                 .filter(link -> !link.getStudentEnrollmentScheduleId().equals(current.getStudentEnrollmentScheduleId()))
                 .map(StudentEnrollmentSchedule::getCourseSchedule)
                 .anyMatch(other -> other.getClassSchedule().getWeekday() == target.getClassSchedule().getWeekday()
                         && other.getClassSchedule().getStartTime().isBefore(target.getClassSchedule().getEndTime())
                         && target.getClassSchedule().getStartTime().isBefore(other.getClassSchedule().getEndTime()));
-        return !overlaps && enrollmentScheduleRepository.findEffectiveByCourseScheduleAndDate(
-                target.getCourseScheduleId(), effectiveFrom).size() < target.getCourse().getCapacity();
+        return !overlaps && booked < target.getCourse().getCapacity();
     }
 
-    private EnrollmentScheduleChangeRequestDTO.ScheduleOption toOption(CourseSchedule schedule, LocalDate effectiveFrom) {
+    private EnrollmentScheduleChangeRequestDTO.ScheduleOption toOption(CourseSchedule schedule, com.dat.ai_receptionist_web.enums.Catalog.SessionType sessionType, long booked) {
         var classSchedule = schedule.getClassSchedule();
         int remaining = Math.max(schedule.getCourse().getCapacity()
-                - enrollmentScheduleRepository.findEffectiveByCourseScheduleAndDate(schedule.getCourseScheduleId(), effectiveFrom).size(), 0);
+                - Math.toIntExact(booked), 0);
         return new EnrollmentScheduleChangeRequestDTO.ScheduleOption(
                 schedule.getCourseScheduleId(), schedule.getCourse().getCourseId(), schedule.getCourse().getName(),
                 classSchedule.getBranch().getName(), classSchedule.getWeekday().name(), classSchedule.getStartTime(),
-                classSchedule.getEndTime(), schedule.getSessionType(), remaining);
+                classSchedule.getEndTime(), sessionType, remaining);
     }
 
     private EnrollmentScheduleChangeRequest pending(UUID id) {

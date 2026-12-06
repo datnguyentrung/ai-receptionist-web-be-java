@@ -66,7 +66,7 @@ public class RecurringBookingMaterializer {
                 if (existingBookings.add(key)) {
                     bookings.add(StudentSessionBooking.builder()
                             .enrollment(assignment.getStudentEnrollment()).classSession(session)
-                            .requirement(assignment.getRequirement()).source(BookingSource.RECURRING)
+                            .source(BookingSource.RECURRING)
                             .status(BookingStatus.RESERVED).bookedAt(bookedAt).build());
                 }
             }

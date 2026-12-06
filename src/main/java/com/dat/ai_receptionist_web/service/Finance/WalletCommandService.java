@@ -38,9 +38,8 @@ public class WalletCommandService {
     private final WalletTransactionRepository transactionRepository;
     private final CoursePurchaseRepository purchaseRepository;
     private final TrainingPlanRepository trainingPlanRepository;
-    private final TrainingPlanRequirementRepository trainingPlanRequirementRepository;
-    private final TrainingPlanAccessRuleRepository trainingPlanAccessRuleRepository;
     private final CourseScheduleRepository courseScheduleRepository;
+    private final com.dat.ai_receptionist_web.service.Catalog.TrainingPlanSchedulePolicy schedulePolicy;
     private final StudentEnrollmentRepository enrollmentRepository;
     private final CurrentAccessContextResolver accessContextResolver;
     private final UserRepository userRepository;
@@ -133,39 +132,14 @@ public class WalletCommandService {
     private LinkedHashSet<StudentEnrollmentSchedule> resolveTrainingPlanSchedules(
             TrainingPlan plan, java.util.List<WalletCommandDTO.RecurringScheduleSelection> selections,
             LocalDate start, LocalDate end) {
-        var requirements = trainingPlanRequirementRepository.findByTrainingPlan_TrainingPlanId(
-                plan.getTrainingPlanId());
-        var byId = requirements.stream().collect(java.util.stream.Collectors.toMap(
-                TrainingPlanRequirement::getTrainingPlanRequirementId, requirement -> requirement));
-        var selected = new java.util.LinkedHashMap<UUID, java.util.List<UUID>>();
-        var selectedScheduleIds = new java.util.HashSet<UUID>();
-        for (WalletCommandDTO.RecurringScheduleSelection selection : selections) {
-            if (!byId.containsKey(selection.requirementId())) throw failure(CatalogErrorCode.TRAINING_PLAN_REQUIREMENT_NOT_MET);
-            selected.computeIfAbsent(selection.requirementId(), ignored -> new java.util.ArrayList<>()).add(selection.courseScheduleId());
-        }
+        var ids = selections.stream().map(WalletCommandDTO.RecurringScheduleSelection::courseScheduleId).toList();
+        var loaded = courseScheduleRepository.findDetailedForUsage(ids);
+        if (loaded.size() != ids.size()) throw failure(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND);
+        schedulePolicy.validateSelections(plan, loaded, start, end);
         LinkedHashSet<StudentEnrollmentSchedule> result = new LinkedHashSet<>();
-        for (TrainingPlanRequirement requirement : requirements) {
-            var ids = selected.getOrDefault(requirement.getTrainingPlanRequirementId(), java.util.List.of());
-            if (ids.size() != requirement.getSessionsPerWeek() || new LinkedHashSet<>(ids).size() != ids.size()) {
-                throw failure(CatalogErrorCode.TRAINING_PLAN_REQUIREMENT_NOT_MET);
-            }
-            for (UUID id : ids) {
-                if (!selectedScheduleIds.add(id)) {
-                    throw failure(CatalogErrorCode.TRAINING_PLAN_REQUIREMENT_NOT_MET);
-                }
-                CourseSchedule schedule = courseScheduleRepository.findById(id)
-                        .orElseThrow(() -> failure(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND));
-                boolean applicable = schedule.getStatus() == ScheduleStatus.ACTIVE
-                        && !schedule.getStartDate().isAfter(end)
-                        && (schedule.getEndDate() == null || !schedule.getEndDate().isBefore(start))
-                        && trainingPlanAccessRuleRepository.existsByTrainingPlan_TrainingPlanIdAndTargetCourse_CourseIdAndSessionType(
-                        plan.getTrainingPlanId(), schedule.getCourse().getCourseId(), requirement.getSessionType());
-                if (!applicable) throw failure(CatalogErrorCode.TRAINING_PLAN_REQUIREMENT_NOT_MET);
-                result.add(StudentEnrollmentSchedule.builder().courseSchedule(schedule).requirement(requirement)
-                        .effectiveFrom(start).effectiveTo(end)
-                        .status(com.dat.ai_receptionist_web.enums.Training.EnrollmentScheduleStatus.ACTIVE).build());
-            }
-        }
+        for (var schedule : loaded) result.add(StudentEnrollmentSchedule.builder().courseSchedule(schedule)
+                .effectiveFrom(start).effectiveTo(end)
+                .status(com.dat.ai_receptionist_web.enums.Training.EnrollmentScheduleStatus.ACTIVE).build());
         requireNoScheduleTimeConflicts(result);
         return result;
     }

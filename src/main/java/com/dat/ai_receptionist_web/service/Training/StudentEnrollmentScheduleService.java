@@ -9,7 +9,6 @@ import com.dat.ai_receptionist_web.error.code.CatalogErrorCode;
 import com.dat.ai_receptionist_web.error.code.TrainingErrorCode;
 import com.dat.ai_receptionist_web.mapper.Training.StudentEnrollmentScheduleMapper;
 import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleRepository;
-import com.dat.ai_receptionist_web.repository.Catalog.TrainingPlanAccessRuleRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentScheduleRepository;
 import com.dat.ai_receptionist_web.service.Security.access.AccessContext;
@@ -26,10 +25,10 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class StudentEnrollmentScheduleService {
+    private final EnrollmentQuotaService quotaService;
     private final StudentEnrollmentRepository studentEnrollmentRepository;
     private final StudentEnrollmentScheduleRepository repository;
     private final CourseScheduleRepository courseScheduleRepository;
-    private final TrainingPlanAccessRuleRepository accessRuleRepository;
     private final StudentEnrollmentScheduleMapper mapper;
     private final CurrentAccessContextResolver currentAccessContextResolver;
     private final StudentEnrollmentAccessPolicy accessPolicy;
@@ -71,6 +70,12 @@ public class StudentEnrollmentScheduleService {
                 .courseSchedule(resolveApplicableSchedule(enrollment, request.courseScheduleId()))
                 .effectiveFrom(enrollment.getStartDate())
                 .build();
+        long selected = repository.findEffectiveByEnrollmentAndDate(enrollmentId, enrollment.getStartDate()).stream()
+                .filter(existing -> existing.getCourseSchedule().getSessionType() == link.getCourseSchedule().getSessionType()).count();
+        if (selected >= quotaService.weeklyQuota(enrollment, enrollment.getStartDate(), link.getCourseSchedule().getSessionType()))
+            throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT, "Weekly quota reached");
+        link.setEffectiveTo(enrollment.getEndDate());
+        link.setStatus(com.dat.ai_receptionist_web.enums.Training.EnrollmentScheduleStatus.ACTIVE);
         return mapper.toResponse(repository.save(link));
     }
 
@@ -91,7 +96,10 @@ public class StudentEnrollmentScheduleService {
             throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
                     "Course schedule is already linked to this enrollment");
         }
-        link.setCourseSchedule(resolveApplicableSchedule(enrollment, request.courseScheduleId()));
+        var target = resolveApplicableSchedule(enrollment, request.courseScheduleId());
+        if (target.getSessionType() != link.getCourseSchedule().getSessionType())
+            throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT);
+        link.setCourseSchedule(target);
         return mapper.toResponse(repository.save(link));
     }
 
@@ -151,15 +159,14 @@ public class StudentEnrollmentScheduleService {
     }
 
     private CourseSchedule resolveApplicableSchedule(StudentEnrollment enrollment, UUID scheduleId) {
-        CourseSchedule schedule = courseScheduleRepository.findDetailedByIds(List.of(scheduleId)).stream()
+        CourseSchedule schedule = courseScheduleRepository.findDetailedForUsage(List.of(scheduleId)).stream()
                 .findFirst()
                 .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND));
         var plan = enrollment.getCoursePurchase().getTrainingPlan();
-        if (plan == null
-                || !accessRuleRepository.existsByTrainingPlan_TrainingPlanIdAndTargetCourse_CourseIdAndSessionType(
-                plan.getTrainingPlanId(), schedule.getCourse().getCourseId(), schedule.getSessionType())
-                || schedule.getStartDate().isAfter(enrollment.getEndDate())
-                || (schedule.getEndDate() != null && schedule.getEndDate().isBefore(enrollment.getStartDate()))) {
+        if (schedule.getStatus() != com.dat.ai_receptionist_web.enums.Core.ScheduleStatus.ACTIVE || plan == null
+                || !plan.getCourse().getCourseId().equals(schedule.getCourse().getCourseId())
+                || schedule.getStartDate().isAfter(enrollment.getStartDate())
+                || (schedule.getEndDate() != null && schedule.getEndDate().isBefore(enrollment.getEndDate()))) {
             throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
                     "Course schedule does not apply to enrollment period");
         }

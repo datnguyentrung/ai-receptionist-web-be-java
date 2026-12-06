@@ -20,7 +20,6 @@ public final class WalletCommandDTO {
     }
 
     public record RecurringScheduleSelection(
-            @NotNull UUID requirementId,
             @NotNull UUID courseScheduleId) {
     }
 

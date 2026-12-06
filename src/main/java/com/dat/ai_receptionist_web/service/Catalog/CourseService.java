@@ -29,6 +29,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class CourseService {
+    private final com.dat.ai_receptionist_web.repository.Catalog.TrainingPlanRepository trainingPlans;
     private final CourseRepository repository;
     private final CourseMapper mapper;
     private final CourseScheduleService courseScheduleService;
@@ -101,6 +102,7 @@ public class CourseService {
     @Transactional
     public void delete(UUID id) {
         Course entity = find(id);
+        if (trainingPlans.existsByCourse_CourseId(id)) throw new ApiException(CatalogErrorCode.TRAINING_PLAN_IN_USE);
         entity.setStatus(CourseStatus.CANCELLED);
     }
 

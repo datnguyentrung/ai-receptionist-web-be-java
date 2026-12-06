@@ -47,6 +47,10 @@ public class ClassSessionScheduleSnapshot {
     @Builder.Default
     private SessionType sessionType = SessionType.STANDARD;
 
+    public ClassSessionScheduleSnapshot withSessionType(SessionType type) {
+        return new ClassSessionScheduleSnapshot(scheduleId, branchId, weekday, level, location, type);
+    }
+
     public static ClassSessionScheduleSnapshot from(Course course, ClassSchedule schedule) {
         return ClassSessionScheduleSnapshot.builder()
                 .scheduleId(schedule.getScheduleId())

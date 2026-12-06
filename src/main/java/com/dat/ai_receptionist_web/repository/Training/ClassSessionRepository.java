@@ -17,6 +17,9 @@ import java.util.UUID;
 
 public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from ClassSession s where s.courseSchedule.courseScheduleId = :id and s.sessionDate >= :fromDate order by s.sessionDate, s.classSessionId")
+    List<ClassSession> findForTypeChange(@Param("id") UUID id, @Param("fromDate") LocalDate fromDate);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from ClassSession c join fetch c.course join fetch c.courseSchedule where c.classSessionId = :id")
     Optional<ClassSession> findDetailedByIdForUpdate(@Param("id") UUID id);
 
@@ -36,6 +39,19 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
             @Param("courseId") UUID courseId,
             @Param("fromDate") LocalDate fromDate,
             @Param("level") String level
+    );
+
+    @Modifying
+    @Query(value = """
+        update training.class_session
+           set course_schedule_id = :scheduleId,
+               schedule_session_type = :sessionType
+         where class_session_id in (:ids)
+    """, nativeQuery = true)
+    int bulkUpdateTypeChange(
+            @Param("ids") Collection<UUID> ids,
+            @Param("scheduleId") UUID scheduleId,
+            @Param("sessionType") String sessionType
     );
 
     @Query("""

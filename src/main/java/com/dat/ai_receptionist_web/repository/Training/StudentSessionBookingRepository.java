@@ -15,6 +15,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface StudentSessionBookingRepository extends JpaRepository<StudentSessionBooking, UUID> {
+    @Query("select b from StudentSessionBooking b join fetch b.enrollment e join fetch b.classSession s join fetch s.course left join fetch b.leaveRequest where e.studentPerson.personId = :personId and s.sessionDate between :fromDate and :toDate")
+    List<StudentSessionBooking> findTimetable(@Param("personId") UUID personId, @Param("fromDate") LocalDate fromDate, @Param("toDate") LocalDate toDate);
     @Query("select count(b) from StudentSessionBooking b join b.classSession s left join b.leaveRequest r left join r.classSession sourceSession left join sourceSession.courseSchedule sourceSchedule where s.courseSchedule.courseScheduleId = :id or sourceSchedule.courseScheduleId = :id")
     long countByClassSession_CourseSchedule_CourseScheduleId(@Param("id") UUID id);
 
@@ -53,6 +55,20 @@ public interface StudentSessionBookingRepository extends JpaRepository<StudentSe
     List<SessionBookingCount> countBySessionIds(@Param("ids") Collection<UUID> ids);
 
     long countByClassSession_ClassSessionIdAndStatusNot(UUID classSessionId, BookingStatus status);
+    @Query("""
+        select count(distinct e.studentEnrollmentId) from StudentEnrollmentSchedule link
+        join link.studentEnrollment e, ClassSession session
+        where session.classSessionId = :sessionId and link.courseSchedule = session.courseSchedule
+          and e.status = com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus.ACTIVE
+          and session.sessionDate between e.startDate and e.endDate
+          and (link.effectiveFrom is null or link.effectiveFrom <= session.sessionDate)
+          and (link.effectiveTo is null or link.effectiveTo >= session.sessionDate)
+          and (link.status = com.dat.ai_receptionist_web.enums.Training.EnrollmentScheduleStatus.ACTIVE or link.effectiveTo is not null)
+          and not exists (select 1 from StudentSessionBooking b where b.enrollment = e and b.classSession = session)
+          and not exists (select 1 from LeaveRequest lr where lr.person = e.studentPerson and lr.classSession = session
+              and lr.status = com.dat.ai_receptionist_web.enums.Training.LeaveRequestStatus.APPROVED)
+        """)
+    long countUnmaterializedRecurringParticipants(@Param("sessionId") UUID sessionId);
     Optional<StudentSessionBooking> findByStudentSessionBookingIdAndEnrollment_StudentEnrollmentId(UUID bookingId, UUID enrollmentId);
     boolean existsByEnrollment_StudentEnrollmentIdAndClassSession_ClassSessionId(UUID enrollmentId, UUID classSessionId);
     List<StudentSessionBooking> findByClassSession_ClassSessionIdAndStatus(UUID classSessionId, BookingStatus status);

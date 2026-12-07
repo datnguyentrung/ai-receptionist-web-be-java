@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(com.dat.ai_receptionist_web.testing.TenantTestExtension.class)
 class RoleServiceCacheTest {
 
     @Test
@@ -47,7 +48,7 @@ class RoleServiceCacheTest {
             assertThat(service.list(pageable).getContent()).hasSize(1);
             assertThat(service.list(pageable).getContent()).hasSize(1);
 
-            verify(repository, times(1)).findAll(pageable);
+            verify(repository, times(1)).findAllByTenantId(any(), eq(pageable));
             verify(repository, times(1)).findPermissionsByTenantIdAndRoleCodeIn(any(), eq(Set.of("SYSTEM_ADMIN")));
         }
     }
@@ -72,8 +73,8 @@ class RoleServiceCacheTest {
             service.list(firstPage);
             service.list(secondPage);
 
-            verify(repository, times(1)).findAll(firstPage);
-            verify(repository, times(1)).findAll(secondPage);
+            verify(repository, times(1)).findAllByTenantId(any(), eq(firstPage));
+            verify(repository, times(1)).findAllByTenantId(any(), eq(secondPage));
         }
     }
 
@@ -115,7 +116,7 @@ class RoleServiceCacheTest {
 
             service.list(pageable);
             service.list(pageable);
-            verify(repository, times(1)).findAll(pageable);
+            verify(repository, times(1)).findAllByTenantId(any(), eq(pageable));
 
             service.create(new RoleDTO.CreateRequest(
                     "STAFF",
@@ -125,7 +126,7 @@ class RoleServiceCacheTest {
             ));
             service.list(pageable);
 
-            verify(repository, times(2)).findAll(pageable);
+            verify(repository, times(2)).findAllByTenantId(any(), eq(pageable));
         }
     }
 
@@ -137,6 +138,7 @@ class RoleServiceCacheTest {
             return new ConcurrentMapCacheManager("roleList");
         }
 
+        @Bean PlatformOwnerService platformOwnerService() { var owner = mock(PlatformOwnerService.class); when(owner.isCurrentUserPlatformOwner()).thenReturn(true); return owner; }
         @Bean
         RoleRepository roleRepository() {
             return mock(RoleRepository.class);
@@ -156,9 +158,10 @@ class RoleServiceCacheTest {
         RoleService roleService(
                 RoleRepository repository,
                 RoleMapper mapper,
-                RolePermissionService rolePermissionService
+                RolePermissionService rolePermissionService,
+                PlatformOwnerService platformOwnerService
         ) {
-            return new RoleService(repository, mapper, rolePermissionService, mock(PlatformOwnerService.class));
+            return new RoleService(repository, mapper, rolePermissionService, platformOwnerService);
         }
     }
 

@@ -131,7 +131,7 @@ class MarketingPostgresIntegrationTest {
         jdbc.update("INSERT INTO training.student_enrollment VALUES(?,?,?,'ACTIVE')",UUID.randomUUID(),tenant,purchase);
         jdbc.update("INSERT INTO finance.wallet_transaction VALUES(?,?,'TOP_UP','APPROVED','CREDIT',100,'2026-11-06',null)",
         UUID.randomUUID(),tenant);
-        var f=new Filter(LocalDate.of(2026,11,1),LocalDate.of(2026,12,1),null,null,null,null,null,null,null,false);
+        var f=new Filter(LocalDate.of(2026,11,1),LocalDate.of(2026,12,1),null,null,null,null,null,null,false);
         var params=analytics.params(tenant,f.fromDate(),f.toDate(),f);
         var result=analytics.recruitment(params);
         assertThat(result.leadCount()).isEqualTo(1);

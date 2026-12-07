@@ -21,12 +21,18 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, UUID
     )
     Page<LeaveRequest> findAllDetailedByStatus(@Param("status") LeaveRequestStatus status, Pageable pageable);
     long countByStatus(LeaveRequestStatus status);
-    @Query("select lr from LeaveRequest lr join fetch lr.person join fetch lr.classSession left join fetch lr.makeupClassSession left join fetch lr.studentEnrollment join fetch lr.createdByUser left join fetch lr.reviewedByUser")
+    @Query(value = "select lr from LeaveRequest lr join fetch lr.person join fetch lr.classSession left join fetch lr.makeupClassSession left join fetch lr.studentEnrollment join fetch lr.createdByUser left join fetch lr.reviewedByUser", countQuery = "select count(lr) from LeaveRequest lr")
     Page<LeaveRequest> findAllDetailed(Pageable pageable);
     @Query("select lr from LeaveRequest lr join fetch lr.person join fetch lr.classSession left join fetch lr.makeupClassSession left join fetch lr.studentEnrollment se left join fetch se.coursePurchase cp left join fetch cp.trainingPlan tp left join fetch tp.course join fetch lr.createdByUser left join fetch lr.reviewedByUser where lr.leaveRequestId=:id")
     Optional<LeaveRequest> findDetailedById(@Param("id") UUID id);
-    @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select lr from LeaveRequest lr left join fetch lr.makeupClassSession left join fetch lr.studentEnrollment where lr.leaveRequestId=:id")
+    @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select lr from LeaveRequest lr where lr.leaveRequestId=:id")
     Optional<LeaveRequest> findByIdForUpdate(@Param("id") UUID id);
+    @Query("select lr.leaveRequestId from LeaveRequest lr where lr.status = com.dat.ai_receptionist_web.enums.Training.LeaveRequestStatus.APPROVED and lr.classSession.sessionDate between :fromDate and :toDate order by lr.classSession.sessionDate, lr.leaveRequestId")
+    java.util.List<UUID> findApprovedForReconciliation(@Param("fromDate") java.time.LocalDate fromDate,
+            @Param("toDate") java.time.LocalDate toDate, Pageable pageable);
+    @Query("select lr from LeaveRequest lr join fetch lr.person join fetch lr.classSession s join fetch s.course left join fetch lr.makeupClassSession m left join fetch m.course where lr.person.personId = :personId and lr.status = com.dat.ai_receptionist_web.enums.Training.LeaveRequestStatus.APPROVED and (s.sessionDate between :fromDate and :toDate or m.sessionDate between :fromDate and :toDate)")
+    java.util.List<LeaveRequest> findApprovedTimetable(@Param("personId") UUID personId,
+            @Param("fromDate") java.time.LocalDate fromDate, @Param("toDate") java.time.LocalDate toDate);
     boolean existsByPerson_PersonIdAndClassSession_ClassSessionIdAndPurposeAndStatusIn(
             UUID personId, UUID classSessionId, LeaveRequestPurpose purpose, Collection<LeaveRequestStatus> statuses);
     boolean existsByPerson_PersonIdAndMakeupClassSession_ClassSessionIdAndStatusIn(

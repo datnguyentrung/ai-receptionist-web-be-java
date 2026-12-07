@@ -18,15 +18,17 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(com.dat.ai_receptionist_web.testing.TenantTestExtension.class)
 class UserRoleServiceTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final RoleRepository roleRepository = mock(RoleRepository.class);
     private final UserRoleRepository userRoleRepository = mock(UserRoleRepository.class);
+    private final com.dat.ai_receptionist_web.repository.Core.TenantMembershipRepository memberships = mock(com.dat.ai_receptionist_web.repository.Core.TenantMembershipRepository.class);
     private final UserRoleService service = new UserRoleService(
             userRepository,
             roleRepository,
             userRoleRepository,
-            mock(com.dat.ai_receptionist_web.repository.Core.TenantMembershipRepository.class),
+            memberships,
             mock(UserRoleMapper.class),
             mock(PlatformOwnerService.class)
     );
@@ -57,8 +59,9 @@ class UserRoleServiceTest {
                 .thenReturn(List.of())
                 .thenReturn(List.of());
         when(userRepository.findAllByUserIdInForUpdate(Set.of(userId))).thenReturn(List.of(user));
-        when(roleRepository.findAllById(any())).thenReturn(List.of(role));
+        when(roleRepository.findAllByTenantIdAndCodeIn(any(), any())).thenReturn(List.of(role));
 
+        when(memberships.existsByTenantIdAndUser_UserIdAndStatus(any(), eq(userId), eq(com.dat.ai_receptionist_web.enums.Core.TenantMembershipStatus.ACTIVE))).thenReturn(true);
         int created = service.assignRolesIfMissing(Map.of(userId, Set.of("super_admin")));
 
         assertThat(created).isEqualTo(1);

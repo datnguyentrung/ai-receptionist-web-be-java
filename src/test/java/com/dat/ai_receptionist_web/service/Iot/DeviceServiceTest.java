@@ -108,6 +108,8 @@ class DeviceServiceTest {
         ManagedDevice gateway = device(gatewayId, "fog-gateway", "FOG_GATEWAY", "ACTIVE");
         ManagedDevice firstDevice = device(firstDeviceId, "esp32-first", "ESP32", "ACTIVE");
         ManagedDevice secondDevice = device(secondDeviceId, "esp32-second", "ESP32", "ACTIVE");
+        firstDevice.setFogGatewayId(gatewayId);
+        secondDevice.setFogGatewayId(gatewayId);
         DeviceEvent offlineAlert = DeviceEvent.builder()
                 .deviceEventId(UUID.randomUUID())
                 .deviceId(firstDeviceId)

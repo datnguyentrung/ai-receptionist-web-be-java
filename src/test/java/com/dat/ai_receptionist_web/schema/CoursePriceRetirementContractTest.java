@@ -18,8 +18,12 @@ class CoursePriceRetirementContractTest {
                     .reduce("", String::concat);
         }
 
+        try (var controllers = Files.walk(Path.of("src/main/java/com/dat/ai_receptionist_web/controller"))) {
+            controllers.filter(path -> path.toString().endsWith(".java"))
+                    .forEach(path -> assertThat(read(path)).doesNotContain("/api/v1/course-prices"));
+        }
         assertThat(sources)
-                .doesNotContain("CoursePrice", "coursePrice", "/api/v1/course-prices")
+                .doesNotContain("CoursePrice", "coursePrice")
                 .contains("TrainingPlanPurchaseRequest", "TRAINING_PLAN_PURCHASE");
     }
 

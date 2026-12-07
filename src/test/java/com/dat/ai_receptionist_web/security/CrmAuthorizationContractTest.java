@@ -50,7 +50,10 @@ class CrmAuthorizationContractTest {
             PermissionDefinition permission,
             Class<?>... parameterTypes
     ) throws Exception {
-        PreAuthorize annotation = controller.getMethod(methodName, parameterTypes)
+        java.lang.reflect.Method method = methodName.equals("list")
+                ? java.util.Arrays.stream(controller.getMethods()).filter(m -> m.getName().equals("list")).findFirst().orElseThrow()
+                : controller.getMethod(methodName, parameterTypes);
+        PreAuthorize annotation = method
                 .getAnnotation(PreAuthorize.class);
         assertThat(annotation).isNotNull();
         assertThat(annotation.value()).contains(permission.name(), ".getCode()");

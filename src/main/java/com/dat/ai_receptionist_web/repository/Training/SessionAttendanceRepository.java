@@ -28,6 +28,8 @@ public interface SessionAttendanceRepository extends
         JpaSpecificationExecutor<SessionAttendance>,
         SessionAttendanceQueryRepository {
     boolean existsByClassSession_ClassSessionIdIn(Collection<UUID> ids);
+    boolean existsByClassSession_ClassSessionIdAndPerson_PersonIdAndAttendanceStatusNot(
+            UUID sessionId, UUID personId, AttendanceStatus excluded);
 
     boolean existsByClassSession_ClassSessionIdAndStudentEnrollment_StudentEnrollmentId(
             UUID classSessionId,

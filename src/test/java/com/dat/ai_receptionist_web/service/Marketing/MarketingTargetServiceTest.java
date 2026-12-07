@@ -15,7 +15,7 @@ class MarketingTargetServiceTest {
     private final MarketingTargetRepository repository=mock(MarketingTargetRepository.class);
     private final MarketingAccessService access=mock(MarketingAccessService.class);
     private final MarketingTargetService service=new MarketingTargetService(repository,mock(MarketingTargetMapper.class),
-    mock(MarketingAnalyticsRepository.class),access,mock(JdbcTemplate.class));
+    mock(MarketingAnalyticsRepository.class),access);
     private MarketingTargetDTO.CreateRequest request(MarketingTargetScope scope,UUID team,UUID user,MarketingTargetPeriod period,
     LocalDate from,LocalDate to) {
         return new MarketingTargetDTO.CreateRequest(scope,team,user,MarketingTargetType.CONTENT_PUBLISHED,period,from,to,

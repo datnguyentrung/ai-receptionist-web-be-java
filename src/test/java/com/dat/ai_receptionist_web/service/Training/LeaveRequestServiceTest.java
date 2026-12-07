@@ -137,6 +137,7 @@ class LeaveRequestServiceTest {
                         .build())
                 .build();
 
+        when(personRepository.lockForParticipation(personId)).thenReturn(Optional.of(Person.builder().personId(personId).build()));
         when(personRepository.findById(personId)).thenReturn(Optional.of(Person.builder().personId(personId).build()));
         when(classSessionRepository.findDetailedById(leaveSession.getClassSessionId()))
                 .thenReturn(Optional.of(leaveSession));
@@ -318,8 +319,7 @@ class LeaveRequestServiceTest {
         request.setStatus(LeaveRequestStatus.PENDING);
 
         when(repository.findByIdForUpdate(request.getLeaveRequestId())).thenReturn(Optional.of(request));
-        when(classSessionRepository.findDetailedByIdForUpdate(makeupSession.getClassSessionId()))
-                .thenReturn(Optional.of(makeupSession));
+
         when(bookingRepository.findByEnrollment_StudentEnrollmentIdAndClassSession_ClassSessionId(
                 enrollment.getStudentEnrollmentId(), leaveSession.getClassSessionId()))
                 .thenReturn(Optional.of(sourceBooking));
@@ -384,9 +384,9 @@ class LeaveRequestServiceTest {
         ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
         verify(repository).findAllDetailedByStatus(eq(LeaveRequestStatus.PENDING), pageableCaptor.capture());
         Sort sort = pageableCaptor.getValue().getSort();
-        assertThat(sort.getOrderFor("classSession.sessionDate")).isNotNull();
-        assertThat(sort.getOrderFor("classSession.sessionDate").getDirection()).isEqualTo(Sort.Direction.ASC);
-        assertThat(sort.getOrderFor("classSession.startTime").getDirection()).isEqualTo(Sort.Direction.ASC);
+        assertThat(sort.getOrderFor("createdAt")).isNotNull();
+        assertThat(sort.getOrderFor("createdAt").getDirection()).isEqualTo(Sort.Direction.DESC);
+
     }
 
     @Test
@@ -440,6 +440,96 @@ class LeaveRequestServiceTest {
 
         assertThat(request.getStatus()).isEqualTo(LeaveRequestStatus.APPROVED);
         verify(notificationService).notifyApproved(request);
+    }
+
+    private LeaveRequest pendingForfeit() {
+        LeaveRequest request = new LeaveRequest();
+        request.setLeaveRequestId(UUID.randomUUID());
+        request.setPerson(Person.builder().personId(personId).build());
+        request.setClassSession(leaveSession);
+        request.setStudentEnrollment(enrollment);
+        request.setAcceptForfeit(true);
+        request.setStatus(LeaveRequestStatus.PENDING);
+        when(repository.findByIdForUpdate(request.getLeaveRequestId())).thenReturn(Optional.of(request));
+        return request;
+    }
+
+    private ClassSession makeupSession(int days) {
+        return ClassSession.builder().classSessionId(UUID.randomUUID()).course(course)
+                .courseSchedule(CourseSchedule.builder().courseScheduleId(UUID.randomUUID()).build())
+                .sessionDate(LocalDate.now().plusDays(days)).startTime(LocalTime.of(18, 0)).endTime(LocalTime.of(19, 30))
+                .status(SessionStatus.SCHEDULED).scheduleSnapshot(ClassSessionScheduleSnapshot.builder().sessionType(SessionType.STANDARD).build()).build();
+    }
+
+    @Test void makeupCanBeBeforeLeaveWhenBothAreInTheFuture() {
+        var request = pendingForfeit();
+        request.setMakeupClassSession(makeupSession(1));
+        service.approve(request.getLeaveRequestId(), null);
+        assertThat(request.getStatus()).isEqualTo(LeaveRequestStatus.APPROVED);
+    }
+
+    @Test void capacityIncludesRecurringStudentsWhoseBookingsAreNotMaterializedYet() {
+        var request = pendingForfeit();
+        var target = makeupSession(1); request.setMakeupClassSession(target);
+        when(bookingRepository.countUnmaterializedRecurringParticipants(target.getClassSessionId())).thenReturn(20L);
+        assertThatThrownBy(() -> service.approve(request.getLeaveRequestId(), null)).isInstanceOf(ApiException.class);
+        verify(bookingRepository, never()).save(any()); verifyNoInteractions(notificationService);
+    }
+
+    @Test void unmaterializedRecurringScheduleConflictRejectsApproval() {
+        var request = pendingForfeit(); request.setMakeupClassSession(makeupSession(1));
+        when(classSessionRepository.existsPersonalScheduleOverlap(any(), any(), any(), any(), any(), any())).thenReturn(true);
+        assertThatThrownBy(() -> service.approve(request.getLeaveRequestId(), null)).isInstanceOf(ApiException.class);
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test void participationQueriesUseWriteLocksAndDeterministicSessionOrder() throws Exception {
+        assertThat(PersonRepository.class.getMethod("lockForParticipation", UUID.class)
+                .getAnnotation(org.springframework.data.jpa.repository.Lock.class).value()).isEqualTo(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        var method = ClassSessionRepository.class.getMethod("lockParticipationSessions", java.util.Collection.class);
+        assertThat(method.getAnnotation(org.springframework.data.jpa.repository.Lock.class).value()).isEqualTo(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        assertThat(method.getAnnotation(org.springframework.data.jpa.repository.Query.class).value()).contains("order by c.classSessionId");
+        var requestLock = LeaveRequestRepository.class.getMethod("findByIdForUpdate", UUID.class);
+        assertThat(requestLock.getAnnotation(org.springframework.data.jpa.repository.Lock.class).value()).isEqualTo(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        assertThat(requestLock.getAnnotation(org.springframework.data.jpa.repository.Query.class).value()).doesNotContain("join fetch");
+    }
+
+    @Test void approvalLocksRequestThenPersonThenSessions() {
+        var request = pendingForfeit();
+        service.approve(request.getLeaveRequestId(), null);
+        var order = inOrder(repository, personRepository, classSessionRepository, bookingRepository);
+        order.verify(repository).findByIdForUpdate(request.getLeaveRequestId());
+        order.verify(personRepository).lockForParticipation(personId);
+        order.verify(classSessionRepository).lockParticipationSessions(List.of(leaveSession.getClassSessionId()));
+        order.verify(bookingRepository).findByEnrollment_StudentEnrollmentIdAndClassSession_ClassSessionId(
+                enrollment.getStudentEnrollmentId(), leaveSession.getClassSessionId());
+    }
+
+    @Test void retryAfterApprovalCannotWriteOrNotifyTwice() {
+        var request = pendingForfeit();
+        service.approve(request.getLeaveRequestId(), null);
+        assertThatThrownBy(() -> service.approve(request.getLeaveRequestId(), null))
+                .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(TrainingErrorCode.LEAVE_REQUEST_ALREADY_PROCESSED));
+        verify(notificationService, times(1)).notifyApproved(request);
+        verify(attendanceRepository, times(1)).save(any());
+    }
+
+    @Test void anotherRequestCannotReuseCancelledSourceBooking() {
+        var request = pendingForfeit();
+        when(bookingRepository.findByEnrollment_StudentEnrollmentIdAndClassSession_ClassSessionId(
+                enrollment.getStudentEnrollmentId(), leaveSession.getClassSessionId())).thenReturn(Optional.of(
+                StudentSessionBooking.builder().status(BookingStatus.CANCELLED).build()));
+        assertThatThrownBy(() -> service.approve(request.getLeaveRequestId(), null)).isInstanceOf(ApiException.class);
+        assertThat(request.getStatus()).isEqualTo(LeaveRequestStatus.PENDING);
+        verify(bookingRepository, never()).save(any()); verifyNoInteractions(notificationService);
+    }
+
+    @Test void existingRealAttendanceBlocksApprovalWithoutSideEffects() {
+        var request = pendingForfeit();
+        when(attendanceRepository.existsByClassSession_ClassSessionIdAndPerson_PersonIdAndAttendanceStatusNot(
+                leaveSession.getClassSessionId(), personId, AttendanceStatus.EXCUSED)).thenReturn(true);
+        assertThatThrownBy(() -> service.approve(request.getLeaveRequestId(), null)).isInstanceOf(ApiException.class);
+        verify(bookingRepository, never()).save(any()); verifyNoInteractions(notificationService);
     }
 
     @Test

@@ -53,9 +53,9 @@ class MarketingReferralEventServiceTest {
         service.recordLead(first,token);
         service.recordLead(first,token);
         service.recordLead(second,token);
-        var params=ArgumentCaptor.forClass(MapSqlParameterSource.class);
-        verify(jdbc,times(3)).update(contains("ON CONFLICT(tenant_id,event_key) DO NOTHING"),params.capture());
-        assertThat(params.getAllValues().get(0).getValue("key")).isEqualTo(params.getAllValues().get(1).getValue("key")).isNotEqualTo(params.getAllValues().get(2).getValue("key"));
+        var keys=ArgumentCaptor.forClass(String.class);
+        verify(events,times(3)).insertIgnoreConflict(any(),eq(tenant),eq(visitor),eq(visit),eq(referrer),isNull(),any(),eq("LEAD_CREATED"),keys.capture());
+        assertThat(keys.getAllValues().get(0)).isEqualTo(keys.getAllValues().get(1)).isNotEqualTo(keys.getAllValues().get(2));
     }
     @Test void crossTenantCapabilityCannotAttributeLead()
     {

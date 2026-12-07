@@ -51,7 +51,7 @@ class AuthSessionServiceTest {
     void refreshRotationReplacesHashSoOldTokenCannotMatchAgain() {
         String current = "current-refresh-token";
         String next = "next-refresh-token";
-        AuthSession session = AuthSession.builder().authSessionId(UUID.randomUUID())
+        AuthSession session = AuthSession.builder().authSessionId(UUID.randomUUID()).user(User.builder().userId(UUID.randomUUID()).build())
                 .expiresAt(LocalDateTime.now().plusMinutes(10)).revoked(false).build();
         when(sessions.findByRefreshTokenHashForUpdate(RefreshTokenUtil.sha256(current)))
                 .thenReturn(Optional.of(session));
@@ -66,7 +66,7 @@ class AuthSessionServiceTest {
     @Test
     void revokeMarksThePersistedSessionImmediately() {
         UUID sessionId = UUID.randomUUID();
-        AuthSession session = AuthSession.builder().authSessionId(sessionId).revoked(false).build();
+        AuthSession session = AuthSession.builder().authSessionId(sessionId).user(User.builder().userId(UUID.randomUUID()).build()).revoked(false).build();
         when(sessions.findById(sessionId)).thenReturn(Optional.of(session));
 
         service.revoke(sessionId);
@@ -81,9 +81,9 @@ class AuthSessionServiceTest {
         UUID sessionId = UUID.randomUUID();
         UUID targetId = UUID.randomUUID();
         User user = User.builder().userId(userId).build();
-        AuthSession session = AuthSession.builder().authSessionId(sessionId).user(user).revoked(false).build();
+        AuthSession session = AuthSession.builder().authSessionId(sessionId).user(user).tenantId(UUID.randomUUID()).revoked(false).build();
         when(sessions.findById(sessionId)).thenReturn(Optional.of(session));
-        when(userPersons.findByUserPersonIdAndUser_UserIdAndActiveTrue(targetId, userId))
+        when(userPersons.findByUserPersonIdAndTenantIdAndUser_UserIdAndActiveTrue(targetId, session.getTenantId(), userId))
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.switchContext(userId, sessionId, targetId))
@@ -110,7 +110,7 @@ class AuthSessionServiceTest {
                 userPerson.getUserPersonId(), personId, RelationshipType.OWNER,
                 null, null, null, publicUrl);
 
-        when(userPersons.findAllByUser_UserIdAndActiveTrue(userId)).thenReturn(List.of(userPerson));
+        when(userPersons.findAllByTenantIdAndUser_UserIdAndActiveTrue(any(), eq(userId))).thenReturn(List.of(userPerson));
         when(supabaseStorageService.getPublicUrl(objectPath)).thenReturn(publicUrl);
         when(userPersonMapper.toLoginContext(userPerson, publicUrl)).thenReturn(expected);
 

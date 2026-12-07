@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(com.dat.ai_receptionist_web.testing.TenantTestExtension.class)
 class RolePermissionServiceCacheTest {
 
     @Test
@@ -54,7 +55,7 @@ class RolePermissionServiceCacheTest {
                     permission
             );
 
-            when(roleRepository.findById(any(Role.Key.class))).thenReturn(Optional.of(role));
+            when(roleRepository.findByTenantIdAndCode(any(), anyString())).thenReturn(Optional.of(role));
             when(permissionRepository.findById(1)).thenReturn(Optional.of(permission));
             when(rolePermissionRepository.save(any(RolePermission.class))).thenReturn(rolePermission);
             when(mapper.toResponse(any(RolePermission.class)))

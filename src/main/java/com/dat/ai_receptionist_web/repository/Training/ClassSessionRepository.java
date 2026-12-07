@@ -16,12 +16,50 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID> {
+    @Query("""
+        select distinct c from ClassSession c join fetch c.course
+        where c.sessionDate between :fromDate and :toDate and exists (
+            select 1 from StudentEnrollmentSchedule link join link.studentEnrollment e
+            where e.studentPerson.personId = :personId
+              and e.status in (com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus.ACTIVE,
+                  com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus.COMPLETED,
+                  com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus.EXPIRED)
+              and c.sessionDate between e.startDate and e.endDate
+              and link.courseSchedule = c.courseSchedule
+              and (link.effectiveFrom is null or link.effectiveFrom <= c.sessionDate)
+              and (link.effectiveTo is null or link.effectiveTo >= c.sessionDate)
+              and (link.status = com.dat.ai_receptionist_web.enums.Training.EnrollmentScheduleStatus.ACTIVE or link.effectiveTo is not null)
+        )
+        """)
+    List<ClassSession> findPersonalTimetableSessions(@Param("fromDate") LocalDate fromDate,
+            @Param("toDate") LocalDate toDate, @Param("personId") UUID personId);
+
+    @Query("""
+        select (count(link) > 0) from StudentEnrollmentSchedule link
+        join link.studentEnrollment e join link.courseSchedule cs join cs.classSchedule slot
+        where e.studentPerson.personId = :personId
+          and e.status = com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus.ACTIVE
+          and :date between e.startDate and e.endDate
+          and (link.effectiveFrom is null or link.effectiveFrom <= :date)
+          and (link.effectiveTo is null or link.effectiveTo >= :date)
+          and (link.status = com.dat.ai_receptionist_web.enums.Training.EnrollmentScheduleStatus.ACTIVE or link.effectiveTo is not null)
+          and (cs.startDate is null or cs.startDate <= :date) and (cs.endDate is null or cs.endDate >= :date)
+          and slot.weekday = :weekday and slot.startTime < :endTime and slot.endTime > :startTime
+          and cs.courseScheduleId <> :excludedScheduleId
+        """)
+    boolean existsPersonalScheduleOverlap(@Param("personId") UUID personId, @Param("date") LocalDate date,
+            @Param("weekday") com.dat.ai_receptionist_web.enums.Core.Weekday weekday,
+            @Param("startTime") LocalTime startTime, @Param("endTime") LocalTime endTime,
+            @Param("excludedScheduleId") UUID excludedScheduleId);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from ClassSession s where s.courseSchedule.courseScheduleId = :id and s.sessionDate >= :fromDate order by s.sessionDate, s.classSessionId")
     List<ClassSession> findForTypeChange(@Param("id") UUID id, @Param("fromDate") LocalDate fromDate);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from ClassSession c join fetch c.course join fetch c.courseSchedule where c.classSessionId = :id")
     Optional<ClassSession> findDetailedByIdForUpdate(@Param("id") UUID id);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from ClassSession c where c.classSessionId in :ids order by c.classSessionId")
+    List<ClassSession> lockParticipationSessions(@Param("ids") Collection<UUID> ids);
 
     @Query("select c from ClassSession c join fetch c.course join fetch c.courseSchedule where c.classSessionId = :id")
     Optional<ClassSession> findDetailedById(@Param("id") UUID id);

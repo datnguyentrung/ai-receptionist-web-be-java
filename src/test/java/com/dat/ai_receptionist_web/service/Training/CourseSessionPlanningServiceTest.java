@@ -56,7 +56,7 @@ class CourseSessionPlanningServiceTest {
 
         Branch branch = Branch.builder().branchId(1L).build();
         scheduleA = ClassSchedule.builder().scheduleId(UUID.randomUUID())
-                .branch(branch).location(BranchLocation.INDOOR)
+                .branch(branch)
                 .weekday(Weekday.MONDAY).startTime(LocalTime.of(18, 0))
                 .endTime(LocalTime.of(19, 30)).status(ScheduleStatus.ACTIVE).build();
 

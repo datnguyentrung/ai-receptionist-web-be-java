@@ -15,6 +15,7 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(com.dat.ai_receptionist_web.testing.TenantTestExtension.class)
 class RolePermissionServiceAssignmentTest {
     private final RoleRepository roleRepository = mock(RoleRepository.class);
     private final PermissionRepository permissionRepository = mock(PermissionRepository.class);
@@ -27,7 +28,7 @@ class RolePermissionServiceAssignmentTest {
     @Test
     void firstSyncAddsMissingPermissionsAndIncrementsVersionOnce() {
         Role role = role("SUPER_ADMIN", 4);
-        when(roleRepository.findById(any(Role.Key.class))).thenReturn(Optional.of(role));
+        when(roleRepository.findByTenantIdAndCode(any(), anyString())).thenReturn(Optional.of(role));
         when(roleRepository.findByTenantIdAndCodeForUpdate(any(), eq("SUPER_ADMIN"))).thenReturn(Optional.of(role));
         when(rolePermissionRepository.findPermissionCodes(any(), eq("SUPER_ADMIN")))
                 .thenReturn(new TreeSet<>(Set.of(PermissionDefinition.BRANCH_READ.getCode())))
@@ -62,7 +63,7 @@ class RolePermissionServiceAssignmentTest {
     void unchangedSyncDoesNotWriteOrIncrementVersion() {
         Role role = role("SUPER_ADMIN", 7);
         Set<String> desired = Set.of(PermissionDefinition.BRANCH_READ.getCode());
-        when(roleRepository.findById(any(Role.Key.class))).thenReturn(Optional.of(role));
+        when(roleRepository.findByTenantIdAndCode(any(), anyString())).thenReturn(Optional.of(role));
         when(rolePermissionRepository.findPermissionCodes(any(), eq("SUPER_ADMIN"))).thenReturn(new TreeSet<>(desired));
 
         RolePermissionService.SyncResult result = service.replaceInternal("SUPER_ADMIN", desired);
@@ -80,7 +81,7 @@ class RolePermissionServiceAssignmentTest {
     @Test
     void mixedAddRemoveIncrementsVersionOnce() {
         Role role = role("SYSTEM_ADMIN", 3);
-        when(roleRepository.findById(any(Role.Key.class))).thenReturn(Optional.of(role));
+        when(roleRepository.findByTenantIdAndCode(any(), anyString())).thenReturn(Optional.of(role));
         when(roleRepository.findByTenantIdAndCodeForUpdate(any(), eq("SYSTEM_ADMIN"))).thenReturn(Optional.of(role));
         when(rolePermissionRepository.findPermissionCodes(any(), eq("SYSTEM_ADMIN"))).thenReturn(new TreeSet<>(Set.of(
                 PermissionDefinition.BRANCH_READ.getCode(),

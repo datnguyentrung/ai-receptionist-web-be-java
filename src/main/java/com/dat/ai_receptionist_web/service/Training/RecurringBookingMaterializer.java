@@ -27,13 +27,16 @@ import java.util.stream.Collectors;
 public class RecurringBookingMaterializer {
     private final StudentEnrollmentScheduleRepository scheduleRepository;
     private final StudentSessionBookingRepository bookingRepository;
+    private final com.dat.ai_receptionist_web.repository.Training.ClassSessionRepository classSessionRepository;
 
+    @org.springframework.transaction.annotation.Transactional
     public void materialize(Collection<ClassSession> sessions) {
         if (sessions.isEmpty()) {
             return;
         }
 
         List<ClassSession> sessionList = List.copyOf(sessions);
+        classSessionRepository.lockParticipationSessions(sessionList.stream().map(ClassSession::getClassSessionId).toList());
         LocalDate fromDate = sessionList.stream().map(ClassSession::getSessionDate).min(LocalDate::compareTo).orElseThrow();
         LocalDate untilDate = sessionList.stream().map(ClassSession::getSessionDate).max(LocalDate::compareTo).orElseThrow();
         var courseScheduleIds = sessionList.stream()

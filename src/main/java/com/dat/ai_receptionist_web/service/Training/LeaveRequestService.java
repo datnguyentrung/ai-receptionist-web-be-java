@@ -90,11 +90,7 @@ public class LeaveRequestService {
         if (status == LeaveRequestStatus.APPROVED || status == LeaveRequestStatus.REJECTED) {
             return Sort.by(Sort.Order.desc("reviewedAt"), Sort.Order.desc("createdAt"));
         }
-        return Sort.by(
-                Sort.Order.asc("classSession.sessionDate"),
-                Sort.Order.asc("classSession.startTime"),
-                Sort.Order.asc("createdAt")
-        );
+        return Sort.by(Sort.Order.desc("createdAt"));
     }
 
     @Transactional(readOnly = true)
@@ -210,18 +206,35 @@ public class LeaveRequestService {
 
         StudentEnrollment enrollment = request.getStudentEnrollment();
         if (enrollment != null) {
+            lockParticipation(request);
             ClassSession leaveSession = request.getClassSession();
+            if (enrollment.getStatus() != StudentEnrollmentStatus.ACTIVE)
+                throw new ApiException(TrainingErrorCode.MAKEUP_SOURCE_BOOKING_INVALID);
+            if (attendanceRepository.existsByClassSession_ClassSessionIdAndPerson_PersonIdAndAttendanceStatusNot(
+                    leaveSession.getClassSessionId(), request.getPerson().getPersonId(), AttendanceStatus.EXCUSED)) {
+                throw new ApiException(TrainingErrorCode.MAKEUP_SOURCE_BOOKING_INVALID,
+                        "Buổi nghỉ đã có kết quả điểm danh; cần xử lý ngoại lệ trước khi duyệt");
+            }
             Optional<StudentSessionBooking> sourceBooking = bookingRepository
                     .findByEnrollment_StudentEnrollmentIdAndClassSession_ClassSessionId(
                             enrollment.getStudentEnrollmentId(),
                             leaveSession.getClassSessionId());
+            if (sourceBooking.isPresent() && sourceBooking.get().getStatus() != BookingStatus.RESERVED)
+                throw new ApiException(TrainingErrorCode.MAKEUP_SOURCE_BOOKING_INVALID);
 
             if (request.getMakeupClassSession() != null) {
-                ClassSession makeupSession = classSessionRepository
-                        .findDetailedByIdForUpdate(request.getMakeupClassSession().getClassSessionId())
-                        .orElseThrow(() -> new ApiException(TrainingErrorCode.CLASS_SESSION_NOT_FOUND));
+                ClassSession makeupSession = request.getMakeupClassSession();
+                if (bookingRepository.existsByEnrollment_StudentEnrollmentIdAndClassSession_ClassSessionId(
+                        enrollment.getStudentEnrollmentId(), makeupSession.getClassSessionId())) {
+                    throw new ApiException(TrainingErrorCode.LEAVE_REQUEST_MAKEUP_UNAVAILABLE,
+                            "Buổi học bù đã có booking, kể cả booking đã hủy; cần chọn buổi khác");
+                }
                 validateMakeupEligibility(
                         enrollment, leaveSession, makeupSession, request.getPerson().getPersonId());
+
+                if (sourceBooking.isEmpty()) bookingRepository.save(StudentSessionBooking.builder()
+                        .enrollment(enrollment).classSession(leaveSession).source(BookingSource.RECURRING)
+                        .status(BookingStatus.CANCELLED).bookedAt(LocalDateTime.now()).cancelledAt(LocalDateTime.now()).build());
 
                 sourceBooking.filter(b -> b.getStatus() == BookingStatus.RESERVED).ifPresent(b -> {
                     b.setStatus(BookingStatus.CANCELLED);
@@ -239,6 +252,9 @@ public class LeaveRequestService {
                 bookingRepository.save(makeupBooking);
                 recordExcusedAttendanceIfMissing(leaveSession, enrollment, request.getPerson());
             } else if (request.isAcceptForfeit()) {
+                if (sourceBooking.isEmpty()) bookingRepository.save(StudentSessionBooking.builder()
+                        .enrollment(enrollment).classSession(leaveSession).source(BookingSource.RECURRING)
+                        .status(BookingStatus.SETTLED).bookedAt(LocalDateTime.now()).settledAt(LocalDateTime.now()).build());
                 sourceBooking.filter(b -> b.getStatus() == BookingStatus.RESERVED).ifPresent(b -> {
                     b.setStatus(BookingStatus.SETTLED);
                     b.setSettledAt(LocalDateTime.now());
@@ -253,6 +269,17 @@ public class LeaveRequestService {
         request.setReviewNote(note);
         notificationService.notifyApproved(request);
         return mapper.toResponse(request);
+    }
+
+    // Request -> person -> sessions (ordered). Serializes different requests for one
+    // person, and capacity checks against recurring booking generation.
+    void lockParticipation(LeaveRequest request) {
+        personRepository.lockForParticipation(request.getPerson().getPersonId())
+                .orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND));
+        var ids = new java.util.ArrayList<UUID>();
+        ids.add(request.getClassSession().getClassSessionId());
+        if (request.getMakeupClassSession() != null) ids.add(request.getMakeupClassSession().getClassSessionId());
+        classSessionRepository.lockParticipationSessions(ids);
     }
 
     @Transactional
@@ -309,7 +336,7 @@ public class LeaveRequestService {
                 .orElseThrow(() -> new ApiException(TrainingErrorCode.MAKEUP_SOURCE_BOOKING_INVALID));
     }
 
-    private void validateMakeupEligibility(
+    void validateMakeupEligibility(
             StudentEnrollment enrollment,
             ClassSession leaveSession,
             ClassSession makeupSession,
@@ -318,6 +345,7 @@ public class LeaveRequestService {
         List<StudentSessionBooking> activeBookings = bookingRepository.findReservedByPersonId(personId);
         long bookedCount = bookingRepository.countByClassSession_ClassSessionIdAndStatusNot(
                 makeupSession.getClassSessionId(), BookingStatus.CANCELLED);
+        bookedCount += bookingRepository.countUnmaterializedRecurringParticipants(makeupSession.getClassSessionId());
         if (!isMakeupEligible(enrollment, leaveSession, makeupSession, activeBookings, bookedCount, LocalDateTime.now())) {
             throw new ApiException(TrainingErrorCode.LEAVE_REQUEST_MAKEUP_UNAVAILABLE);
         }
@@ -385,6 +413,11 @@ public class LeaveRequestService {
                     && candidate.getStartTime().isBefore(s.getEndTime());
         });
         if (alreadyBookedOrOverlapping) {
+            return false;
+        }
+        if (classSessionRepository.existsPersonalScheduleOverlap(enrollment.getStudentPerson().getPersonId(),
+                candidate.getSessionDate(), com.dat.ai_receptionist_web.enums.Core.Weekday.valueOf(candidate.getSessionDate().getDayOfWeek().name()),
+                candidate.getStartTime(), candidate.getEndTime(), leaveSession.getCourseSchedule().getCourseScheduleId())) {
             return false;
         }
         return candidate.getCourse().getCapacity() - Math.toIntExact(bookedCount) > 0;

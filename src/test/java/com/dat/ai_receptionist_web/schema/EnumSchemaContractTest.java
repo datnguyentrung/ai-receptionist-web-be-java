@@ -38,7 +38,7 @@ class EnumSchemaContractTest {
         assertValues(EvaluationStatus.class, "PENDING", "GOOD", "AVERAGE", "WEAK");
         assertValues(WalletTransactionDirection.class, "CREDIT", "DEBIT");
         assertValues(NotificationType.class, "SYSTEM", "ATTENDANCE", "TUITION", "CLASS_SCHEDULE",
-                "COACH_TIMESHEET", "ANNOUNCEMENT", "CLASS_SESSION_REPORT");
+                "COACH_TIMESHEET", "ANNOUNCEMENT", "CLASS_SESSION_REPORT", "DEVICE_ALERT");
         assertValues(BranchLocation.class, "INDOOR", "OUTDOOR", "ONLINE");
     }
 

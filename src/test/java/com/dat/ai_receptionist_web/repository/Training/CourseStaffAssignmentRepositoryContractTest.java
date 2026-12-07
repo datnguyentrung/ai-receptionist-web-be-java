@@ -12,12 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CourseStaffAssignmentRepositoryContractTest {
     @Test
     void accessibleListCanBeScopedToOneCourseSchedule() throws Exception {
-        Query query = CourseStaffAssignmentRepository.class
-                .getMethod("findAccessible", UUID.class, boolean.class, boolean.class,
-                        boolean.class, UUID.class, UUID.class, Collection.class,
-                        boolean.class, LocalDate.class, String.class,
-                        org.springframework.data.domain.Pageable.class)
-                .getAnnotation(Query.class);
+        Query query = CourseStaffAssignmentRepository.class.getMethod("findAccessible", UUID.class, boolean.class, boolean.class, boolean.class, UUID.class, UUID.class, UUID.class, java.util.Collection.class, boolean.class, LocalDate.class, String.class, org.springframework.data.domain.Pageable.class).getAnnotation(Query.class);
 
         assertThat(query).isNotNull();
         assertThat(query.value())

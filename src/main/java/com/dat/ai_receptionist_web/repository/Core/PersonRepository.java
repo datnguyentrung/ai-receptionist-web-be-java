@@ -10,6 +10,9 @@ import org.springframework.data.repository.query.Param;
 import java.util.*;
 
 public interface PersonRepository extends JpaRepository<Person, UUID>, JpaSpecificationExecutor<Person> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Person p where p.personId = :id")
+    Optional<Person> lockForParticipation(@Param("id") UUID id);
     java.util.Optional<Person> findByTenantIdAndPersonId(UUID tenantId,UUID personId);
 
     Page<Person> findAllByTenantId(UUID tenantId, Pageable pageable);

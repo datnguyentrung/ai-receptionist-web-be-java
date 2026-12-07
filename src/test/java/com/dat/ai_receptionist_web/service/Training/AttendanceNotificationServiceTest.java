@@ -78,7 +78,7 @@ class AttendanceNotificationServiceTest {
         return SessionAttendance.builder()
                 .sessionAttendanceId(UUID.randomUUID())
                 .classSession(session)
-                .studentEnrollment(enrollment)
+                .person(person).studentEnrollment(enrollment)
                 .attendanceStatus(AttendanceStatus.PRESENT)
                 .build();
     }

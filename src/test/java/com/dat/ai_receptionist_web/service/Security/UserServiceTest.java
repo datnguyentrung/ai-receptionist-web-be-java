@@ -36,6 +36,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+@org.junit.jupiter.api.extension.ExtendWith(com.dat.ai_receptionist_web.testing.TenantTestExtension.class)
 class UserServiceTest {
     @Mock
     UserRepository userRepository;
@@ -95,7 +96,7 @@ class UserServiceTest {
         RoleDTO.BriefResponse roleResponse = new RoleDTO.BriefResponse("MANAGER", "Manager", 3L);
 
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
-        when(userPersonRepository.findAllByUser_UserIdAndActiveTrue(userId)).thenReturn(List.of(userPerson));
+        when(userPersonRepository.findAllByTenantIdAndUser_UserIdAndActiveTrue(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(userId))).thenReturn(List.of(userPerson));
         when(personMapper.toSimpleResponse(person)).thenReturn(personResponse);
         when(userRoleRepository.findAllDetailedByTenantIdAndUserId(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(userId))).thenReturn(List.of(userRole));
         when(roleMapper.toBriefResponse(role)).thenReturn(roleResponse);
@@ -106,7 +107,7 @@ class UserServiceTest {
         assertThat(response.phoneNumber()).isEqualTo("0900000001");
         assertThat(response.persons()).containsExactly(personResponse);
         assertThat(response.roles()).containsExactly(roleResponse);
-        verify(userPersonRepository).findAllByUser_UserIdAndActiveTrue(userId);
+        verify(userPersonRepository).findAllByTenantIdAndUser_UserIdAndActiveTrue(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(userId));
         verify(userRoleRepository).findAllDetailedByTenantIdAndUserId(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(userId));
     }
 

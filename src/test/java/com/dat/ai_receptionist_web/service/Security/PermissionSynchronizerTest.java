@@ -56,8 +56,8 @@ class PermissionSynchronizerTest {
         synchronizer.run(new DefaultApplicationArguments());
 
         verify(rolePermissionRepository).deleteByPermissionCodeIn(Set.of(obsoleteCode));
-        verify(roleRepository).incrementPermissionVersion(any(), eq("SUPER_ADMIN"));
-        verify(roleRepository).incrementPermissionVersion(any(), eq("SYSTEM_ADMIN"));
+        verify(rolePermissionRepository).incrementAffectedRoleVersionsByPermissionCodeIn(Set.of(obsoleteCode));
+
         verify(permissionRepository).deleteByCodes(Set.of(obsoleteCode));
     }
 

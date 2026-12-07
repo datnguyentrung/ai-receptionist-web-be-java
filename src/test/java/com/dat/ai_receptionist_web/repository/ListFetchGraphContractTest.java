@@ -74,7 +74,9 @@ class ListFetchGraphContractTest {
     }
 
     private static void assertDetailedListQuery(Class<?> repositoryType, String... expectedFetches) throws Exception {
-        Query query = repositoryType.getMethod("findAllDetailed", Pageable.class).getAnnotation(Query.class);
+        Query query = (repositoryType == UserRoleRepository.class || repositoryType == RolePermissionRepository.class
+                ? repositoryType.getMethod("findAllDetailedByTenantId", UUID.class, Pageable.class)
+                : repositoryType.getMethod("findAllDetailed", Pageable.class)).getAnnotation(Query.class);
 
         assertThat(query.value()).contains(expectedFetches);
         assertThat(query.countQuery()).isNotBlank();

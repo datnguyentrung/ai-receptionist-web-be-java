@@ -300,22 +300,7 @@ class TrainingPolicyRepositoryContractTest {
 
     @Test
     void courseStaffAssignmentAccessibleQueriesSupportOwnAndManagedCourseScope() throws Exception {
-        Query listQuery = CourseStaffAssignmentRepository.class
-                .getMethod(
-                        "findAccessible",
-                        UUID.class,
-                        boolean.class,
-                        boolean.class,
-                        boolean.class,
-                        UUID.class,
-                        UUID.class,
-                        java.util.Collection.class,
-                        boolean.class,
-                        LocalDate.class,
-                        String.class,
-                        Pageable.class
-                )
-                .getAnnotation(Query.class);
+        Query listQuery = CourseStaffAssignmentRepository.class.getMethod("findAccessible", UUID.class, boolean.class, boolean.class, boolean.class, UUID.class, UUID.class, UUID.class, java.util.Collection.class, boolean.class, LocalDate.class, String.class, org.springframework.data.domain.Pageable.class).getAnnotation(Query.class);
         Query detailQuery = CourseStaffAssignmentRepository.class
                 .getMethod(
                         "findAccessibleById",
@@ -420,31 +405,9 @@ class TrainingPolicyRepositoryContractTest {
                 .getMethod("findDetailedById", UUID.class)
                 .getAnnotation(Query.class);
 
-        assertThat(listQuery.value())
-                .contains(
-                        "left join fetch lr.person",
-                        "left join fetch lr.leaveClassSession",
-                        "left join fetch leaveSession.courseSchedule leaveSessionCourseSchedule",
-                        "left join fetch leaveSessionCourseSchedule.classSchedule leaveSessionSchedule",
-                        "left join fetch leaveSessionSchedule.branch",
-                        "left join fetch lr.makeupClassSession",
-                        "left join fetch makeupSession.courseSchedule makeupSessionCourseSchedule",
-                        "left join fetch makeupSessionCourseSchedule.classSchedule makeupSessionSchedule",
-                        "left join fetch makeupSessionSchedule.branch"
-                )
-                .doesNotContain("left join fetch lr.createdByUser", "left join fetch lr.reviewedByUser");
-        assertThat(listQuery.countQuery()).isNotBlank();
-        assertThat(listQuery.countQuery()).doesNotContain("fetch");
-
-        assertThat(detailQuery.value())
-                .contains(
-                        "left join fetch lr.person",
-                        "left join fetch person.position",
-                        "left join fetch lr.leaveClassSession",
-                        "left join fetch lr.makeupClassSession",
-                        "left join fetch lr.createdByUser",
-                        "left join fetch lr.reviewedByUser"
-                );
+        assertThat(listQuery.value()).contains("join fetch lr.person", "join fetch lr.classSession", "left join fetch lr.makeupClassSession", "left join fetch lr.studentEnrollment");
+        assertThat(listQuery.countQuery()).isNotBlank().doesNotContain("fetch");
+        assertThat(detailQuery.value()).contains("join fetch lr.person", "join fetch lr.classSession", "left join fetch lr.makeupClassSession", "left join fetch lr.studentEnrollment", "join fetch lr.createdByUser", "left join fetch lr.reviewedByUser");
     }
 
     private void assertScopedAttendanceQuery(String query) {

@@ -11,6 +11,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@org.junit.jupiter.api.extension.ExtendWith(com.dat.ai_receptionist_web.testing.TenantTestExtension.class)
 class SystemPositionSynchronizerTest {
     private final PositionRepository positionRepository = mock(PositionRepository.class);
     private final SystemPositionSynchronizer synchronizer = new SystemPositionSynchronizer(positionRepository);

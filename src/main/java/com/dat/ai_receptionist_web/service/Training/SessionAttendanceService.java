@@ -256,6 +256,7 @@ public class SessionAttendanceService {
         ClassSession session = classSessionRepository.findDetailedById(request.classSessionId())
                 .orElseThrow(() -> new ApiException(TrainingErrorCode.CLASS_SESSION_NOT_FOUND));
         Person person = resolvePerson(request.personId());
+        lockAttendanceParticipation(person.getPersonId(), session.getClassSessionId());
         StudentEnrollment enrollment = resolveEnrollment(
                 request.studentEnrollmentId(),
                 person,
@@ -898,6 +899,10 @@ public class SessionAttendanceService {
                 .orElseThrow(() -> new ApiException(TrainingErrorCode.CLASS_SESSION_NOT_FOUND));
         StudentEnrollment enrollment = studentEnrollmentRepository.findById(studentEnrollmentId)
                 .orElseThrow(() -> new ApiException(TrainingErrorCode.STUDENT_ENROLLMENT_NOT_FOUND));
+        lockAttendanceParticipation(enrollment.getStudentPerson().getPersonId(), classSessionId);
+        var existing = repository.findByClassSession_ClassSessionIdAndStudentEnrollment_StudentEnrollmentId(
+                classSessionId, studentEnrollmentId);
+        if (existing.isPresent()) return existing.get();
         // Kiểm tra loại cá nhân học viên và chính sách tạo bản ghi.
         personCodePolicy.requireStudent(enrollment.getStudentPerson());
         accessPolicy.requireCanCreate(
@@ -945,6 +950,11 @@ public class SessionAttendanceService {
         entity.setEvaluationStatus(EvaluationStatus.PENDING);
         entity.setNote("FACE_CHECK_IN");
         return entity;
+    }
+
+    private void lockAttendanceParticipation(UUID personId, UUID sessionId) {
+        personRepository.lockForParticipation(personId);
+        classSessionRepository.lockParticipationSessions(List.of(sessionId));
     }
 
     /**

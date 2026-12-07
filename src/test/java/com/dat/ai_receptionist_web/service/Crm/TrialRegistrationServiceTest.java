@@ -23,6 +23,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@org.junit.jupiter.api.extension.ExtendWith(com.dat.ai_receptionist_web.testing.TenantTestExtension.class)
 class TrialRegistrationServiceTest {
     private final TrialRegistrationRepository repository =
             mock(TrialRegistrationRepository.class);
@@ -46,9 +47,10 @@ class TrialRegistrationServiceTest {
                 leadId, classSessionId, coachId, TrialRegistrationStatus.BOOKED,
                 null, "On time", "Follow up");
 
-        when(leads.findById(leadId)).thenReturn(Optional.of(lead));
-        when(classSessions.findById(classSessionId)).thenReturn(Optional.of(classSession));
-        when(people.findById(coachId)).thenReturn(Optional.of(coach));
+        classSession.setTenantId(com.dat.ai_receptionist_web.context.TenantContext.requireTenantId());
+        when(leads.findByTenantIdAndLeadId(com.dat.ai_receptionist_web.context.TenantContext.requireTenantId(), leadId)).thenReturn(Optional.of(lead));
+        when(classSessions.findDetailedById(classSessionId)).thenReturn(Optional.of(classSession));
+        when(people.findByTenantIdAndPersonId(com.dat.ai_receptionist_web.context.TenantContext.requireTenantId(), coachId)).thenReturn(Optional.of(coach));
         when(repository.save(any(TrialRegistration.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         when(mapper.toResponse(any(TrialRegistration.class))).thenReturn(response);

@@ -23,14 +23,14 @@ class MarketingContentSyncServiceTest {
     private final MarketingMetricProvider provider=mock(MarketingMetricProvider.class);
     private final RateLimitingService limiter=mock(RateLimitingService.class);
     private final PlatformTransactionManager manager=mock(PlatformTransactionManager.class);
-    private final MarketingContent content=MarketingContent.builder().marketingContentId(id).canonicalUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ").externalPostId("dQw4w9WgXcQ").platform(MarketingPlatform.YOUTUBE).publishedAt(LocalDateTime.now().minusDays(2)).nextSyncAt(LocalDateTime.now().minusMinutes(1)).viewCount(10L).marketingSocialAccount(MarketingSocialAccount.builder().active(true).externalAccountId("club").credentialRef("channel").build()).build();
+    private final MarketingContent content=MarketingContent.builder().marketingContentId(id).canonicalUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ").externalPostId("dQw4w9WgXcQ").platform(MarketingPlatform.YOUTUBE).status(MarketingContentStatus.PUBLISHED).publishedAt(LocalDateTime.now().minusDays(2)).nextSyncAt(LocalDateTime.now().minusMinutes(1)).viewCount(10L).marketingSocialAccount(MarketingSocialAccount.builder().active(true).externalAccountId("club").credentialRef("channel").build()).build();
     private MarketingContentSyncService service;
     @BeforeEach void setup()
     {
         when(access.tenant()).thenReturn(tenant);
         when(manager.getTransaction(any())).thenAnswer(i->new SimpleTransactionStatus());
         when(contents.lock(tenant,id)).thenReturn(Optional.of(content));
-        when(jdbc.queryForList(anyString(),any(MapSqlParameterSource.class),eq(UUID.class))).thenReturn(List.of(id));
+        when(contents.findDueSyncIds(eq(tenant),anyInt())).thenReturn(List.of(id));
         when(provider.platform()).thenReturn(MarketingPlatform.YOUTUBE);
         when(provider.available("channel")).thenReturn(true);
         when(limiter.allowDistributed(anyString(),anyString(),anyInt(),any())).thenReturn(true);

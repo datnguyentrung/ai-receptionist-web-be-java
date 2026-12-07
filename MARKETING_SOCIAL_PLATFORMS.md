@@ -51,3 +51,7 @@ For database integration tests, provide an EMPTY disposable loopback PostgreSQL 
 In `D:/tkd`: `npm run typecheck` and `npm test -- --runTestsByPath src/features/marketing/api/marketing.mapper.test.ts`.
 
 Before production, run migration tests on disposable PostgreSQL, then smoke-test an owned post/video/reel for each configured platform with real credentials and permissions. No real credentials are part of fixtures. Verify the native list/form visually on iOS/Android, including denied permissions, empty lists, pagination, token removal and missing metrics.
+
+## Hibernate collection mapping fix (V65)
+
+The account-to-team collection joins by account UUID only. V65 supplies its required tenant column using `security.current_tenant_id()`. Apply V65 before running the updated backend; existing composite foreign keys and RLS remain intact. This avoids Hibernate 7.2 constructing a synthetic property from a generated ID plus inherited tenant ID, which caused IDs to change on flush. An H2 persistence regression covers insert, repeated flush, commit, reload, token update and team changes with and without initial team links. It does not replace the PostgreSQL RLS integration tests.

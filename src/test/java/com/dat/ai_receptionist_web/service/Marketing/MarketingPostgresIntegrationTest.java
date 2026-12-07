@@ -68,6 +68,7 @@ class MarketingPostgresIntegrationTest {
             new com.dat.ai_receptionist_web.migration.V63__migrate_marketing_tokens(new org.springframework.mock.env.MockEnvironment()).migrate(context);
         }
         jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V64__finalize_marketing_shared_accounts.sql")));
+        jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V65__marketing_account_team_tenant_default.sql")));
         analytics=new MarketingAnalyticsRepository(new NamedParameterJdbcTemplate(source));
     }
     @BeforeEach void setup()

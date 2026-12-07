@@ -58,9 +58,11 @@ public class MarketingSocialAccount extends TenantScopedEntity {
     private String displayName;
 
     @ElementCollection(fetch = FetchType.EAGER)
+    // Join by the globally unique PK only. Mixing the generated PK with an inherited
+    // tenant property creates a synthetic Hibernate property that can overwrite the ID.
+    // The database supplies tenant_id and enforces both composite tenant foreign keys.
     @CollectionTable(name = "marketing_social_account_team", schema = "marketing",
-        joinColumns = {@JoinColumn(name = "tenant_id", referencedColumnName = "tenant_id"),
-                       @JoinColumn(name = "marketing_social_account_id", referencedColumnName = "marketing_social_account_id")})
+        joinColumns = @JoinColumn(name = "marketing_social_account_id", referencedColumnName = "marketing_social_account_id"))
     @Column(name = "marketing_team_id", nullable = false)
     @Builder.Default
     private Set<UUID> marketingTeamIds = new HashSet<>();

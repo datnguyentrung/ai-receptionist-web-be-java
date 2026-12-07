@@ -42,6 +42,11 @@ public final class MarketingContentUrlPolicy {
                 }
                 throw invalid("Use a canonical Facebook post, video or reel URL");
             }
+            if(Set.of("instagram.com","www.instagram.com").contains(host)) {
+                if(!path.matches("/(p|reel|tv)/[A-Za-z0-9_-]+/?"))throw invalid("Use a canonical Instagram post URL");
+                path=path.replaceAll("/$", "");
+                return new Post(MarketingPlatform.INSTAGRAM,path.substring(path.lastIndexOf('/')+1),"https://www.instagram.com"+path);
+            }
             throw invalid("Unsupported social post host");
         }
         catch(IllegalArgumentException e) {

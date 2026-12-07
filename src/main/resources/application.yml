@@ -329,6 +329,8 @@ facebook:
 
 # Marketing uses the existing tenant security, Flyway and secret configuration.
 marketing:
+  credentials:
+    encryption-key: ${MARKETING_CREDENTIALS_ENCRYPTION_KEY:}
   sync:
     batch-size: ${MARKETING_SYNC_BATCH_SIZE:25}
     poll-delay-ms: ${MARKETING_SYNC_POLL_DELAY_MS:60000}
@@ -338,7 +340,7 @@ marketing:
     lease-seconds: ${MARKETING_SYNC_LEASE_SECONDS:600}
   providers:
     facebook:
-      graph-version: ${MARKETING_FACEBOOK_GRAPH_VERSION:}
+      graph-version: ${MARKETING_FACEBOOK_GRAPH_VERSION:v21.0}
   alerts:
     accept-minutes: ${MARKETING_LEAD_ACCEPT_MINUTES:30}
     follow-up-hours: ${MARKETING_FOLLOW_UP_HOURS:24}

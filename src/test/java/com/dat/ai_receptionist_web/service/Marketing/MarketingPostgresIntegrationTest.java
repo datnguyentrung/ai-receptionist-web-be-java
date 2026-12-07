@@ -61,6 +61,13 @@ class MarketingPostgresIntegrationTest {
         jdbc.update("INSERT INTO crm.lead(lead_id,tenant_id,created_at,status) VALUES(?,?,CURRENT_TIMESTAMP,'NEW')",legacyLead,
         legacyTenant);
         jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V46__create_marketing_management.sql")));
+        jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V62__marketing_shared_accounts.sql")));
+        try(var connection=source.getConnection()) {
+            var context=org.mockito.Mockito.mock(org.flywaydb.core.api.migration.Context.class);
+            org.mockito.Mockito.when(context.getConnection()).thenReturn(connection);
+            new com.dat.ai_receptionist_web.migration.V63__migrate_marketing_tokens(new org.springframework.mock.env.MockEnvironment()).migrate(context);
+        }
+        jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V64__finalize_marketing_shared_accounts.sql")));
         analytics=new MarketingAnalyticsRepository(new NamedParameterJdbcTemplate(source));
     }
     @BeforeEach void setup()
@@ -88,11 +95,11 @@ class MarketingPostgresIntegrationTest {
         jdbc.update("INSERT INTO marketing.marketing_team_member(tenant_id,marketing_team_member_id,marketing_team_id,user_id,role,joined_at,created_at,updated_at,version) VALUES(?,?,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)",
         tenant,UUID.randomUUID(),team,person,role);
     }
-    @Test void migrationPreservesLegacyLeadAndCreatesExactlyEightProtectedTables()
+    @Test void migrationPreservesLegacyLeadAndCreatesNineProtectedTables()
     {
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM information_schema.tables WHERE table_schema='marketing'",Integer.class)).isEqualTo(8);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM information_schema.tables WHERE table_schema='marketing'",Integer.class)).isEqualTo(9);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM crm.lead WHERE lead_id=?",Integer.class,legacyLead)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM pg_policies WHERE schemaname='marketing'",Integer.class)).isEqualTo(8);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pg_policies WHERE schemaname='marketing'",Integer.class)).isEqualTo(9);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM pg_indexes WHERE schemaname='marketing' AND indexdef LIKE '%WHERE%'",
         Integer.class)).isGreaterThanOrEqualTo(7);
     }
@@ -144,5 +151,13 @@ class MarketingPostgresIntegrationTest {
         jdbc.update("INSERT INTO finance.wallet_transaction VALUES(?,?,'REFUND','APPROVED','CREDIT',100,'2026-11-07',?)",
         UUID.randomUUID(),tenant,tx.toString());
         assertThat(analytics.recruitment(params).paidEnrollmentCount()).isZero();
+    }
+    @Test void sharedAccountLinksRejectCrossTenantAndDuplicates() {
+        UUID team=team(),account=UUID.randomUUID();
+        jdbc.update("INSERT INTO marketing.marketing_social_account(tenant_id,marketing_social_account_id,platform,external_account_id,display_name,active,created_at,updated_at,version) VALUES(?,?,'INSTAGRAM','123','Account',true,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)",tenant,account);
+        jdbc.update("INSERT INTO marketing.marketing_social_account_team VALUES(?,?,?)",tenant,account,team);
+        assertThatThrownBy(()->jdbc.update("INSERT INTO marketing.marketing_social_account_team VALUES(?,?,?)",tenant,account,team)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThatThrownBy(()->jdbc.update("INSERT INTO marketing.marketing_social_account_team VALUES(?,?,?)",otherTenant,account,team)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM marketing.marketing_social_account_team WHERE tenant_id=? AND marketing_social_account_id=?",Integer.class,tenant,account)).isEqualTo(1);
     }
 }

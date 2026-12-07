@@ -23,6 +23,7 @@ public class MarketingContentSyncService {
     private final NamedParameterJdbcTemplate jdbc;
     private final List<MarketingMetricProvider> providers;
     private final RateLimitingService limiter;
+    private final MarketingTokenCipher cipher;
     @Value("${marketing.sync.batch-size:25}")
     private int batchSize;
     @Value("${marketing.sync.provider-requests-per-minute:20}")
@@ -33,7 +34,8 @@ public class MarketingContentSyncService {
     private int leaseSeconds=600;
     public record Accepted(String status,String reason) {
     }
-    private record Claim(UUID id,long version,MarketingPlatform platform,String postId,String accountId,String credential) {
+    private record Claim(UUID id,long version,MarketingPlatform platform,String postId,String accountId,UUID socialAccountId,long accountVersion,String credential) {
+        @Override public String toString(){return "SyncClaim["+id+",REDACTED]";}
     }
     public Accepted request(UUID id) {
         return transactions.execute(tx-> {
@@ -59,11 +61,17 @@ public class MarketingContentSyncService {
                 if(!limiter.allowDistributed("marketing-provider",access.tenant()+":"+claim.platform(),Math.max(1,providerRequestsPerMinute),
                 Duration.ofMinutes(1)))throw new MarketingMetricProvider.Failure("RATE_LIMITED", Duration.ofMinutes(1),true);
                 result=providers.stream().filter(p->p.platform()==claim.platform()).findFirst().orElseThrow().fetch(claim.postId(),
-                claim.accountId(),claim.credential());
+                claim.accountId(),cipher.decrypt(access.tenant(),claim.socialAccountId(),claim.credential()));
                 if(result==null)throw new IllegalStateException("Empty provider response");
             }
             catch(MarketingMetricProvider.Failure e) {
                 failure=e;
+            }
+            catch(IllegalArgumentException e) {
+                failure=new MarketingMetricProvider.Failure("PROVIDER_METRICS_UNAVAILABLE",null,false);
+            }
+            catch(IllegalStateException e) {
+                failure=new MarketingMetricProvider.Failure("CREDENTIAL_CONFIGURATION_ERROR",null,false);
             }
             catch(RuntimeException e) {
                 failure=new MarketingMetricProvider.Failure("PROVIDER_REQUEST_FAILED",null,true);
@@ -85,15 +93,17 @@ public class MarketingContentSyncService {
         c.setNextSyncAt(LocalDateTime.now().plusSeconds(Math.max(60,leaseSeconds)));
         contents.flush();
         var a=c.getMarketingSocialAccount();
-        return new Claim(id,c.getVersion(),c.getPlatform(),c.getExternalPostId(),a.getExternalAccountId(),a.getCredentialRef());
+        return new Claim(id,c.getVersion(),c.getPlatform(),c.getExternalPostId(),a.getExternalAccountId(),a.getMarketingSocialAccountId(),a.getVersion(),a.getAccessTokenEncrypted());
     }
     private boolean eligible(MarketingContent c) {
         var a=c.getMarketingSocialAccount();
-        return (c.getPlatform()!=MarketingPlatform.FACEBOOK||c.getCanonicalUrl().contains("/posts/"))&&c.getStatus()==MarketingContentStatus.PUBLISHED&&a!=null&&a.isActive()&&a.getCredentialRef()!=null&&providers.stream().anyMatch(p->p.platform()==c.getPlatform()&&p.available(a.getCredentialRef()));
+        return c.getStatus()==MarketingContentStatus.PUBLISHED&&a!=null&&a.isActive()&&a.getAccessTokenEncrypted()!=null&&providers.stream().anyMatch(p->p.platform()==c.getPlatform()&&p.available(a.getAccessTokenEncrypted()));
     }
     private void finish(Claim claim,MarketingMetricProvider.Metrics metrics,MarketingMetricProvider.Failure failure) {
         var c=contents.lock(access.tenant(),claim.id()).orElse(null);
-        if(c==null||c.getVersion()!=claim.version()||!eligible(c))return;
+        if(c==null||c.getVersion()!=claim.version()||!eligible(c)||
+            !Objects.equals(c.getMarketingSocialAccount().getMarketingSocialAccountId(),claim.socialAccountId())||
+            c.getMarketingSocialAccount().getVersion()!=claim.accountVersion())return;
         var now=LocalDateTime.now();
         if(failure!=null) {
             int count=c.getSyncFailureCount()+1;

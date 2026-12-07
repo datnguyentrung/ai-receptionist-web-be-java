@@ -70,9 +70,28 @@ public class MarketingSocialAccountController {
         return service.status(id, request.active());
     }
 
+    @PostMapping("/social-accounts/verify-token")
+    @PreAuthorize("hasAuthority('MARKETING_SOCIAL_ACCOUNT_CREATE') or hasAuthority('MARKETING_SOCIAL_ACCOUNT_UPDATE')")
+    public MarketingSocialAccountDTO.InspectTokenResponse verifyToken(
+            @Valid @RequestBody MarketingSocialAccountDTO.InspectTokenRequest request) {
+        return service.verifyToken(request);
+    }
+
     @PostMapping("/social-accounts/{id}/verify")
     @PreAuthorize("hasAuthority('MARKETING_SOCIAL_ACCOUNT_UPDATE')")
     public MarketingSocialAccountDTO.Verification verify(@PathVariable UUID id) {
         return service.verify(id);
     }
+    @PutMapping("/social-accounts/{id}/token")
+    @PreAuthorize("hasAuthority('MARKETING_SOCIAL_ACCOUNT_UPDATE')")
+    public MarketingSocialAccountDTO.Response token(@PathVariable UUID id,@Valid @RequestBody MarketingSocialAccountDTO.TokenRequest request) {
+        return service.token(id,request.accessToken());
+    }
+    @DeleteMapping("/social-accounts/{id}/token")
+    @PreAuthorize("hasAuthority('MARKETING_SOCIAL_ACCOUNT_UPDATE')")
+    public MarketingSocialAccountDTO.Response deleteToken(@PathVariable UUID id) {return service.token(id,null);}
+    @PostMapping("/social-accounts/{id}/posts/resolve")
+    @PreAuthorize("hasAuthority('MARKETING_CONTENT_CREATE') and hasAuthority('MARKETING_SOCIAL_ACCOUNT_READ')")
+    public com.dat.ai_receptionist_web.service.Marketing.MarketingMetricProvider.ResolvedPost resolve(
+        @PathVariable UUID id,@Valid @RequestBody MarketingSocialAccountDTO.ResolveRequest request) {return service.resolve(id,request);}
 }

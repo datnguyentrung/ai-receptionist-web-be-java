@@ -24,7 +24,7 @@ class MarketingAuthorizationContractTest {
     throws Exception {
         var record=Class.forName("com.dat.ai_receptionist_web.dto.Marketing.MarketingSocialAccountDTO$Response");
         assertThat(Arrays.stream(record.getRecordComponents()).map(java.lang.reflect.RecordComponent::getName)).doesNotContain("credentialRef",
-        "accessToken","refreshToken");
+        "accessToken","accessTokenEncrypted","refreshToken");
     }
     @Test void snapshotHasNoClientWriteEndpoints()
     throws Exception {

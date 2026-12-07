@@ -45,3 +45,6 @@ src/main/resources/serviceAccountKey.json
 
 # Keep feature flag rollout and recovery instructions reviewable.
 !docs/FEATURE_FLAGS.md
+
+# Keep marketing token migration and rollout instructions reviewable.
+!MARKETING_SOCIAL_PLATFORMS.md

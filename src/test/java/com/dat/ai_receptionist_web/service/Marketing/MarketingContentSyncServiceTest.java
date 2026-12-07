@@ -23,11 +23,13 @@ class MarketingContentSyncServiceTest {
     private final MarketingMetricProvider provider=mock(MarketingMetricProvider.class);
     private final RateLimitingService limiter=mock(RateLimitingService.class);
     private final PlatformTransactionManager manager=mock(PlatformTransactionManager.class);
-    private final MarketingContent content=MarketingContent.builder().marketingContentId(id).canonicalUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ").externalPostId("dQw4w9WgXcQ").platform(MarketingPlatform.YOUTUBE).status(MarketingContentStatus.PUBLISHED).publishedAt(LocalDateTime.now().minusDays(2)).nextSyncAt(LocalDateTime.now().minusMinutes(1)).viewCount(10L).marketingSocialAccount(MarketingSocialAccount.builder().active(true).externalAccountId("club").credentialRef("channel").build()).build();
+    private final MarketingContent content=MarketingContent.builder().marketingContentId(id).canonicalUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ").externalPostId("dQw4w9WgXcQ").platform(MarketingPlatform.YOUTUBE).status(MarketingContentStatus.PUBLISHED).publishedAt(LocalDateTime.now().minusDays(2)).nextSyncAt(LocalDateTime.now().minusMinutes(1)).viewCount(10L).marketingSocialAccount(MarketingSocialAccount.builder().active(true).externalAccountId("club").accessTokenEncrypted("channel").build()).build();
+    private final MarketingTokenCipher cipher=mock(MarketingTokenCipher.class);
     private MarketingContentSyncService service;
     @BeforeEach void setup()
     {
         when(access.tenant()).thenReturn(tenant);
+        when(cipher.decrypt(eq(tenant),any(),eq("channel"))).thenReturn("token");
         when(manager.getTransaction(any())).thenAnswer(i->new SimpleTransactionStatus());
         when(contents.lock(tenant,id)).thenReturn(Optional.of(content));
         when(contents.findDueSyncIds(eq(tenant),anyInt())).thenReturn(List.of(id));
@@ -39,7 +41,7 @@ class MarketingContentSyncServiceTest {
             return null;
         }).when(contents).flush();
         service=new MarketingContentSyncService(contents,snapshots,access,new TransactionTemplate(manager),jdbc,List.of(provider),
-        limiter);
+        limiter,cipher);
     }
     @Test void successAtomicallyWritesLatestAndSnapshot()
     {
@@ -92,5 +94,20 @@ class MarketingContentSyncServiceTest {
         service.poll();
         assertThat(content.getNextSyncAt()).isAfter(LocalDateTime.now().plusHours(3));
         verifyNoInteractions(snapshots);
+    }
+    @Test void replacedCredentialInvalidatesInflightResult() {
+        when(provider.fetch(anyString(),anyString(),anyString())).thenAnswer(i->{
+            content.getMarketingSocialAccount().setVersion(1);
+            return new MarketingMetricProvider.Metrics(99L,null,null,null,null);
+        });
+        service.poll();
+        assertThat(content.getViewCount()).isEqualTo(10);
+        verifyNoInteractions(snapshots);
+    }
+    @Test void configurationFailureDoesNotRetryForever() {
+        when(cipher.decrypt(eq(tenant),any(),eq("channel"))).thenThrow(new IllegalStateException("MARKETING_ENCRYPTION_KEY_INVALID"));
+        service.poll();
+        assertThat(content.getLastSyncError()).isEqualTo("CREDENTIAL_CONFIGURATION_ERROR");
+        assertThat(content.getNextSyncAt()).isNull();
     }
 }

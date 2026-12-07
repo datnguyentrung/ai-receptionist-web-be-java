@@ -10,7 +10,8 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
+import java.util.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 /**
  * Page, kênh hoặc tài khoản mạng xã hội được trung tâm kết nối để theo dõi chỉ số.
@@ -25,8 +26,7 @@ import java.util.UUID;
 @Table(name = "marketing_social_account", schema = "marketing", uniqueConstraints = {
         @UniqueConstraint(name = "uk_mkt_account_external", columnNames = {"tenant_id", "platform", "external_account_id"})
 }, indexes = {
-        @Index(name = "idx_mkt_account_tenant_active", columnList = "tenant_id,active,platform"),
-        @Index(name = "idx_mkt_account_tenant_team", columnList = "tenant_id,marketing_team_id")
+        @Index(name = "idx_mkt_account_tenant_active", columnList = "tenant_id,active,platform")
 })
 public class MarketingSocialAccount extends TenantScopedEntity {
     /**
@@ -57,18 +57,17 @@ public class MarketingSocialAccount extends TenantScopedEntity {
     @Column(name = "display_name", nullable = false, length = 150)
     private String displayName;
 
-    /**
-     * Nhóm quản lý tài khoản; null nếu là tài khoản chung trung tâm.
-     */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "marketing_team_id")
-    private MarketingTeam marketingTeam;
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "marketing_social_account_team", schema = "marketing",
+        joinColumns = {@JoinColumn(name = "tenant_id", referencedColumnName = "tenant_id"),
+                       @JoinColumn(name = "marketing_social_account_id", referencedColumnName = "marketing_social_account_id")})
+    @Column(name = "marketing_team_id", nullable = false)
+    @Builder.Default
+    private Set<UUID> marketingTeamIds = new HashSet<>();
 
-    /**
-     * Tham chiếu đến secret được quản lý an toàn; không chứa access token.
-     */
-    @Column(name = "credential_ref", length = 255)
-    private String credentialRef;
+    @JsonIgnore
+    @Column(name = "access_token_encrypted", columnDefinition = "text")
+    private String accessTokenEncrypted;
 
     /**
      * Cho phép dùng tài khoản để đồng bộ tự động.

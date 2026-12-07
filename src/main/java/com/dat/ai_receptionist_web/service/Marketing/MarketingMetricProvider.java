@@ -2,15 +2,30 @@ package com.dat.ai_receptionist_web.service.Marketing;
 
 import com.dat.ai_receptionist_web.enums.Marketing.MarketingPlatform;
 import java.time.Duration;
-/** Implementations resolve credentialRef in a secret store, enforce HTTPS, timeouts and provider Retry-After. */
+/** Providers receive a plaintext token only for the duration of an API call. */
 public interface MarketingMetricProvider {
     MarketingPlatform platform();
-    boolean available(String credentialRef);
-    void verify(String externalAccountId,String credentialRef);
-    Metadata metadata(String externalPostId,String externalAccountId,String credentialRef);
+    boolean available(String accessToken);
+    void verify(String externalAccountId,String accessToken);
+    record AccountProfile(String externalAccountId, String displayName, String avatarUrl,
+        java.util.List<String> permissions) {}
+    default AccountProfile inspectToken(String externalAccountId, String accessToken) {
+        if (externalAccountId == null || externalAccountId.isBlank()) {
+            throw new Failure("ACCOUNT_ID_REQUIRED", null, false);
+        }
+        verify(externalAccountId, accessToken);
+        return new AccountProfile(externalAccountId, externalAccountId, null, java.util.List.of("VERIFIED"));
+    }
+    Metadata metadata(String externalPostId,String externalAccountId,String accessToken);
     record Metadata(String title,java.time.LocalDateTime publishedAt) {
     }
-    Metrics fetch(String externalPostId,String externalAccountId,String credentialRef);
+    record ResolvedPost(String externalPostId, String canonicalUrl, String title,
+        java.time.LocalDateTime publishedAt, String thumbnailUrl) {}
+    default ResolvedPost resolve(String url, String postId, String accountId, String token) {
+        var m=metadata(postId,accountId,token);
+        return new ResolvedPost(postId,url,m.title(),m.publishedAt(),null);
+    }
+    Metrics fetch(String externalPostId,String externalAccountId,String accessToken);
     record Metrics(Long viewCount,Long likeCount,Long commentCount,Long shareCount,Long reachCount) {
         public Metrics {
             for(Long n:new Long[] {

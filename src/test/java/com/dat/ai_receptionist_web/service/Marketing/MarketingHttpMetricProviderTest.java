@@ -1,6 +1,8 @@
 package com.dat.ai_receptionist_web.service.Marketing;
 
 import com.dat.ai_receptionist_web.context.TenantContext;
+import com.dat.ai_receptionist_web.service.SocialPlatform.SocialPlatformHttpClient;
+import com.dat.ai_receptionist_web.service.SocialPlatform.youtube.YouTubePlatformProvider;
 import com.dat.ai_receptionist_web.enums.Marketing.MarketingPlatform;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.*;
@@ -26,8 +28,8 @@ class MarketingHttpMetricProviderTest {
     {
         TenantContext.clear();
     }
-    private MarketingHttpMetricProvider provider() {
-        return new MarketingHttpMetricProvider(MarketingPlatform.YOUTUBE,environment,new ObjectMapper(),client);
+    private YouTubePlatformProvider provider() {
+        return new YouTubePlatformProvider(new SocialPlatformHttpClient(new ObjectMapper(),client,Duration.ofSeconds(5)));
     }
     private void response(int status,String body,Map<String,List<String>> headers)throws Exception {
         @SuppressWarnings("unchecked")
@@ -75,15 +77,15 @@ class MarketingHttpMetricProviderTest {
         when(client.send(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<InputStream>>any())).thenThrow(new HttpTimeoutException("sensitive"));
         assertThatThrownBy(()->provider().fetch("id","club","channel")).hasMessage("PROVIDER_TIMEOUT");
     }
-    @Test void secretsCannotBeResolvedAcrossTenants()
+    @Test void missingTokensAreUnavailable()
     {
         TenantContext.setTenantId(UUID.randomUUID());
-        assertThat(provider().available("channel")).isFalse();
+        assertThat(provider().available(null)).isFalse();
         verifyNoInteractions(client);
     }
     @Test void negativeAndMissingCountersHaveDifferentSemantics()
     throws Exception {
-        assertThat(MarketingHttpMetricProvider.metric(new ObjectMapper().readTree("{}"),"views")).isNull();
-        assertThat(MarketingHttpMetricProvider.retryAfter("invalid-date")).isNull();
+        assertThat(SocialPlatformHttpClient.metric(new ObjectMapper().readTree("{}"),"views")).isNull();
+        assertThat(SocialPlatformHttpClient.retryAfter("invalid-date")).isNull();
     }
 }

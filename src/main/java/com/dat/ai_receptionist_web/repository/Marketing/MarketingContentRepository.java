@@ -6,6 +6,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.*;
 public interface MarketingContentRepository extends JpaRepository<MarketingContent,UUID>, JpaSpecificationExecutor<MarketingContent> {
     Optional<MarketingContent> findByTenantIdAndMarketingContentId(UUID tenantId, UUID id);
+    boolean existsByTenantIdAndMarketingSocialAccount_MarketingSocialAccountIdAndExternalPostIdAndMarketingContentIdNot(UUID tenantId,UUID accountId,String postId,UUID excludedId);
     @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from MarketingContent c where c.tenantId=:tenantId and c.marketingContentId=:id")
     Optional<MarketingContent> lock(UUID tenantId, UUID id);

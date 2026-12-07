@@ -66,41 +66,44 @@ public class MarketingContentService {
         var prepared=completeMetadata(request);
         return transactions.execute(tx-> {
             var entity=new MarketingContent();
-            apply(entity,prepared);
+            apply(entity,prepared.request());
+            entity.setThumbnailUrl(prepared.thumbnailUrl());
             repository.saveAndFlush(entity);
-            contributors.replace(entity,prepared.contributorUserIds());
+            contributors.replace(entity,prepared.request().contributorUserIds());
             return mapper.toResponse(entity);
         });
     }
-    private MarketingContentDTO.CreateRequest completeMetadata(MarketingContentDTO.CreateRequest r) {
-        if(r.title()!=null&&!r.title().isBlank()&&r.publishedAt()!=null)return r;
-        if(r.marketingSocialAccountId()==null)throw invalid("Provide confirmed title and publishedAt when no provider account is connected");
-        var post=MarketingContentUrlPolicy.parse(r.canonicalUrl());
-        var account=accounts.find(r.marketingSocialAccountId());
-        if(!account.isActive()||account.getPlatform()!=post.platform())throw invalid("Account is disabled or platform differs");
-        var provider=providers.stream().filter(p->p.platform()==post.platform()&&p.available(account.getCredentialRef())).findFirst().orElseThrow(()->invalid("Provider credential is unavailable; provide confirmed title and publishedAt"));
-        if(!limiter.allowDistributed("marketing-provider",access.tenant()+":"+post.platform(),Math.max(1,providerQuota),
-        java.time.Duration.ofMinutes(1)))throw conflict("Provider quota unavailable; retry later or provide confirmed metadata");
-        MarketingMetricProvider.Metadata metadata;
-        try {
-            metadata=provider.metadata(post.externalPostId(),account.getExternalAccountId(),account.getCredentialRef());
+    private record Prepared(MarketingContentDTO.CreateRequest request,String thumbnailUrl) {}
+    private Prepared completeMetadata(MarketingContentDTO.CreateRequest r) {
+        if(r.marketingSocialAccountId()==null) {
+            if(r.externalPostId()!=null)throw invalid("A connected account is required for an explicit post ID");
+            if(r.title()==null||r.title().isBlank()||r.publishedAt()==null)throw invalid("Provide title and publication date for unconnected posts");
+            return new Prepared(r,null);
         }
-        catch(MarketingMetricProvider.Failure failure) {
-            throw invalid("Cannot resolve metadata: "+failure.safeCode()+"; provide confirmed title and publishedAt");
-        }
-        String title=r.title()==null||r.title().isBlank()?metadata==null?null:metadata.title():r.title();
-        var published=r.publishedAt()==null?metadata==null?null:metadata.publishedAt():r.publishedAt();
-        if(title==null||title.isBlank()||published==null||published.isAfter(java.time.LocalDateTime.now()))throw invalid("Provider metadata is incomplete; provide confirmed title and publishedAt");
-        return new MarketingContentDTO.CreateRequest(r.canonicalUrl(),r.contentType(),title,published,r.marketingTeamId(),
-        r.marketingSocialAccountId(),r.primaryUserId(),r.contributorUserIds(),r.note());
+        var resolved=accounts.resolve(r.marketingSocialAccountId(),new MarketingSocialAccountDTO.ResolveRequest(r.canonicalUrl(),r.externalPostId()));
+        String title=r.title()==null||r.title().isBlank()?resolved.title():r.title();
+        // Image-only posts may have no caption; provide a stable readable fallback.
+        if(title==null||title.isBlank())title="Post "+resolved.externalPostId();
+        var published=resolved.publishedAt();
+        if(published==null||published.isAfter(java.time.LocalDateTime.now()))throw invalid("Provider publication date is unavailable");
+        return new Prepared(new MarketingContentDTO.CreateRequest(resolved.canonicalUrl(),r.contentType(),title,published,r.marketingTeamId(),
+            r.marketingSocialAccountId(),r.primaryUserId(),r.contributorUserIds(),r.note(),resolved.externalPostId()),resolved.thumbnailUrl());
     }
-    @Transactional
-    public MarketingContentDTO.Response update(UUID id,MarketingContentDTO.CreateRequest r) {
-        access.content(id);
-        var e=repository.lock(access.tenant(),id).orElseThrow(MarketingAccessService::missing);
-        apply(e,r);
-        contributors.replace(e,r.contributorUserIds());
-        return mapper.toResponse(e);
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    public MarketingContentDTO.Response update(UUID id,MarketingContentDTO.CreateRequest request) {
+        var existing=transactions.execute(tx->access.content(id));
+        if(request.externalPostId()!=null&&!request.externalPostId().equals(existing.getExternalPostId()))throw invalid("Post identity is immutable");
+        boolean sameAccount=existing.getMarketingSocialAccount()!=null&&Objects.equals(existing.getMarketingSocialAccount().getMarketingSocialAccountId(),request.marketingSocialAccountId());
+        var prepared=sameAccount?new Prepared(new MarketingContentDTO.CreateRequest(request.canonicalUrl(),request.contentType(),request.title(),existing.getPublishedAt(),request.marketingTeamId(),request.marketingSocialAccountId(),request.primaryUserId(),request.contributorUserIds(),request.note(),existing.getExternalPostId()),existing.getThumbnailUrl()):completeMetadata(request);
+        var r=prepared.request();
+        return transactions.execute(tx->{
+            var e=repository.lock(access.tenant(),id).orElseThrow(MarketingAccessService::missing);
+            access.content(id);
+            apply(e,r);
+            e.setThumbnailUrl(prepared.thumbnailUrl());
+            contributors.replace(e,r.contributorUserIds());
+            return mapper.toResponse(e);
+        });
     }
     @Transactional
     public MarketingContentDTO.Response status(UUID id,MarketingContentDTO.StatusRequest r) {
@@ -114,27 +117,36 @@ public class MarketingContentService {
         var post=MarketingContentUrlPolicy.parse(r.canonicalUrl());
         if(e.getMarketingContentId()!=null&&(!e.getCanonicalUrl().equals(post.canonicalUrl())||e.getPlatform()!=post.platform()))throw invalid("Post identity is immutable");
         e.setCanonicalUrl(post.canonicalUrl());
-        e.setExternalPostId(post.externalPostId());
+        String resolvedId=r.externalPostId()==null?post.externalPostId():r.externalPostId();
+        if(e.getMarketingContentId()!=null&&!Objects.equals(e.getExternalPostId(),resolvedId))throw invalid("Post identity is immutable");
+        e.setExternalPostId(resolvedId);
         e.setPlatform(post.platform());
         e.setContentType(r.contentType());
         if(r.title()!=null&&!r.title().isBlank())e.setTitle(r.title());
         e.setNote(r.note());
         if(r.publishedAt()!=null)e.setPublishedAt(r.publishedAt());
         e.setPrimaryUser(access.user(r.primaryUserId()));
+        UUID oldTeam=e.getMarketingTeam()==null?null:e.getMarketingTeam().getMarketingTeamId();
+        if(e.getMarketingContentId()!=null&&!Objects.equals(oldTeam,r.marketingTeamId()))access.requireAdministrator();
+        if(r.marketingTeamId()==null)access.requireAdministrator();
         e.setMarketingTeam(access.team(r.marketingTeamId(),true));
         if(r.marketingSocialAccountId()!=null) {
-            var a=accounts.find(r.marketingSocialAccountId());
+            var a=e.getMarketingSocialAccount()!=null&&Objects.equals(e.getMarketingSocialAccount().getMarketingSocialAccountId(),r.marketingSocialAccountId())?e.getMarketingSocialAccount():accounts.find(r.marketingSocialAccountId());
             if(!a.isActive()||a.getPlatform()!=post.platform())throw invalid("Account is disabled or platform differs");
-            if(a.getMarketingTeam()!=null&&(e.getMarketingTeam()==null||!a.getMarketingTeam().getMarketingTeamId().equals(r.marketingTeamId())))throw invalid("Account team differs");
+            boolean sameAssignment=e.getMarketingContentId()!=null&&e.getMarketingSocialAccount()!=null&&
+                e.getMarketingSocialAccount().getMarketingSocialAccountId().equals(r.marketingSocialAccountId())&&Objects.equals(oldTeam,r.marketingTeamId());
+            if(!sameAssignment&&r.marketingTeamId()!=null&&!a.getMarketingTeamIds().contains(r.marketingTeamId()))throw invalid("Team is not linked to account");
+            if(repository.existsByTenantIdAndMarketingSocialAccount_MarketingSocialAccountIdAndExternalPostIdAndMarketingContentIdNot(
+                access.tenant(),r.marketingSocialAccountId(),resolvedId,e.getMarketingContentId()==null?new UUID(0,0):e.getMarketingContentId()))throw conflict("Post already declared for this account");
             e.setMarketingSocialAccount(a);
         }
         else e.setMarketingSocialAccount(null);
         if(e.getLastSyncedAt()==null) {
             var account=e.getMarketingSocialAccount();
-            boolean supported=(e.getPlatform()!=MarketingPlatform.FACEBOOK||e.getCanonicalUrl().contains("/posts/"))&&account!=null&&providers.stream().anyMatch(p->p.platform()==e.getPlatform()&&p.available(account.getCredentialRef()));
+            boolean supported=account!=null&&providers.stream().anyMatch(p->p.platform()==e.getPlatform()&&p.available(account.getAccessTokenEncrypted()));
             e.setSyncStatus(supported?MarketingSyncStatus.PENDING:MarketingSyncStatus.UNSUPPORTED);
             e.setLastSyncError(supported?null:"PROVIDER_NOT_CONFIGURED");
-            e.setNextSyncAt(supported?MarketingContentSyncService.nextSync(e.getPublishedAt(),java.time.LocalDateTime.now()):null);
+            e.setNextSyncAt(supported&&MarketingContentSyncService.nextSync(e.getPublishedAt(),java.time.LocalDateTime.now())!=null?java.time.LocalDateTime.now():null);
         }
     }
 }

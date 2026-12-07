@@ -103,7 +103,13 @@ public class MarketingAccessService {
             }
             if(type.equals("MarketingContentContributor"))return tenant;
             // owning content is authorized first
-            if(type.equals("MarketingSocialAccount"))return b.and(tenant,b.or(b.isNull(r.get("marketingTeam")),r.get("marketingTeam").get("marketingTeamId").in(sq)));
+            if(type.equals("MarketingSocialAccount")) {
+                var allowed=q.subquery(UUID.class);
+                var account=allowed.from(MarketingSocialAccount.class);
+                var linked=account.join("marketingTeamIds");
+                allowed.select(account.get("marketingSocialAccountId")).where(b.equal(account.get("tenantId"),t),linked.in(sq));
+                return b.and(tenant,r.get("marketingSocialAccountId").in(allowed));
+            }
             return b.and(tenant,r.get("marketingTeam").get("marketingTeamId").in(sq));
         };
     }

@@ -27,17 +27,18 @@ class MarketingContentMetadataTest {
         var accounts=mock(MarketingSocialAccountService.class);
         var contributors=mock(MarketingContentContributorService.class);
         UUID tenant=UUID.randomUUID(),accountId=UUID.randomUUID(),userId=UUID.randomUUID();
-        var account=MarketingSocialAccount.builder().platform(MarketingPlatform.YOUTUBE).externalAccountId("club").credentialRef("channel").active(true).build();
+        var account=MarketingSocialAccount.builder().platform(MarketingPlatform.YOUTUBE).externalAccountId("club").accessTokenEncrypted("channel").active(true).build();
         when(access.tenant()).thenReturn(tenant);
         when(access.user(userId)).thenReturn(User.builder().userId(userId).build());
         when(accounts.find(accountId)).thenReturn(account);
+        when(access.administrator()).thenReturn(true);
         when(provider.platform()).thenReturn(MarketingPlatform.YOUTUBE);
         when(provider.available("channel")).thenReturn(true);
         when(limiter.allowDistributed(anyString(),anyString(),anyInt(),any())).thenReturn(true);
         when(manager.getTransaction(any())).thenAnswer(i->new SimpleTransactionStatus());
-        when(provider.metadata(anyString(),anyString(),anyString())).thenAnswer(i-> {
+        when(accounts.resolve(eq(accountId),any())).thenAnswer(i->{
             verify(manager,never()).getTransaction(any());
-            return new MarketingMetricProvider.Metadata("Provider title",LocalDateTime.now().minusDays(1));
+            return new MarketingMetricProvider.ResolvedPost("dQw4w9WgXcQ","https://www.youtube.com/watch?v=dQw4w9WgXcQ","Provider title",LocalDateTime.now().minusDays(1),null);
         });
         var service=new MarketingContentService(repository,mapper,access,List.of(provider),new TransactionTemplate(manager),
         limiter,accounts,contributors);

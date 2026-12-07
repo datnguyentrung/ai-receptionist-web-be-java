@@ -1,7 +1,9 @@
 package com.dat.ai_receptionist_web.mapper.Training;
 
+import com.dat.ai_receptionist_web.domain.Training.ClassSession;
 import com.dat.ai_receptionist_web.domain.Training.LeaveRequest;
 import com.dat.ai_receptionist_web.dto.Training.LeaveRequestDTO;
+import com.dat.ai_receptionist_web.enums.Catalog.SessionType;
 import com.dat.ai_receptionist_web.mapper.Core.PersonMapper;
 import com.dat.ai_receptionist_web.mapper.Security.UserMapper;
 import org.mapstruct.Mapper;
@@ -11,9 +13,27 @@ import org.mapstruct.Mapping;
 public interface LeaveRequestMapper {
     @Mapping(target = "studentEnrollmentId", source = "studentEnrollment.studentEnrollmentId")
     @Mapping(target = "trainingPlanLabel", expression = "java(resolveTrainingPlanLabel(entity))")
+    @Mapping(target = "leaveLocationName", expression = "java(resolveLocationName(entity.getClassSession()))")
+    @Mapping(target = "leaveSessionType", expression = "java(resolveSessionType(entity.getClassSession()))")
+    @Mapping(target = "makeupLocationName", expression = "java(resolveLocationName(entity.getMakeupClassSession()))")
+    @Mapping(target = "makeupSessionType", expression = "java(resolveSessionType(entity.getMakeupClassSession()))")
     LeaveRequestDTO.Response toResponse(LeaveRequest entity);
 
     LeaveRequestDTO.SimpleResponse toSimpleResponse(LeaveRequest entity);
+
+    default String resolveLocationName(ClassSession session) {
+        if (session == null || session.getScheduleSnapshot() == null || session.getScheduleSnapshot().getLocation() == null) {
+            return null;
+        }
+        return session.getScheduleSnapshot().getLocation().name();
+    }
+
+    default SessionType resolveSessionType(ClassSession session) {
+        if (session == null || session.getScheduleSnapshot() == null) {
+            return null;
+        }
+        return session.getScheduleSnapshot().getSessionType();
+    }
 
     default String resolveTrainingPlanLabel(LeaveRequest entity) {
         if (entity == null || entity.getStudentEnrollment() == null) return null;

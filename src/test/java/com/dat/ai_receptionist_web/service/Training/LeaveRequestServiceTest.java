@@ -38,6 +38,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -63,6 +67,7 @@ class LeaveRequestServiceTest {
     private SessionAttendanceRepository attendanceRepository;
     private UserRepository userRepository;
     private CurrentAccessContextResolver accessContextResolver;
+    private LeaveRequestNotificationService notificationService;
     private LeaveRequestService service;
 
     private UUID userId;
@@ -81,6 +86,7 @@ class LeaveRequestServiceTest {
         attendanceRepository = mock(SessionAttendanceRepository.class);
         userRepository = mock(UserRepository.class);
         accessContextResolver = mock(CurrentAccessContextResolver.class);
+        notificationService = mock(LeaveRequestNotificationService.class);
 
         service = new LeaveRequestService(
                 repository,
@@ -91,7 +97,8 @@ class LeaveRequestServiceTest {
                 bookingRepository,
                 attendanceRepository,
                 userRepository,
-                accessContextResolver
+                accessContextResolver,
+                notificationService
         );
 
         userId = UUID.randomUUID();
@@ -364,5 +371,93 @@ class LeaveRequestServiceTest {
         assertThat(sourceBooking.getStatus()).isEqualTo(BookingStatus.SETTLED);
         verify(bookingRepository, never()).save(any());
         verify(attendanceRepository).save(any(SessionAttendance.class));
+        verify(notificationService).notifyApproved(request);
+    }
+
+    @Test
+    void listPendingDefaultsToUrgencySortBySessionDateAndTime() {
+        when(repository.findAllDetailedByStatus(eq(LeaveRequestStatus.PENDING), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        service.list(LeaveRequestStatus.PENDING, PageRequest.of(0, 20));
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(repository).findAllDetailedByStatus(eq(LeaveRequestStatus.PENDING), pageableCaptor.capture());
+        Sort sort = pageableCaptor.getValue().getSort();
+        assertThat(sort.getOrderFor("classSession.sessionDate")).isNotNull();
+        assertThat(sort.getOrderFor("classSession.sessionDate").getDirection()).isEqualTo(Sort.Direction.ASC);
+        assertThat(sort.getOrderFor("classSession.startTime").getDirection()).isEqualTo(Sort.Direction.ASC);
+    }
+
+    @Test
+    void listApprovedDefaultsToReviewedAtDescSort() {
+        when(repository.findAllDetailedByStatus(eq(LeaveRequestStatus.APPROVED), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        service.list(LeaveRequestStatus.APPROVED, PageRequest.of(0, 20));
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(repository).findAllDetailedByStatus(eq(LeaveRequestStatus.APPROVED), pageableCaptor.capture());
+        Sort sort = pageableCaptor.getValue().getSort();
+        assertThat(sort.getOrderFor("reviewedAt")).isNotNull();
+        assertThat(sort.getOrderFor("reviewedAt").getDirection()).isEqualTo(Sort.Direction.DESC);
+    }
+
+    @Test
+    void getPendingCountDelegatesToRepository() {
+        when(repository.countByStatus(LeaveRequestStatus.PENDING)).thenReturn(3L);
+
+        var result = service.getPendingCount();
+
+        assertThat(result.pendingCount()).isEqualTo(3L);
+    }
+
+    @Test
+    void approveSucceedsEvenWhenSessionIsToday() {
+        leaveSession.setSessionDate(LocalDate.now());
+        StudentSessionBooking sourceBooking = StudentSessionBooking.builder()
+                .studentSessionBookingId(UUID.randomUUID())
+                .enrollment(enrollment)
+                .classSession(leaveSession)
+                .source(BookingSource.RECURRING)
+                .status(BookingStatus.RESERVED)
+                .build();
+
+        LeaveRequest request = new LeaveRequest();
+        request.setLeaveRequestId(UUID.randomUUID());
+        request.setPerson(Person.builder().personId(personId).build());
+        request.setClassSession(leaveSession);
+        request.setStudentEnrollment(enrollment);
+        request.setAcceptForfeit(true);
+        request.setStatus(LeaveRequestStatus.PENDING);
+
+        when(repository.findByIdForUpdate(request.getLeaveRequestId())).thenReturn(Optional.of(request));
+        when(bookingRepository.findByEnrollment_StudentEnrollmentIdAndClassSession_ClassSessionId(
+                enrollment.getStudentEnrollmentId(), leaveSession.getClassSessionId()))
+                .thenReturn(Optional.of(sourceBooking));
+
+        service.approve(request.getLeaveRequestId(), null);
+
+        assertThat(request.getStatus()).isEqualTo(LeaveRequestStatus.APPROVED);
+        verify(notificationService).notifyApproved(request);
+    }
+
+    @Test
+    void rejectNotifiesGuardianAndDoesNotMutateBookings() {
+        LeaveRequest request = new LeaveRequest();
+        request.setLeaveRequestId(UUID.randomUUID());
+        request.setPerson(Person.builder().personId(personId).build());
+        request.setClassSession(leaveSession);
+        request.setStudentEnrollment(enrollment);
+        request.setStatus(LeaveRequestStatus.PENDING);
+
+        when(repository.findByIdForUpdate(request.getLeaveRequestId())).thenReturn(Optional.of(request));
+
+        service.reject(request.getLeaveRequestId(), "Lịch tập bù đã đủ sĩ số");
+
+        assertThat(request.getStatus()).isEqualTo(LeaveRequestStatus.REJECTED);
+        assertThat(request.getReviewNote()).isEqualTo("Lịch tập bù đã đủ sĩ số");
+        verify(bookingRepository, never()).save(any());
+        verify(notificationService).notifyRejected(request);
     }
 }

@@ -31,7 +31,9 @@ import com.dat.ai_receptionist_web.repository.Training.StudentSessionBookingRepo
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
 import com.dat.ai_receptionist_web.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,12 +61,39 @@ public class LeaveRequestService {
     private final SessionAttendanceRepository attendanceRepository;
     private final UserRepository userRepository;
     private final CurrentAccessContextResolver accessContextResolver;
+    private final LeaveRequestNotificationService notificationService;
 
     @Transactional(readOnly = true)
-    public PageResponse<LeaveRequestDTO.SimpleResponse> list(Pageable pageable) {
+    public PageResponse<LeaveRequestDTO.SimpleResponse> list(LeaveRequestStatus status, Pageable pageable) {
+        Sort effectiveSort = pageable.getSort().isSorted()
+                ? pageable.getSort()
+                : defaultListSort(status);
+        Pageable effectivePageable = PageRequest.of(
+                pageable.getPageNumber(),
+                pageable.getPageSize(),
+                effectiveSort
+        );
         return PageResponse.of(
-                repository.findAllDetailed(pageable),
+                repository.findAllDetailedByStatus(status, effectivePageable),
                 mapper::toSimpleResponse
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public LeaveRequestDTO.PendingCountResponse getPendingCount() {
+        return new LeaveRequestDTO.PendingCountResponse(
+                repository.countByStatus(LeaveRequestStatus.PENDING)
+        );
+    }
+
+    private Sort defaultListSort(LeaveRequestStatus status) {
+        if (status == LeaveRequestStatus.APPROVED || status == LeaveRequestStatus.REJECTED) {
+            return Sort.by(Sort.Order.desc("reviewedAt"), Sort.Order.desc("createdAt"));
+        }
+        return Sort.by(
+                Sort.Order.asc("classSession.sessionDate"),
+                Sort.Order.asc("classSession.startTime"),
+                Sort.Order.asc("createdAt")
         );
     }
 
@@ -222,12 +251,14 @@ public class LeaveRequestService {
         request.setReviewedByUser(currentUser());
         request.setReviewedAt(LocalDateTime.now());
         request.setReviewNote(note);
+        notificationService.notifyApproved(request);
         return mapper.toResponse(request);
     }
 
     @Transactional
     public LeaveRequestDTO.Response reject(UUID id, String note) {
-        return reviewWithoutScheduleChange(id, LeaveRequestStatus.REJECTED, note);
+        LeaveRequestDTO.Response response = reviewWithoutScheduleChange(id, LeaveRequestStatus.REJECTED, note);
+        return response;
     }
 
     @Transactional
@@ -249,6 +280,9 @@ public class LeaveRequestService {
         request.setReviewedByUser(currentUser());
         request.setReviewedAt(LocalDateTime.now());
         request.setReviewNote(note);
+        if (status == LeaveRequestStatus.REJECTED) {
+            notificationService.notifyRejected(request);
+        }
         return mapper.toResponse(request);
     }
 

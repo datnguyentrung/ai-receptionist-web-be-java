@@ -15,6 +15,12 @@ import java.util.Collection;
 import java.util.UUID;
 
 public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, UUID> {
+    @Query(
+            value = "select lr from LeaveRequest lr join fetch lr.person join fetch lr.classSession cs join fetch cs.course left join fetch lr.makeupClassSession mcs left join fetch mcs.course left join fetch lr.studentEnrollment join fetch lr.createdByUser left join fetch lr.reviewedByUser where (:status is null or lr.status = :status)",
+            countQuery = "select count(lr) from LeaveRequest lr where (:status is null or lr.status = :status)"
+    )
+    Page<LeaveRequest> findAllDetailedByStatus(@Param("status") LeaveRequestStatus status, Pageable pageable);
+    long countByStatus(LeaveRequestStatus status);
     @Query("select lr from LeaveRequest lr join fetch lr.person join fetch lr.classSession left join fetch lr.makeupClassSession left join fetch lr.studentEnrollment join fetch lr.createdByUser left join fetch lr.reviewedByUser")
     Page<LeaveRequest> findAllDetailed(Pageable pageable);
     @Query("select lr from LeaveRequest lr join fetch lr.person join fetch lr.classSession left join fetch lr.makeupClassSession left join fetch lr.studentEnrollment se left join fetch se.coursePurchase cp left join fetch cp.trainingPlan tp left join fetch tp.course join fetch lr.createdByUser left join fetch lr.reviewedByUser where lr.leaveRequestId=:id")

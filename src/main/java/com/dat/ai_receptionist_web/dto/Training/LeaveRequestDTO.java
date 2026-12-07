@@ -26,9 +26,12 @@ public final class LeaveRequestDTO {
     public record MakeupOptionsResponse(UUID studentEnrollmentId, UUID courseId, String courseName,
                                         String trainingPlanLabel, int durationMonths, SessionType leaveSessionType,
                                         List<MakeupOption> options) {}
+    public record PendingCountResponse(long pendingCount) {}
     public record Response(UUID leaveRequestId, PersonDTO.Response person, ClassSessionDTO.Response classSession,
                            ClassSessionDTO.Response makeupClassSession, UUID studentEnrollmentId,
-                           String trainingPlanLabel, LeaveRequestPurpose purpose, String reason,
+                           String trainingPlanLabel, String leaveLocationName, SessionType leaveSessionType,
+                           String makeupLocationName, SessionType makeupSessionType,
+                           LeaveRequestPurpose purpose, String reason,
                            boolean acceptForfeit, LeaveRequestStatus status,
                            UserDTO.SimpleResponse createdByUser, UserDTO.SimpleResponse reviewedByUser,
                            LocalDateTime reviewedAt, String reviewNote, LocalDateTime createdAt, LocalDateTime updatedAt) {}
@@ -36,5 +39,5 @@ public final class LeaveRequestDTO {
                                  ClassSessionDTO.SimpleResponse classSession,
                                  ClassSessionDTO.SimpleResponse makeupClassSession,
                                  LeaveRequestPurpose purpose, boolean acceptForfeit,
-                                 LeaveRequestStatus status, LocalDateTime reviewedAt) {}
+                                 LeaveRequestStatus status, LocalDateTime reviewedAt, LocalDateTime createdAt) {}
 }

@@ -2,6 +2,7 @@ package com.dat.ai_receptionist_web.controller.Training;
 
 import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.dto.Training.LeaveRequestDTO;
+import com.dat.ai_receptionist_web.enums.Training.LeaveRequestStatus;
 import com.dat.ai_receptionist_web.service.Training.LeaveRequestService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -20,8 +21,16 @@ public class LeaveRequestController {
 
     @GetMapping
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).LEAVE_REQUEST_READ.getCode())")
-    public PageResponse<LeaveRequestDTO.SimpleResponse> list(Pageable pageable) {
-        return service.list(pageable);
+    public PageResponse<LeaveRequestDTO.SimpleResponse> list(
+            @RequestParam(required = false) LeaveRequestStatus status,
+            Pageable pageable) {
+        return service.list(status, pageable);
+    }
+
+    @GetMapping("/pending-count")
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).LEAVE_REQUEST_READ.getCode())")
+    public LeaveRequestDTO.PendingCountResponse pendingCount() {
+        return service.getPendingCount();
     }
 
     @GetMapping("/{id}")

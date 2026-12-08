@@ -11,6 +11,6 @@ public interface MarketingContentRepository extends JpaRepository<MarketingConte
     @Query("select c from MarketingContent c where c.tenantId=:tenantId and c.marketingContentId=:id")
     Optional<MarketingContent> lock(UUID tenantId, UUID id);
 
-    @Query(value = "SELECT marketing_content_id FROM marketing.marketing_content WHERE tenant_id = :tenant AND next_sync_at <= CURRENT_TIMESTAMP AND status = 'PUBLISHED' ORDER BY next_sync_at LIMIT :batch FOR UPDATE SKIP LOCKED", nativeQuery = true)
-    List<UUID> findDueSyncIds(@Param("tenant") UUID tenant, @Param("batch") int batch);
+    @Query(value = "SELECT marketing_content_id FROM marketing.marketing_content WHERE tenant_id = :tenant AND next_sync_at <= :now AND status = 'PUBLISHED' ORDER BY next_sync_at LIMIT :batch FOR UPDATE SKIP LOCKED", nativeQuery = true)
+    List<UUID> findDueSyncIds(@Param("tenant") UUID tenant, @Param("now") java.time.LocalDateTime now, @Param("batch") int batch);
 }

@@ -28,7 +28,7 @@ public class MarketingContentContributorController {
     public List<MarketingContentContributorDTO.Response> add(
             @PathVariable UUID id,
             @Valid @RequestBody MarketingContentContributorDTO.UsersRequest request) {
-        return service.add(id, request.userIds());
+        return service.add(id, request.contributors());
     }
 
     @PutMapping("/contents/{id}/contributors")
@@ -36,7 +36,7 @@ public class MarketingContentContributorController {
     public List<MarketingContentContributorDTO.Response> replace(
             @PathVariable UUID id,
             @Valid @RequestBody MarketingContentContributorDTO.UsersRequest request) {
-        return service.replace(id, request.userIds());
+        return service.replace(id, request.contributors());
     }
 
     @DeleteMapping("/contents/{id}/contributors/{userId}")

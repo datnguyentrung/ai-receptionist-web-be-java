@@ -12,13 +12,19 @@ public interface LeadMapper {
     @Mapping(target = "assignedUserId", source = "assignedUser.userId")
     @Mapping(target = "convertedPersonId", source = "convertedPerson.personId")
     @Mapping(target="referredByUserId",source="referredByUser.userId")
+    @Mapping(target="referredByPersonId",source="referredByPerson.personId")
+    @Mapping(target="referredByPersonName",source="referredByPerson.fullName")
     @Mapping(target="marketingContentId",source="marketingContent.marketingContentId")
+    @Mapping(target="intakeChannel",source="intakeChannel")
+    @Mapping(target="tbotConversationId",source="tbotConversationId")
     LeadDTO.Response toResponse(Lead entity);
 
     @Mapping(target = "assignedUserId", source = "assignedUser.userId")
     @Mapping(target = "referredByUserId", source = "referredByUser.userId")
     @Mapping(target = "referredByUserName", ignore = true)
     @Mapping(target = "assignedUserName", ignore = true)
+    @Mapping(target="intakeChannel",source="intakeChannel")
+    @Mapping(target="tbotConversationId",source="tbotConversationId")
     LeadDTO.SimpleResponse toSimpleResponse(Lead entity);
 
     @BeanMapping(ignoreByDefault = true)

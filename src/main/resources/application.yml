@@ -336,7 +336,7 @@ marketing:
     poll-delay-ms: ${MARKETING_SYNC_POLL_DELAY_MS:60000}
     http-timeout-seconds: ${MARKETING_HTTP_TIMEOUT_SECONDS:10}
     provider-requests-per-minute: ${MARKETING_PROVIDER_REQUESTS_PER_MINUTE:20}
-    manual-cooldown-seconds: ${MARKETING_MANUAL_SYNC_COOLDOWN_SECONDS:300}
+    manual-cooldown-seconds: ${MARKETING_MANUAL_SYNC_COOLDOWN_SECONDS:30}
     lease-seconds: ${MARKETING_SYNC_LEASE_SECONDS:600}
   providers:
     facebook:

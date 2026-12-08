@@ -1,9 +1,12 @@
 package com.dat.ai_receptionist_web.domain.Crm;
 
 
-import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;import com.dat.ai_receptionist_web.domain.Core.Branch;
+import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;
 import com.dat.ai_receptionist_web.domain.Core.Person;
+import com.dat.ai_receptionist_web.domain.Marketing.MarketingContent;
 import com.dat.ai_receptionist_web.domain.Security.User;
+import com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource;
+import com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel;
 import com.dat.ai_receptionist_web.enums.Crm.LeadStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -37,6 +40,15 @@ import java.util.UUID;
         @Index(name = "idx_crm_lead_mkt_content_created", columnList = "tenant_id,marketing_content_id,created_at")
 })
 public class Lead extends TenantScopedEntity {
+    @Enumerated(EnumType.STRING)
+    @Column(name = "intake_channel", length = 30, updatable = false)
+    private LeadIntakeChannel intakeChannel;
+
+    /**
+     * Reserved only; intentionally not mapped as a conversation relation or exposed for writes.
+     */
+    @Column(name = "tbot_conversation_id", insertable = false, updatable = false)
+    private UUID tbotConversationId;
     /**
      * Mã định danh duy nhất của khách hàng tiềm năng.
      */
@@ -134,11 +146,15 @@ public class Lead extends TenantScopedEntity {
     @JoinColumn(name = "referred_by_user_id", updatable = false)
     private User referredByUser;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "referred_by_person_id")
+    private Person referredByPerson;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "acquisition_source", length = 30)
-    private com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource;
+    private LeadAcquisitionSource acquisitionSource;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "marketing_content_id")
-    private com.dat.ai_receptionist_web.domain.Marketing.MarketingContent marketingContent;
+    private MarketingContent marketingContent;
 }

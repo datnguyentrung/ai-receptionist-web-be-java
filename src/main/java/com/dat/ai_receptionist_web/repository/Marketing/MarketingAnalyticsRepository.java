@@ -23,7 +23,7 @@ public class MarketingAnalyticsRepository {
             LocalDate from,
             LocalDate to,
             Filter f) {
-        return new MapSqlParameterSource("tenant", tenant).addValue("from", from.atStartOfDay()).addValue("to", to.atStartOfDay()).addValue("anchor", LocalDate.now().isBefore(from) ? from : LocalDate.now().isBefore(to) ? LocalDate.now() : to.minusDays(1)).addValue("team", f.teamId()).addValue("user", f.userId()).addValue("platform", f.platform() == null ? null : f.platform().name()).addValue("source", f.acquisitionSource() == null ? null : f.acquisitionSource().name());
+        return new MapSqlParameterSource("tenant", tenant).addValue("from", from.atStartOfDay()).addValue("to", to.atStartOfDay()).addValue("anchor", LocalDate.now().isBefore(from) ? from : LocalDate.now().isBefore(to) ? LocalDate.now() : to.minusDays(1)).addValue("team", f.teamId()).addValue("user", f.userId()).addValue("platform", f.platform() == null ? null : f.platform().name()).addValue("source", f.acquisitionSource() == null ? null : f.acquisitionSource().name()).addValue("intake",f.intakeChannel()==null?null:f.intakeChannel().name()).addValue("assisted",f.tbotAssisted());
     }
 
     private String participant(
@@ -42,12 +42,25 @@ public class MarketingAnalyticsRepository {
         String s = " l.tenant_id=:tenant AND l.created_at>=:from AND l.created_at<:to ";
         if (p.getValue("user") != null) s += " AND l.referred_by_user_id=:user";
         if (p.getValue("source") != null) s += " AND l.acquisition_source=:source";
+        if (p.getValue("intake") != null) s += " AND l.intake_channel=:intake";
+        if (p.getValue("assisted") != null) s += " AND (" + TBOT_ASSISTED + ")=:assisted";
         if (p.getValue("team") != null)
             s += " AND (EXISTS (SELECT 1 FROM marketing.marketing_referral_event re WHERE re.tenant_id=l.tenant_id AND re.lead_id=l.lead_id AND re.marketing_team_id=:team) OR (NOT EXISTS(SELECT 1 FROM marketing.marketing_referral_event re WHERE re.tenant_id=l.tenant_id AND re.lead_id=l.lead_id) AND EXISTS (SELECT 1 FROM marketing.marketing_content mc WHERE mc.tenant_id=l.tenant_id AND mc.marketing_content_id=l.marketing_content_id AND mc.marketing_team_id=:team)))";
         if (p.getValue("platform") != null)
             s += " AND EXISTS(SELECT 1 FROM marketing.marketing_content mc WHERE mc.tenant_id=l.tenant_id AND mc.marketing_content_id=l.marketing_content_id AND mc.platform=:platform)";
         return s;
     }
+
+    // Existing trusted journey events are evidence of assistance, never a conversation UUID guess.
+    private static final String TBOT_ASSISTED = """
+        (coalesce(l.intake_channel,'')='TBOT' OR EXISTS(
+            SELECT 1 FROM marketing.marketing_referral_event le
+            WHERE le.tenant_id=l.tenant_id AND le.lead_id=l.lead_id AND le.event_type='LEAD_CREATED'
+            AND EXISTS(SELECT 1 FROM marketing.marketing_referral_event ch
+                WHERE ch.tenant_id=le.tenant_id AND ch.visit_id=le.visit_id AND ch.visitor_id=le.visitor_id
+                AND ch.event_type='CHAT_STARTED')))
+        """;
+    private static final String CANONICAL_CONVERSION = " l.lead_id=(SELECT original.lead_id FROM crm.lead original WHERE original.tenant_id=l.tenant_id AND original.converted_person_id=l.converted_person_id ORDER BY original.created_at,original.lead_id LIMIT 1) ";
 
     // First lifetime training-plan purchase, excluding cancellation/refund/reactivation. TOP_UP never qualifies.
     private static final String PAID = """
@@ -78,7 +91,8 @@ public class MarketingAnalyticsRepository {
                 count(*) FILTER(WHERE EXISTS(SELECT 1 FROM crm.trial_registration tr WHERE tr.tenant_id=l.tenant_id AND tr.lead_id=l.lead_id AND tr.status<>'CANCELLED')) AS booked,
                 count(*) FILTER(WHERE EXISTS(SELECT 1 FROM crm.trial_registration tr WHERE tr.tenant_id=l.tenant_id AND tr.lead_id=l.lead_id AND tr.status='ATTENDED' AND tr.checked_in_at IS NOT NULL)) AS attended,
                 count(*) FILTER(WHERE (SELECT count(DISTINCT coalesce(CAST(tr.class_session_id AS text),CAST(CAST(tr.checked_in_at AS date) AS text))) FROM crm.trial_registration tr WHERE tr.tenant_id=l.tenant_id AND tr.lead_id=l.lead_id AND tr.status='ATTENDED' AND tr.checked_in_at IS NOT NULL)>=2) AS two_trials,
-                count(DISTINCT l.converted_person_id) FILTER(WHERE EXISTS(SELECT 1 FROM training.student_enrollment registration JOIN finance.course_purchase registered_purchase ON registered_purchase.tenant_id=registration.tenant_id AND registered_purchase.course_purchase_id=registration.course_purchase_id WHERE registration.tenant_id=l.tenant_id AND registered_purchase.student_person_id=l.converted_person_id AND registration.status<>'CANCELLED')) AS registered,
+                count(DISTINCT l.converted_person_id) FILTER(WHERE EXISTS(SELECT 1 FROM training.student_enrollment registration JOIN finance.course_purchase registered_purchase ON registered_purchase.tenant_id=registration.tenant_id AND registered_purchase.course_purchase_id=registration.course_purchase_id WHERE registration.tenant_id=l.tenant_id AND registered_purchase.student_person_id=l.converted_person_id AND registration.status<>'CANCELLED') AND """ + CANONICAL_CONVERSION + """
+                ) AS registered,
                 """ + "count(DISTINCT l.converted_person_id) FILTER(WHERE " + PAID + ") AS paid," + """
                 count(*) FILTER(WHERE l.assigned_user_id IS NULL AND l.status NOT IN ('CONVERTED','LOST')) AS unassigned,
                 count(*) FILTER(WHERE l.next_follow_up_at<CURRENT_TIMESTAMP AND l.status NOT IN ('CONVERTED','LOST')) AS overdue
@@ -99,11 +113,16 @@ public class MarketingAnalyticsRepository {
             String group) {
         String expr = switch (group) {
             case "source" -> "coalesce(l.acquisition_source,'UNKNOWN')";
+            case "intake" -> "coalesce(l.intake_channel,'UNKNOWN')";
+            case "assistance" -> "CASE WHEN l.tbot_assisted THEN 'TBOT_ASSISTED' ELSE 'NOT_ASSISTED' END";
             case "week" -> "CAST(date_trunc('week',l.created_at) AS text)";
             case "month" -> "CAST(date_trunc('month',l.created_at) AS text)";
             default -> "CAST(CAST(l.created_at AS date) AS text)";
         };
-        return jdbc.query(recruitmentSelect().replaceFirst(java.util.regex.Pattern.quote("SELECT count(*)"), "SELECT " + expr + " AS bucket, count(*)") + leadWhere(p) + " GROUP BY " + expr + " ORDER BY " + expr, p, (rs, i) -> bucket(rs));
+        String select=recruitmentSelect();
+        if("assistance".equals(group))select=select.replace("FROM crm.lead l WHERE",
+            "FROM (SELECT base.*,"+TBOT_ASSISTED.replace("l.","base.")+" AS tbot_assisted FROM crm.lead base) l WHERE");
+        return jdbc.query(select.replaceFirst(java.util.regex.Pattern.quote("SELECT count(*)"), "SELECT " + expr + " AS bucket, count(*)") + leadWhere(p) + " GROUP BY " + expr + " ORDER BY " + expr, p, (rs, i) -> bucket(rs));
     }
 
     private Bucket bucket(java.sql.ResultSet rs) throws java.sql.SQLException {

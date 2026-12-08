@@ -8,7 +8,11 @@ public final class MarketingAnalyticsDTO {
     private MarketingAnalyticsDTO() {
     }
     public record Filter(LocalDate fromDate,LocalDate toDate,UUID teamId,UUID userId,UUID branchId,MarketingPlatform platform,
-    LeadAcquisitionSource acquisitionSource,String granularity,Boolean comparePreviousPeriod) {
+    LeadAcquisitionSource acquisitionSource,String granularity,Boolean comparePreviousPeriod,LeadIntakeChannel intakeChannel,Boolean tbotAssisted) {
+        public Filter(LocalDate fromDate,LocalDate toDate,UUID teamId,UUID userId,UUID branchId,MarketingPlatform platform,
+            LeadAcquisitionSource acquisitionSource,String granularity,Boolean comparePreviousPeriod) {
+            this(fromDate,toDate,teamId,userId,branchId,platform,acquisitionSource,granularity,comparePreviousPeriod,null,null);
+        }
     }
     public record Recruitment(long leadCount,long contactedCount,long trialBookedCount,long trialAttendedCount,long twoTrialsCount,
     long registeredCount,long paidEnrollmentCount,long unassignedCount,long overdueCount) {
@@ -32,9 +36,21 @@ public final class MarketingAnalyticsDTO {
     }
     public record Alert(String type,Long count,String status) {
     }
-    public record Performance(UUID subjectId,long leadGenerated,long trialAttended,long paidEnrollment,long contentPrimary,
+    public record Performance(UUID subjectId,String subjectName,long leadGenerated,long trialAttended,long paidEnrollment,long contentPrimary,
     long contentParticipated,long contentPublished,Long primaryViews,long referralVisits,long referralConversions,Double referralConversionPercentage,
     Long activeMemberCount,Double kpiCompletionPercentage,String kpiStatus) {
+        public Performance(UUID subjectId,long leadGenerated,long trialAttended,long paidEnrollment,long contentPrimary,
+        long contentParticipated,long contentPublished,Long primaryViews,long referralVisits,long referralConversions,Double referralConversionPercentage,
+        Long activeMemberCount,Double kpiCompletionPercentage,String kpiStatus) {
+            this(subjectId,null,leadGenerated,trialAttended,paidEnrollment,contentPrimary,contentParticipated,contentPublished,primaryViews,
+            referralVisits,referralConversions,referralConversionPercentage,activeMemberCount,kpiCompletionPercentage,kpiStatus);
+        }
+        public Performance withSubjectName(String name) {
+            return new Performance(subjectId,name,leadGenerated,trialAttended,paidEnrollment,contentPrimary,contentParticipated,contentPublished,
+            primaryViews,referralVisits,referralConversions,referralConversionPercentage,activeMemberCount,kpiCompletionPercentage,kpiStatus);
+        }
+    }
+    public record Summary(Overview overview,Overview weeklyOverview,List<Bucket> sources,List<Alert> alerts,List<Performance> topPerformance) {
     }
     public record ReferralBucket(LocalDateTime period,Referral metrics) {
     }

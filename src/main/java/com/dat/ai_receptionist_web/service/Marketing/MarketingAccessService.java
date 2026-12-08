@@ -22,6 +22,15 @@ public class MarketingAccessService {
     private final MarketingContentContributorRepository contributors;
     private final MarketingTeamRepository teams;
     private final MarketingContentRepository contents;
+    private final com.dat.ai_receptionist_web.repository.Core.UserPersonRepository userPersons;
+    public com.dat.ai_receptionist_web.domain.Core.Person person(UUID userId, UUID personId) {
+        user(userId);
+        if(personId==null) throw invalid("Person is required");
+        return userPersons.findByTenantIdAndUser_UserIdAndPerson_PersonIdAndActiveTrue(tenant(),userId,personId)
+            .map(com.dat.ai_receptionist_web.domain.Core.UserPerson::getPerson)
+            .filter(p->tenant().equals(p.getTenantId()))
+            .orElseThrow(()->invalid("Person does not belong to the active user in this tenant"));
+    }
     public UUID tenant() {
         return TenantContext.requireTenantId();
     }
@@ -96,8 +105,7 @@ public class MarketingAccessService {
             if(type.equals("MarketingContent")) {
                 var contribution=q.subquery(UUID.class);
                 var cc=contribution.from(MarketingContentContributor.class);
-                contribution.select(cc.get("marketingContent").get("marketingContentId")).where(b.equal(cc.get("tenantId"),t),b.equal(cc.get("user").get("userId"),
-                actor));
+                contribution.select(cc.get("marketingContent").get("marketingContentId")).where(b.equal(cc.get("tenantId"),t),b.equal(cc.get("user").get("userId"),actor));
                 return b.and(tenant,b.or(b.equal(r.get("primaryUser").get("userId"),actor),r.get("marketingTeam").get("marketingTeamId").in(sq),
                 r.get("marketingContentId").in(contribution)));
             }

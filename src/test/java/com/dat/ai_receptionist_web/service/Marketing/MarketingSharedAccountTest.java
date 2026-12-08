@@ -18,7 +18,7 @@ class MarketingSharedAccountTest {
  private final MarketingAccessService access=mock(MarketingAccessService.class);
  private final MarketingSocialAccountMapper mapper=mock(MarketingSocialAccountMapper.class);
  private final MarketingTokenCipher cipher=mock(MarketingTokenCipher.class);
- private final MarketingSocialAccountService service=new MarketingSocialAccountService(repository,mapper,access,new com.dat.ai_receptionist_web.service.SocialPlatform.SocialPlatformRegistry(List.of()),cipher,mock(TransactionTemplate.class),mock(NamedParameterJdbcTemplate.class),mock(RateLimitingService.class));
+ private final MarketingSocialAccountService service=new MarketingSocialAccountService(repository,mapper,access,new com.dat.ai_receptionist_web.service.SocialPlatform.SocialPlatformRegistry(List.of()),cipher,mock(FacebookShareUrlResolver.class),mock(TransactionTemplate.class),mock(NamedParameterJdbcTemplate.class),mock(RateLimitingService.class));
  @BeforeEach void setup(){when(access.tenant()).thenReturn(tenant);}
  private MarketingSocialAccount account(Set<UUID> teams){var e=MarketingSocialAccount.builder().marketingSocialAccountId(id).marketingTeamIds(teams).build();when(repository.findByTenantIdAndMarketingSocialAccountId(tenant,id)).thenReturn(Optional.of(e));return e;}
  @Test void membershipInAnyLinkedTeamPermitsRead(){var e=account(Set.of(a,b));doThrow(new AccessDeniedException("Denied")).when(access).requireTeam(a);assertThat(service.find(id)).isSameAs(e);}

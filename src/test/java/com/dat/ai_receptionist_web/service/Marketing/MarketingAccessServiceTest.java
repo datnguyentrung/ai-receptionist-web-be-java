@@ -19,7 +19,7 @@ class MarketingAccessServiceTest {
     private final MarketingTeamMemberRepository members=mock(MarketingTeamMemberRepository.class);
     private final MarketingContentRepository contents=mock(MarketingContentRepository.class);
     private final MarketingAccessService service=new MarketingAccessService(memberships,contexts,members,mock(MarketingContentContributorRepository.class),
-    mock(MarketingTeamRepository.class),contents);
+    mock(MarketingTeamRepository.class),contents,mock(com.dat.ai_receptionist_web.repository.Core.UserPersonRepository.class));
     @BeforeEach void setup()
     {
         TenantContext.setTenantId(tenant);

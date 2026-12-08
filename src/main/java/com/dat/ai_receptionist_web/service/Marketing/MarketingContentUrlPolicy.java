@@ -31,6 +31,17 @@ public final class MarketingContentUrlPolicy {
                 return new Post(MarketingPlatform.TIKTOK,id,"https://www.tiktok.com"+path);
             }
             if(Set.of("facebook.com","www.facebook.com","m.facebook.com").contains(host)) {
+                if(Set.of("/story.php","/permalink.php","/watch","/watch/").contains(path)) {
+                    java.util.Map<String,String> query=new java.util.HashMap<>();
+                    if(u.getRawQuery()!=null)for(String part:u.getRawQuery().split("&")) {
+                        String[] pair=part.split("=",2);
+                        if(pair.length==2)query.put(pair[0],pair[1]);
+                    }
+                    if(path.startsWith("/watch") && query.getOrDefault("v","").matches("[0-9]+"))
+                        return new Post(MarketingPlatform.FACEBOOK,query.get("v"),"https://www.facebook.com/watch?v="+query.get("v"));
+                    if(query.getOrDefault("id","").matches("[0-9]+") && query.getOrDefault("story_fbid","").matches("[A-Za-z0-9]+"))
+                        return new Post(MarketingPlatform.FACEBOOK,query.get("story_fbid"),"https://www.facebook.com/"+query.get("id")+"/posts/"+query.get("story_fbid"));
+                }
                 if(path.matches("/reel/[0-9]+/?")) {
                     String id=path.replaceAll("/$","").substring(6);
                     return new Post(MarketingPlatform.FACEBOOK,id,"https://www.facebook.com/reel/"+id);

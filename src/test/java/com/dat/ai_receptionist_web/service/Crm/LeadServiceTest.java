@@ -65,6 +65,72 @@ class LeadServiceTest {
         verify(repository).save(captor.capture());
         assertThat(captor.getValue().getAssignedUser()).isSameAs(user);
         assertThat(captor.getValue().getConvertedPerson()).isSameAs(person);
+        assertThat(captor.getValue().getIntakeChannel()).isEqualTo(com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel.STAFF_APP);
+        assertThat(captor.getValue().getTbotConversationId()).isNull();
+    }
+
+    private final LocalDate dob=LocalDate.of(2015,1,1);
+    private Lead existing(String name, String phone) {
+        Lead lead=Lead.builder().leadId(UUID.randomUUID()).fullName(name).phoneNumber(phone).birthDate(dob)
+            .intakeChannel(com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel.STAFF_APP).build();
+        when(repository.findByTenantIdAndBirthDateOrderByCreatedAtAscLeadIdAsc(tenantId,dob)).thenReturn(java.util.List.of(lead));
+        return lead;
+    }
+
+    @Test void tbotRetryReusesExistingLeadWithoutChangingOriginalAttribution() {
+        Lead lead=existing("Nguyen  Van A", "+84 901 234 567");
+        var response=mock(LeadDTO.Response.class);
+        when(mapper.toResponse(lead)).thenReturn(response);
+        var request=new LeadDTO.TbotCreateRequest(" nguyen van a ","0901234567",null,dob,null,null,null,null);
+        assertThat(service.createFromTbot(request)).isSameAs(response);
+        verify(repository,never()).save(any());
+        assertThat(lead.getIntakeChannel()).isEqualTo(com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel.STAFF_APP);
+        assertThat(lead.getTbotConversationId()).isNull();
+    }
+
+    @Test void staffCannotCreateDuplicateOfTbotLead() {
+        Lead lead=existing("Nguyen Van A","0901234567");
+        lead.setIntakeChannel(com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel.TBOT);
+        var request=new LeadDTO.CreateRequest("Nguyen Van A","0901234567",null,dob,LeadStatus.NEW,null,null,null,null,null,null);
+        assertThatThrownBy(()->service.create(request)).isInstanceOf(ApiException.class)
+            .satisfies(e->assertThat(((ApiException)e).getErrorCode()).isEqualTo(CrmErrorCode.LEAD_DUPLICATE));
+        verify(repository,never()).save(any());
+    }
+
+    @Test void sharedParentPhoneDoesNotMergeSiblingsAndNewTbotLeadHasServerOwnedChannel() {
+        existing("Nguyen Van A","0901234567");
+        var request=new LeadDTO.TbotCreateRequest("Nguyen Van B","0901234567",null,dob,null,null,null,null);
+        service.createFromTbot(request);
+        ArgumentCaptor<Lead> captor=ArgumentCaptor.forClass(Lead.class);
+        verify(repository).save(captor.capture());
+        assertThat(captor.getValue().getIntakeChannel()).isEqualTo(com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel.TBOT);
+        assertThat(captor.getValue().getTbotConversationId()).isNull();
+        verify(repository).acquireIntakeLock(LeadIdentity.lockKey(tenantId,"0901234567",dob));
+    }
+
+    @Test void convertingOrTakingOverLeadRetainsInitialChannel() {
+        Lead lead=Lead.builder().leadId(UUID.randomUUID()).intakeChannel(com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel.TBOT).build();
+        when(repository.findByTenantIdAndLeadId(tenantId,lead.getLeadId())).thenReturn(Optional.of(lead));
+        service.update(lead.getLeadId(),new LeadDTO.UpdateRequest("Nguyen Van A","0901234567",null,dob,LeadStatus.CONVERTED,null,null,null,null,null,null));
+        assertThat(lead.getIntakeChannel()).isEqualTo(com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel.TBOT);
+        verify(repository).save(lead);
+    }
+
+    @Test void actualMapperPreservesInitialChannelAndMarketingAttributionOnConversion() {
+        var actual=org.mapstruct.factory.Mappers.getMapper(LeadMapper.class);
+        var referrer=User.builder().userId(UUID.randomUUID()).build();
+        for(var channel:java.util.Arrays.asList(null,com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel.TBOT,
+            com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel.STAFF_APP)) {
+            var lead=Lead.builder().intakeChannel(channel).referredByUser(referrer)
+                .acquisitionSource(com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource.FACEBOOK).build();
+            actual.updateEntity(new LeadDTO.UpdateRequest("A","0901234567",null,dob,LeadStatus.CONVERTED,null,null,null,null,null,null),lead);
+            assertThat(lead.getStatus()).isEqualTo(LeadStatus.CONVERTED);
+            assertThat(lead.getIntakeChannel()).isEqualTo(channel);
+            assertThat(lead.getReferredByUser()).isSameAs(referrer);
+            assertThat(lead.getAcquisitionSource()).isEqualTo(com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource.FACEBOOK);
+            assertThat(actual.toResponse(lead).intakeChannel()).isEqualTo(channel);
+            assertThat(actual.toSimpleResponse(lead).tbotConversationId()).isNull();
+        }
     }
 
     @Test

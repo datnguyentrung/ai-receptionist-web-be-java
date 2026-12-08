@@ -47,7 +47,7 @@ class MarketingPostgresIntegrationTest {
             CREATE TABLE security.user_role(tenant_id uuid,user_id uuid,role_id varchar(50));
             CREATE TABLE core.tenant_membership(tenant_id uuid REFERENCES core.tenant,user_id uuid REFERENCES security.users,status varchar(30),UNIQUE(tenant_id,user_id));
             CREATE TABLE core.person(person_id uuid PRIMARY KEY,tenant_id uuid,start_date date);
-            CREATE TABLE crm.lead(lead_id uuid PRIMARY KEY,tenant_id uuid REFERENCES core.tenant,created_at timestamp NOT NULL,converted_person_id uuid,assigned_user_id uuid,last_contacted_at timestamp,next_follow_up_at timestamp,status varchar(30),UNIQUE(tenant_id,lead_id));
+            CREATE TABLE crm.lead(lead_id uuid PRIMARY KEY,tenant_id uuid REFERENCES core.tenant,created_at timestamp NOT NULL,converted_person_id uuid,assigned_user_id uuid,last_contacted_at timestamp,next_follow_up_at timestamp,status varchar(30),birth_date date,UNIQUE(tenant_id,lead_id));
             CREATE TABLE crm.trial_registration(tenant_id uuid,lead_id uuid,status varchar(30),checked_in_at timestamp,class_session_id uuid);
             CREATE TABLE finance.wallet_transaction(wallet_transaction_id uuid PRIMARY KEY,tenant_id uuid,type varchar(40),status varchar(30),direction varchar(20),amount numeric,created_at timestamp,external_reference varchar(255));
             CREATE TABLE finance.course_purchase(course_purchase_id uuid PRIMARY KEY,tenant_id uuid,student_person_id uuid,debit_transaction_id uuid);
@@ -69,6 +69,7 @@ class MarketingPostgresIntegrationTest {
         }
         jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V64__finalize_marketing_shared_accounts.sql")));
         jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V65__marketing_account_team_tenant_default.sql")));
+        jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V68__lead_intake_channel.sql")));
         analytics=new MarketingAnalyticsRepository(new NamedParameterJdbcTemplate(source));
     }
     @BeforeEach void setup()
@@ -160,5 +161,54 @@ class MarketingPostgresIntegrationTest {
         assertThatThrownBy(()->jdbc.update("INSERT INTO marketing.marketing_social_account_team VALUES(?,?,?)",tenant,account,team)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         assertThatThrownBy(()->jdbc.update("INSERT INTO marketing.marketing_social_account_team VALUES(?,?,?)",otherTenant,account,team)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM marketing.marketing_social_account_team WHERE tenant_id=? AND marketing_social_account_id=?",Integer.class,tenant,account)).isEqualTo(1);
+    }
+
+    @Test void intakeMigrationRetainsUnknownAndRejectsReclassification() {
+        assertThat(jdbc.queryForObject("SELECT intake_channel FROM crm.lead WHERE lead_id=?",String.class,legacyLead)).isNull();
+        assertThat(jdbc.queryForObject("SELECT tbot_conversation_id FROM crm.lead WHERE lead_id=?",UUID.class,legacyLead)).isNull();
+        assertThatThrownBy(()->jdbc.update("UPDATE crm.lead SET intake_channel='STAFF_APP' WHERE lead_id=?",legacyLead))
+            .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
+    @Test void groupsIntakeAndAssistanceWithoutCountingConvertedStudentTwice() {
+        UUID person=UUID.randomUUID(),tbot=UUID.randomUUID(),staff=UUID.randomUUID(),unknown=UUID.randomUUID();
+        UUID purchase=UUID.randomUUID(),tx=UUID.randomUUID();
+        jdbc.update("INSERT INTO core.person VALUES(?,?,'2026-11-01')",person,tenant);
+        jdbc.update("INSERT INTO crm.lead(lead_id,tenant_id,created_at,status,converted_person_id,intake_channel) VALUES(?,?,'2026-11-01','CONVERTED',?,'TBOT'),(?,?,'2026-11-02','CONVERTED',?,'STAFF_APP'),(?,?,'2026-11-03','NEW',null,null)",tbot,tenant,person,staff,tenant,person,unknown,tenant);
+        jdbc.update("INSERT INTO finance.wallet_transaction VALUES(?,?,'TRAINING_PLAN_PURCHASE','APPROVED','DEBIT',100,'2026-11-05',null)",tx,tenant);
+        jdbc.update("INSERT INTO finance.course_purchase VALUES(?,?,?,?)",purchase,tenant,person,tx);
+        jdbc.update("INSERT INTO training.student_enrollment VALUES(?,?,?,'ACTIVE')",UUID.randomUUID(),tenant,purchase);
+        var f=new Filter(LocalDate.of(2026,11,1),LocalDate.of(2026,12,1),null,null,null,null,null,null,false);
+        var params=analytics.params(tenant,f.fromDate(),f.toDate(),f);
+        var groups=analytics.recruitmentBuckets(params,"intake");
+        assertThat(groups).extracting(b->b.key()).containsExactlyInAnyOrder("TBOT","STAFF_APP","UNKNOWN");
+        assertThat(groups.stream().mapToLong(b->b.recruitment().registeredCount()).sum()).isEqualTo(1);
+        assertThat(groups.stream().mapToLong(b->b.recruitment().paidEnrollmentCount()).sum()).isEqualTo(1);
+        assertThat(analytics.recruitmentBuckets(params,"assistance")).hasSize(2);
+        var assisted=new Filter(f.fromDate(),f.toDate(),null,null,null,null,null,null,false,null,true);
+        assertThat(analytics.recruitment(analytics.params(tenant,f.fromDate(),f.toDate(),assisted)).leadCount()).isEqualTo(1);
+    }
+
+    private void event(UUID eventTenant, UUID lead, UUID visit, UUID visitor, String type) {
+        jdbc.update("INSERT INTO marketing.marketing_referral_event(tenant_id,marketing_referral_event_id,visitor_id,visit_id,event_type,lead_id,event_key,occurred_at) VALUES(?,?,?,?,?,?,?,'2026-11-01')",
+            eventTenant,UUID.randomUUID(),visitor,visit,type,lead,UUID.randomUUID().toString());
+    }
+
+    @Test void assistanceRequiresSameTenantVisitorAndLinkedJourneyWithoutMultiplication() {
+        UUID lead=UUID.randomUUID(),visit=UUID.randomUUID(),visitor=UUID.randomUUID();
+        jdbc.update("INSERT INTO crm.lead(lead_id,tenant_id,created_at,status,intake_channel) VALUES(?,?,'2026-11-01','NEW','STAFF_APP')",lead,tenant);
+        event(tenant,lead,visit,visitor,"LEAD_CREATED");
+        event(tenant,null,visit,UUID.randomUUID(),"CHAT_STARTED");
+        event(otherTenant,null,visit,visitor,"CHAT_STARTED");
+        var f=new Filter(LocalDate.of(2026,11,1),LocalDate.of(2026,12,1),null,null,null,null,null,null,false,null,true);
+        var params=analytics.params(tenant,f.fromDate(),f.toDate(),f);
+        assertThat(analytics.recruitment(params).leadCount()).isZero();
+        event(tenant,null,visit,visitor,"CHAT_STARTED");
+        event(tenant,null,visit,visitor,"CHAT_STARTED");
+        assertThat(analytics.recruitment(params).leadCount()).isEqualTo(1);
+        assertThat(analytics.recruitmentBuckets(params,"assistance")).singleElement()
+            .satisfies(b->{assertThat(b.key()).isEqualTo("TBOT_ASSISTED");assertThat(b.recruitment().leadCount()).isEqualTo(1);});
+        var unassisted=new Filter(f.fromDate(),f.toDate(),null,null,null,null,null,null,false,null,false);
+        assertThat(analytics.recruitment(analytics.params(tenant,f.fromDate(),f.toDate(),unassisted)).leadCount()).isZero();
     }
 }

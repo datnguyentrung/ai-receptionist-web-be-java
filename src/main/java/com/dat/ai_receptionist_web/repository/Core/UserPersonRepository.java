@@ -45,6 +45,9 @@ public interface UserPersonRepository extends JpaRepository<UserPerson, UUID> {
     @EntityGraph(attributePaths = "person")
     List<UserPerson> findAllByTenantIdAndUser_UserIdAndActiveTrue(UUID tenantId, UUID userId);
 
+    @EntityGraph(attributePaths = "person")
+    Optional<UserPerson> findByTenantIdAndUser_UserIdAndPerson_PersonIdAndActiveTrue(UUID tenantId, UUID userId, UUID personId);
+
     @EntityGraph(attributePaths = {"person", "person.position"})
     List<UserPerson> findAllDetailedByUser_UserIdAndActiveTrue(UUID userId);
 

@@ -15,6 +15,34 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 class MarketingContentSyncServiceTest {
+    @Test void acceptedRequestReturnsPersistedCooldownAndRepeatedRequestDoesNotExtendIt() {
+        var accepted=service.request(id);
+        assertThat(accepted.status()).isEqualTo("ACCEPTED");
+        assertThat(Duration.between(accepted.serverTime(),accepted.nextManualSyncAt()).toSeconds()).isEqualTo(300);
+        var requested=content.getLastManualSyncRequestedAt();
+        var repeated=service.request(id);
+        assertThat(repeated.status()).isEqualTo("COOLDOWN");
+        assertThat(repeated.nextManualSyncAt()).isEqualTo(accepted.nextManualSyncAt());
+        assertThat(content.getLastManualSyncRequestedAt()).isEqualTo(requested);
+        var restarted=new MarketingContentSyncService(contents,snapshots,access,new TransactionTemplate(manager),jdbc,List.of(provider),limiter,cipher,new MarketingManualSyncPolicy(300));
+        assertThat(restarted.request(id).status()).isEqualTo("COOLDOWN");
+    }
+    @Test void successfulAutomaticSyncAlsoStartsCooldownAndUnavailableDoesNotReserveIt() {
+        content.setLastSyncedAt(LocalDateTime.now());
+        assertThat(service.request(id).status()).isEqualTo("COOLDOWN");
+        content.setLastSyncedAt(null);content.getMarketingSocialAccount().setActive(false);
+        assertThat(service.request(id).status()).isEqualTo("UNAVAILABLE");
+        assertThat(content.getLastManualSyncRequestedAt()).isNull();
+    }
+    @Test void controllerReturnsRetryAfterAndStructuredCooldown() {
+        var cooldown=new MarketingContentSyncService.Accepted("COOLDOWN","MANUAL_SYNC_COOLDOWN",OffsetDateTime.parse("2026-12-08T11:35:00+07:00"),OffsetDateTime.parse("2026-12-08T11:30:00+07:00"));
+        var mockSync=mock(MarketingContentSyncService.class);when(mockSync.request(id)).thenReturn(cooldown);
+        var controller=new com.dat.ai_receptionist_web.controller.Marketing.MarketingContentController(null,mockSync,null);
+        var response=controller.sync(id);
+        assertThat(response.getStatusCode().value()).isEqualTo(409);
+        assertThat(response.getHeaders().getFirst("Retry-After")).isEqualTo("300");
+        assertThat(response.getBody()).isEqualTo(cooldown);
+    }
     private final UUID tenant=UUID.randomUUID(),id=UUID.randomUUID();
     private final MarketingContentRepository contents=mock(MarketingContentRepository.class);
     private final MarketingContentMetricSnapshotRepository snapshots=mock(MarketingContentMetricSnapshotRepository.class);
@@ -32,7 +60,7 @@ class MarketingContentSyncServiceTest {
         when(cipher.decrypt(eq(tenant),any(),eq("channel"))).thenReturn("token");
         when(manager.getTransaction(any())).thenAnswer(i->new SimpleTransactionStatus());
         when(contents.lock(tenant,id)).thenReturn(Optional.of(content));
-        when(contents.findDueSyncIds(eq(tenant),anyInt())).thenReturn(List.of(id));
+        when(contents.findDueSyncIds(eq(tenant),any(),anyInt())).thenReturn(List.of(id));
         when(provider.platform()).thenReturn(MarketingPlatform.YOUTUBE);
         when(provider.available("channel")).thenReturn(true);
         when(limiter.allowDistributed(anyString(),anyString(),anyInt(),any())).thenReturn(true);
@@ -41,7 +69,7 @@ class MarketingContentSyncServiceTest {
             return null;
         }).when(contents).flush();
         service=new MarketingContentSyncService(contents,snapshots,access,new TransactionTemplate(manager),jdbc,List.of(provider),
-        limiter,cipher);
+        limiter,cipher,new MarketingManualSyncPolicy(300));
     }
     @Test void successAtomicallyWritesLatestAndSnapshot()
     {
@@ -57,6 +85,17 @@ class MarketingContentSyncServiceTest {
         verify(snapshots).save(captor.capture());
         assertThat(captor.getValue().getCapturedAt()).isEqualTo(content.getLastSyncedAt());
         assertThat(captor.getValue().getViewCount()).isEqualTo(15);
+    }
+    @Test void syncBackfillsThumbnailAndMissingImagePreservesExistingThumbnail() {
+        when(provider.fetch(anyString(),anyString(),anyString())).thenReturn(
+            new MarketingMetricProvider.Metrics(15L,null,null,null,null,"https://cdn.example/post.jpg"));
+        service.poll();
+        assertThat(content.getThumbnailUrl()).isEqualTo("https://cdn.example/post.jpg");
+        content.setNextSyncAt(LocalDateTime.now().minusMinutes(1));
+        when(provider.fetch(anyString(),anyString(),anyString())).thenReturn(
+            new MarketingMetricProvider.Metrics(16L,null,null,null,null));
+        service.poll();
+        assertThat(content.getThumbnailUrl()).isEqualTo("https://cdn.example/post.jpg");
     }
     @Test void failureKeepsLatestAndNeverCreatesSnapshot()
     {

@@ -1,6 +1,7 @@
 package com.dat.ai_receptionist_web.domain.Marketing;
 
 import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;
+import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Security.User;
 import jakarta.persistence.*;
 import lombok.*;
@@ -22,9 +23,9 @@ import java.util.UUID;
 @Entity
 @EntityListeners(AuditingEntityListener.class)
 @Table(name = "marketing_content_contributor", schema = "marketing", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_mkt_contributor_content_user", columnNames = {"tenant_id", "marketing_content_id", "user_id"})
+        @UniqueConstraint(name = "uk_mkt_contributor_content_person", columnNames = {"tenant_id", "marketing_content_id", "person_id"})
 }, indexes = {
-        @Index(name = "idx_mkt_contributor_user", columnList = "tenant_id,user_id,marketing_content_id")
+        @Index(name = "idx_mkt_contributor_person", columnList = "tenant_id,person_id,marketing_content_id")
 })
 public class MarketingContentContributor extends TenantScopedEntity {
     /**
@@ -46,6 +47,10 @@ public class MarketingContentContributor extends TenantScopedEntity {
     /**
      * Tài khoản nhân sự tham gia.
      */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "person_id", nullable = false, updatable = false)
+    private Person person;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false, updatable = false)
     private User user;

@@ -7,5 +7,7 @@ import org.mapstruct.*;
 public interface MarketingContentContributorMapper {
     @Mapping(target="marketingContentId",source="marketingContent.marketingContentId")
     @Mapping(target="userId",source="user.userId")
+    @Mapping(target="personId",source="person.personId")
+    @Mapping(target="fullName",source="person.fullName")
     MarketingContentContributorDTO.Response toResponse(MarketingContentContributor entity);
 }

@@ -21,6 +21,7 @@ public class MarketingSocialAccountService {
     private final MarketingAccessService access;
     private final com.dat.ai_receptionist_web.service.SocialPlatform.SocialPlatformRegistry providers;
     private final MarketingTokenCipher cipher;
+    private final FacebookShareUrlResolver shareUrls;
     private final org.springframework.transaction.support.TransactionTemplate transactions;
     private final org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate jdbc;
     private final com.dat.ai_receptionist_web.service.Security.RateLimitingService limiter;
@@ -154,11 +155,13 @@ public class MarketingSocialAccountService {
     public MarketingMetricProvider.ResolvedPost resolve(UUID id,MarketingSocialAccountDTO.ResolveRequest request) {
         var e=transactions.execute(tx->find(id));
         if(!e.isActive())throw MarketingAccessService.invalid("Account is disabled");
-        var parsed=MarketingContentUrlPolicy.parse(request.canonicalUrl());
-        if(parsed.platform()!=e.getPlatform())throw MarketingAccessService.invalid("Account platform differs");
         var provider=providers.find(e.getPlatform()).filter(p->p.available(e.getAccessTokenEncrypted())).orElseThrow(()->MarketingAccessService.invalid("Provider or token unavailable"));
         if(!limiter.allowDistributed("marketing-provider",access.tenant()+":"+e.getPlatform(),Math.max(1,providerQuota),java.time.Duration.ofMinutes(1)))
             throw MarketingAccessService.conflict("Provider quota unavailable");
+        String url=request.canonicalUrl();
+        if(e.getPlatform()==MarketingPlatform.FACEBOOK && FacebookShareUrlResolver.isShare(url)) url=shareUrls.resolve(url);
+        var parsed=MarketingContentUrlPolicy.parse(url);
+        if(parsed.platform()!=e.getPlatform())throw MarketingAccessService.invalid("Account platform differs");
         String post=request.externalPostId()==null||request.externalPostId().isBlank()?parsed.externalPostId():request.externalPostId();
         if(e.getPlatform()!=MarketingPlatform.INSTAGRAM&&!post.equals(parsed.externalPostId())&&
            !(e.getPlatform()==MarketingPlatform.FACEBOOK&&post.equals(e.getExternalAccountId()+"_"+parsed.externalPostId())))

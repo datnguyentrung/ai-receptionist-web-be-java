@@ -7,8 +7,8 @@ import java.util.*;
 public final class MarketingContentContributorDTO {
     private MarketingContentContributorDTO() {
     }
-    public record Response(UUID marketingContentContributorId, UUID marketingContentId, UUID userId, LocalDateTime createdAt) {
+    public record Response(UUID marketingContentContributorId, UUID marketingContentId, UUID userId, UUID personId, String fullName, LocalDateTime createdAt) {
     }
-    public record UsersRequest(@NotNull @Size(max=100) Set<@NotNull UUID> userIds) {
+    public record UsersRequest(@NotNull @Size(max=100) @jakarta.validation.Valid java.util.List<MarketingContentDTO.Contributor> contributors) {
     }
 }

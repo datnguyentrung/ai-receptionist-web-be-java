@@ -15,6 +15,7 @@ public class MarketingAnalyticsService {
     private final MarketingAnalyticsRepository repository;
     private final MarketingAccessService access;
     private final MarketingTargetService targets;
+    private final jakarta.persistence.EntityManager entityManager;
     private final MarketingContentService contents;
     @org.springframework.beans.factory.annotation.Value("${marketing.alerts.accept-minutes:30}")
     private int acceptMinutes;
@@ -38,7 +39,7 @@ public class MarketingAnalyticsService {
         if(f.userId()!=null)access.historicalUser(f.userId());
         if(f.granularity()!=null&&!Set.of("DAILY","WEEKLY","MONTHLY").contains(f.granularity()))throw MarketingAccessService.invalid("Unsupported granularity");
         return new Filter(from,to,f.teamId(),f.userId(),null,f.platform(),f.acquisitionSource(),
-        f.granularity(),f.comparePreviousPeriod());
+        f.granularity(),f.comparePreviousPeriod(),f.intakeChannel(),f.tbotAssisted());
     }
     public Overview overview(Filter request) {
         var f=normalize(request);
@@ -70,6 +71,14 @@ public class MarketingAnalyticsService {
         var f=normalize(request);
         String group=sources?"source":"WEEKLY".equals(f.granularity())?"week":"MONTHLY".equals(f.granularity())?"month":"day";
         return repository.recruitmentBuckets(repository.params(access.tenant(),f.fromDate(),f.toDate(),f),group);
+    }
+    public List<Bucket> intakeChannels(Filter request) {
+        var f=normalize(request);
+        return repository.recruitmentBuckets(repository.params(access.tenant(),f.fromDate(),f.toDate(),f),"intake");
+    }
+    public List<Bucket> tbotAssistance(Filter request) {
+        var f=normalize(request);
+        return repository.recruitmentBuckets(repository.params(access.tenant(),f.fromDate(),f.toDate(),f),"assistance");
     }
     public List<PlatformContent> platforms(Filter request) {
         var f=normalize(request);
@@ -117,19 +126,67 @@ public class MarketingAnalyticsService {
         var f=normalize(request);
         if(teams&&f.teamId()==null&&!access.administrator())throw new org.springframework.security.access.AccessDeniedException("Choose an authorized team for comparison");
         var page=access.page(pageable,Set.of());
-        return com.dat.ai_receptionist_web.dto.PageResponse.of(repository.performance(repository.params(access.tenant(),
-        f.fromDate(),f.toDate(),f),teams,metric,kpiType.name(),kpiPeriod.name(),page));
+        var result=repository.performance(repository.params(access.tenant(),
+        f.fromDate(),f.toDate(),f),teams,metric,kpiType.name(),kpiPeriod.name(),page);
+        if(!teams&&!result.isEmpty()) {
+            var ids=result.getContent().stream().map(Performance::subjectId).filter(Objects::nonNull).toList();
+            if(!ids.isEmpty()) {
+                var names=resolveUserNames(access.tenant(),ids);
+                result=result.map(p->p.withSubjectName(names.get(p.subjectId())));
+            }
+        }
+        return com.dat.ai_receptionist_web.dto.PageResponse.of(result);
+    }
+    private Map<UUID,String> resolveUserNames(UUID tenantId,List<UUID> userIds) {
+        Map<UUID,String> names=new HashMap<>();
+        List<Object[]> rows=entityManager.createQuery(
+            "select mtm.user.userId, p.fullName from MarketingTeamMember mtm join mtm.person p " +
+            "where mtm.tenantId = :tenant and mtm.leftAt is null and mtm.user.userId in :ids",
+            Object[].class)
+            .setParameter("tenant",tenantId)
+            .setParameter("ids",userIds)
+            .getResultList();
+        for(Object[] row:rows) {
+            if(row[0] instanceof UUID uid && row[1] instanceof String fullName && !fullName.isBlank()) {
+                names.putIfAbsent(uid,fullName);
+            }
+        }
+        List<UUID> missingIds=userIds.stream().filter(id->!names.containsKey(id)).toList();
+        if(!missingIds.isEmpty()) {
+            List<Object[]> upRows=entityManager.createQuery(
+                "select up.user.userId, p.fullName from UserPerson up join up.person p " +
+                "where up.tenantId = :tenant and up.active = true and up.user.userId in :ids",
+                Object[].class)
+                .setParameter("tenant",tenantId)
+                .setParameter("ids",missingIds)
+                .getResultList();
+            for(Object[] row:upRows) {
+                if(row[0] instanceof UUID uid && row[1] instanceof String fullName && !fullName.isBlank()) {
+                    names.putIfAbsent(uid,fullName);
+                }
+            }
+        }
+        return names;
+    }
+    public Summary summary(Filter request) {
+        var f=normalize(request);
+        LocalDate today=LocalDate.now();
+        LocalDate weekStart=today.with(java.time.DayOfWeek.MONDAY);
+        Filter weeklyFilter=new Filter(weekStart,today.plusDays(1),f.teamId(),f.userId(),f.branchId(),
+            f.platform(),f.acquisitionSource(),f.granularity(),false,f.intakeChannel(),f.tbotAssisted());
+        var topPerf=performance(f,false,"PAID_ENROLLMENT",org.springframework.data.domain.PageRequest.of(0,3)).getContent();
+        return new Summary(overview(f),overview(weeklyFilter),trends(f,true),alerts(f),topPerf);
     }
     public Overview user(UUID id,Filter request) {
         return overview(withUser(request,id));
     }
     public Filter withUser(Filter f,UUID id) {
         return new Filter(f.fromDate(),f.toDate(),f.teamId(),id,f.branchId(),f.platform(),f.acquisitionSource(),
-        f.granularity(),f.comparePreviousPeriod());
+        f.granularity(),f.comparePreviousPeriod(),f.intakeChannel(),f.tbotAssisted());
     }
     public Filter withTeam(Filter f,UUID id) {
         return new Filter(f.fromDate(),f.toDate(),id,f.userId(),f.branchId(),f.platform(),f.acquisitionSource(),
-        f.granularity(),f.comparePreviousPeriod());
+        f.granularity(),f.comparePreviousPeriod(),f.intakeChannel(),f.tbotAssisted());
     }
     public List<ReferralBucket> referralTrends(Filter request) {
         var f=normalize(request);

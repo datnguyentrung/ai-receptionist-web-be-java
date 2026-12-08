@@ -30,6 +30,9 @@ class MarketingContentMetadataTest {
         var account=MarketingSocialAccount.builder().platform(MarketingPlatform.YOUTUBE).externalAccountId("club").accessTokenEncrypted("channel").active(true).build();
         when(access.tenant()).thenReturn(tenant);
         when(access.user(userId)).thenReturn(User.builder().userId(userId).build());
+        UUID personId=UUID.randomUUID();
+        var person=com.dat.ai_receptionist_web.domain.Core.Person.builder().personId(personId).build();
+        when(access.person(userId,personId)).thenReturn(person);
         when(accounts.find(accountId)).thenReturn(account);
         when(access.administrator()).thenReturn(true);
         when(provider.platform()).thenReturn(MarketingPlatform.YOUTUBE);
@@ -43,12 +46,14 @@ class MarketingContentMetadataTest {
         var service=new MarketingContentService(repository,mapper,access,List.of(provider),new TransactionTemplate(manager),
         limiter,accounts,contributors);
         service.create(new MarketingContentDTO.CreateRequest("https://youtu.be/dQw4w9WgXcQ",MarketingContentType.VIDEO,null,
-        null,null,accountId,userId,Set.of(),null));
+        null,null,accountId,userId,Set.of(),null,null,personId,List.of()));
         var saved=org.mockito.ArgumentCaptor.forClass(MarketingContent.class);
         verify(repository).saveAndFlush(saved.capture());
         assertThat(saved.getValue().getTitle()).isEqualTo("Provider title");
         assertThat(saved.getValue().getPublishedAt()).isBefore(LocalDateTime.now());
         assertThat(saved.getValue().getViewCount()).isNull();
+        assertThat(saved.getValue().getPrimaryUser().getUserId()).isEqualTo(userId);
+        assertThat(saved.getValue().getPrimaryPerson()).isSameAs(person);
         verify(manager).commit(any());
     }
 }

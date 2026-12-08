@@ -54,6 +54,20 @@ public class MarketingContentController {
         return service.update(id, request);
     }
 
+    @PatchMapping("/contents/{id}")
+    @PreAuthorize("hasAuthority('MARKETING_CONTENT_UPDATE')")
+    public MarketingContentDTO.Response patch(@PathVariable UUID id,
+                                              @Valid @RequestBody MarketingContentDTO.PatchRequest request) {
+        return service.patch(id, request);
+    }
+
+    @DeleteMapping("/contents/{id}")
+    @PreAuthorize("hasAuthority('MARKETING_CONTENT_UPDATE')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID id) {
+        service.delete(id);
+    }
+
     @PatchMapping("/contents/{id}/status")
     @PreAuthorize("hasAuthority('MARKETING_CONTENT_UPDATE')")
     public MarketingContentDTO.Response status(@PathVariable UUID id,
@@ -65,7 +79,11 @@ public class MarketingContentController {
     @PreAuthorize("hasAuthority('MARKETING_CONTENT_SYNC_UPDATE')")
     public org.springframework.http.ResponseEntity<MarketingContentSyncService.Accepted> sync(@PathVariable UUID id) {
         var result = sync.request(id);
-        return org.springframework.http.ResponseEntity.status("ACCEPTED".equals(result.status()) ? HttpStatus.ACCEPTED : HttpStatus.CONFLICT).body(result);
+        if("ACCEPTED".equals(result.status())) sync.triggerAsync(id);
+        var response=org.springframework.http.ResponseEntity.status("ACCEPTED".equals(result.status()) ? HttpStatus.ACCEPTED : HttpStatus.CONFLICT);
+        if("COOLDOWN".equals(result.status())) response.header("Retry-After",Long.toString(Math.max(0,
+            (java.time.Duration.between(result.serverTime(),result.nextManualSyncAt()).toMillis()+999)/1000)));
+        return response.body(result);
     }
 
     @GetMapping("/contents/statistics")

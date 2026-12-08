@@ -6,6 +6,8 @@ import org.springframework.http.HttpStatus;
 
 @RequiredArgsConstructor
 public enum CrmErrorCode implements ErrorCode {
+    LEAD_DUPLICATE("LEAD_DUPLICATE", HttpStatus.CONFLICT,
+            "Lead already exists", "A lead with the same customer identity already exists in this tenant"),
     LEAD_NOT_FOUND("LEAD_NOT_FOUND", HttpStatus.NOT_FOUND,
             "Lead not found", "Lead not found"),
     LEAD_IN_USE("LEAD_IN_USE", HttpStatus.CONFLICT,

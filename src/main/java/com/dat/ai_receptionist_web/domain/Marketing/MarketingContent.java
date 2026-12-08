@@ -1,6 +1,7 @@
 package com.dat.ai_receptionist_web.domain.Marketing;
 
 import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;
+import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Security.User;
 import com.dat.ai_receptionist_web.enums.Marketing.MarketingPlatform;
 import com.dat.ai_receptionist_web.enums.Marketing.MarketingContentType;
@@ -37,7 +38,7 @@ import java.util.UUID;
 }, indexes = {
         @Index(name = "idx_mkt_content_tenant_published", columnList = "tenant_id,published_at"),
         @Index(name = "idx_mkt_content_team_published", columnList = "tenant_id,marketing_team_id,published_at"),
-        @Index(name = "idx_mkt_content_user_published", columnList = "tenant_id,primary_user_id,published_at"),
+        @Index(name = "idx_mkt_content_person_published", columnList = "tenant_id,primary_person_id,published_at"),
         @Index(name = "idx_mkt_content_platform_published", columnList = "tenant_id,platform,published_at"),
         @Index(name = "idx_mkt_content_account", columnList = "tenant_id,marketing_social_account_id"),
         @Index(name = "idx_mkt_content_next_sync", columnList = "tenant_id,next_sync_at")
@@ -45,6 +46,9 @@ import java.util.UUID;
 @Check(constraints = "((view_count IS NULL OR view_count >= 0) AND (like_count IS NULL OR like_count >= 0) AND (comment_count IS NULL OR comment_count >= 0) AND (share_count IS NULL OR share_count >= 0) AND (reach_count IS NULL OR reach_count >= 0))" +
         " AND (sync_failure_count >= 0)")
 public class MarketingContent extends TenantScopedEntity {
+    /** Persist manual cooldown across application instances and restarts. */
+    @Column(name = "last_manual_sync_requested_at")
+    private LocalDateTime lastManualSyncRequestedAt;
     /**
      * Mã định danh duy nhất của bản ghi.
      */
@@ -71,6 +75,10 @@ public class MarketingContent extends TenantScopedEntity {
     /**
      * Người chịu trách nhiệm chính; chỉ một người cho mỗi bài đăng.
      */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "primary_person_id", nullable = false)
+    private Person primaryPerson;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "primary_user_id", nullable = false)
     private User primaryUser;

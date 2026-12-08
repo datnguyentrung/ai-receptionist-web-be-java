@@ -7,6 +7,10 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import java.util.UUID;
 
 public interface LeadRepository extends JpaRepository<Lead, UUID>, JpaSpecificationExecutor<Lead> {
+    @org.springframework.data.jpa.repository.Query(value = "SELECT pg_advisory_xact_lock(hashtextextended(:lockKey, 0))", nativeQuery = true)
+    void acquireIntakeLock(@org.springframework.data.repository.query.Param("lockKey") String lockKey);
+
+    java.util.List<Lead> findByTenantIdAndBirthDateOrderByCreatedAtAscLeadIdAsc(UUID tenantId, java.time.LocalDate birthDate);
     java.util.Optional<Lead> findByTenantIdAndLeadId(UUID tenantId, UUID leadId);
     org.springframework.data.domain.Page<Lead> findAllByTenantId(UUID tenantId,org.springframework.data.domain.Pageable pageable);
 }

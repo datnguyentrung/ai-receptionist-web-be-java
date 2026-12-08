@@ -75,6 +75,12 @@ public class MarketingTeamController {
         return analytics.overview(filter);
     }
 
+    @GetMapping("/dashboard/summary")
+    @PreAuthorize("hasAuthority('MARKETING_DASHBOARD_READ')")
+    public Summary summary(@ModelAttribute Filter filter) {
+        return analytics.summary(filter);
+    }
+
     @GetMapping("/dashboard/recruitment-trends")
     @PreAuthorize("hasAuthority('MARKETING_DASHBOARD_READ')")
     public List<Bucket> recruitment_trends(@ModelAttribute Filter filter) {
@@ -91,6 +97,18 @@ public class MarketingTeamController {
     @PreAuthorize("hasAuthority('MARKETING_DASHBOARD_READ')")
     public List<Bucket> acquisition_sources(@ModelAttribute Filter filter) {
         return analytics.trends(filter, true);
+    }
+
+    @GetMapping("/dashboard/intake-channels")
+    @PreAuthorize("hasAuthority('MARKETING_DASHBOARD_READ')")
+    public List<Bucket> intakeChannels(@ModelAttribute Filter filter) {
+        return analytics.intakeChannels(filter);
+    }
+
+    @GetMapping("/dashboard/tbot-assistance")
+    @PreAuthorize("hasAuthority('MARKETING_DASHBOARD_READ')")
+    public List<Bucket> tbotAssistance(@ModelAttribute Filter filter) {
+        return analytics.tbotAssistance(filter);
     }
 
     @GetMapping("/dashboard/content-performance")

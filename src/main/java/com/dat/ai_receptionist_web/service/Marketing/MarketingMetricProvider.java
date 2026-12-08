@@ -26,7 +26,10 @@ public interface MarketingMetricProvider {
         return new ResolvedPost(postId,url,m.title(),m.publishedAt(),null);
     }
     Metrics fetch(String externalPostId,String externalAccountId,String accessToken);
-    record Metrics(Long viewCount,Long likeCount,Long commentCount,Long shareCount,Long reachCount) {
+    record Metrics(Long viewCount,Long likeCount,Long commentCount,Long shareCount,Long reachCount,String thumbnailUrl) {
+        public Metrics(Long viewCount,Long likeCount,Long commentCount,Long shareCount,Long reachCount) {
+            this(viewCount,likeCount,commentCount,shareCount,reachCount,null);
+        }
         public Metrics {
             for(Long n:new Long[] {
                 viewCount,likeCount,commentCount,shareCount,reachCount

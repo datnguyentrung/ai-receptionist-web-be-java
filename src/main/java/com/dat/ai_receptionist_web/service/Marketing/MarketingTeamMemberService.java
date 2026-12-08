@@ -1,9 +1,11 @@
 package com.dat.ai_receptionist_web.service.Marketing;
 
+import com.dat.ai_receptionist_web.domain.Core.UserPerson;
 import com.dat.ai_receptionist_web.domain.Marketing.*;
 import com.dat.ai_receptionist_web.dto.Marketing.MarketingTeamMemberDTO;
 import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.mapper.Marketing.MarketingTeamMemberMapper;
+import com.dat.ai_receptionist_web.repository.Core.UserPersonRepository;
 import com.dat.ai_receptionist_web.repository.Marketing.*;
 import com.dat.ai_receptionist_web.enums.Marketing.*;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +24,7 @@ public class MarketingTeamMemberService {
     private final MarketingTeamRepository teams;
     private final MarketingTeamMemberMapper mapper;
     private final MarketingAccessService access;
+    private final UserPersonRepository userPersons;
     public PageResponse<MarketingTeamMemberDTO.Response> list(UUID teamId,UUID userId,boolean history,Pageable page) {
         Specification<MarketingTeamMember> s=access.scoped();
         if(teamId!=null) {
@@ -40,12 +43,16 @@ public class MarketingTeamMemberService {
         teams.lock(access.tenant(),teamId).orElseThrow(MarketingAccessService::missing);
         var team=access.team(teamId,true);
         var user=access.user(r.userId());
+        var person=userPersons.findByTenantIdAndUser_UserIdAndPerson_PersonIdAndActiveTrue(access.tenant(),r.userId(),r.personId())
+                .map(UserPerson::getPerson)
+                .orElseThrow(()->invalid("Person does not belong to user"));
         if(repository.existsByTenantIdAndMarketingTeam_MarketingTeamIdAndUser_UserIdAndLeftAtIsNull(access.tenant(),teamId,
         r.userId()))throw conflict("Membership already active");
         if(r.role()==MarketingTeamMemberRole.LEADER && active(teamId).stream().anyMatch(m->m.getRole()==MarketingTeamMemberRole.LEADER))throw conflict("Use leader transfer");
         var e=new MarketingTeamMember();
         e.setMarketingTeam(team);
         e.setUser(user);
+        e.setPerson(person);
         e.setRole(r.role());
         e.setJoinedAt(LocalDateTime.now());
         return mapper.toResponse(repository.save(e));

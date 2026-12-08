@@ -36,9 +36,11 @@ public class LeadController {
             @org.springframework.web.bind.annotation.RequestParam(required = false) String search,
             @org.springframework.web.bind.annotation.RequestParam(required = false) com.dat.ai_receptionist_web.enums.Crm.LeadStatus status,
             @org.springframework.web.bind.annotation.RequestParam(required = false) com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel intakeChannel,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) Boolean tbotAssisted,
             Pageable pageable
     ) {
-        return service.list(new LeadDTO.ListFilter(search, status, acquisitionSource), pageable);
+        return service.list(new LeadDTO.ListFilter(search, status, acquisitionSource, intakeChannel, tbotAssisted), pageable);
     }
 
     /**

@@ -1,6 +1,7 @@
 package com.dat.ai_receptionist_web.domain.Marketing;
 
 import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;
+import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Security.User;
 import com.dat.ai_receptionist_web.enums.Marketing.MarketingTeamMemberRole;
 import jakarta.persistence.*;
@@ -52,6 +53,13 @@ public class MarketingTeamMember extends TenantScopedEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false, updatable = false)
     private User user;
+
+    /**
+     * Hồ sơ cá nhân được chọn gắn với thành viên trong nhóm.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "person_id")
+    private Person person;
 
     /**
      * Vai trò trong nhóm, không thay thế quyền Security.

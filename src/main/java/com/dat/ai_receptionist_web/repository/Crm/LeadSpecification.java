@@ -32,6 +32,26 @@ public final class LeadSpecification {
                 if (filter.acquisitionSource() != null) {
                     predicates.add(cb.equal(root.get("acquisitionSource"), filter.acquisitionSource()));
                 }
+                if (filter.intakeChannel() != null) predicates.add(cb.equal(root.get("intakeChannel"),filter.intakeChannel()));
+                if (filter.tbotAssisted() != null) {
+                    var linked=query.subquery(Integer.class);
+                    var leadEvent=linked.from(com.dat.ai_receptionist_web.domain.Marketing.MarketingReferralEvent.class);
+                    var chats=linked.subquery(Integer.class);
+                    var chat=chats.from(com.dat.ai_receptionist_web.domain.Marketing.MarketingReferralEvent.class);
+                    chats.select(cb.literal(1)).where(
+                        cb.equal(chat.get("tenantId"),tenantId),
+                        cb.equal(chat.get("visitId"),leadEvent.get("visitId")),
+                        cb.equal(chat.get("visitorId"),leadEvent.get("visitorId")),
+                        cb.equal(chat.get("eventType"),com.dat.ai_receptionist_web.enums.Marketing.MarketingReferralEventType.CHAT_STARTED));
+                    linked.select(cb.literal(1)).where(
+                        cb.equal(leadEvent.get("tenantId"),tenantId),
+                        cb.equal(leadEvent.get("lead").get("leadId"),root.get("leadId")),
+                        cb.equal(leadEvent.get("eventType"),com.dat.ai_receptionist_web.enums.Marketing.MarketingReferralEventType.LEAD_CREATED),
+                        cb.exists(chats));
+                    var assisted=cb.or(cb.and(cb.isNotNull(root.get("intakeChannel")),
+                        cb.equal(root.get("intakeChannel"),com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel.TBOT)),cb.exists(linked));
+                    predicates.add(filter.tbotAssisted()?assisted:cb.not(assisted));
+                }
             }
 
             return cb.and(predicates.toArray(Predicate[]::new));

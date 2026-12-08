@@ -11,7 +11,11 @@ public final class PlatformSupport {
     }
     public static String title(String value) {
         if(value==null)return null;
-        value=value.strip();return value.length()>255?value.substring(0,255):value;
+        value=value.strip();
+        int limit=com.dat.ai_receptionist_web.dto.Marketing.MarketingContentDTO.TITLE_MAX_LENGTH;
+        if(value.length()<=limit)return value;
+        int end=Character.isHighSurrogate(value.charAt(limit-1))?limit-1:limit;
+        return value.substring(0,end);
     }
     public static LocalDateTime date(String value) {
         if(value==null)return null;

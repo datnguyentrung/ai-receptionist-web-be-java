@@ -10,6 +10,33 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.assertj.core.api.Assertions.*;
 class MarketingPlatformAdaptersTest {
  private final ObjectMapper mapper=new ObjectMapper();
+ @Test void facebookThumbnailUsesFullPictureThenNestedAlbumImageDuringResolveAndSync() throws Exception {
+  var graph=mock(MetaGraph.class);var provider=new FacebookPlatformProvider(graph);
+  when(graph.get("me?fields=id","token")).thenReturn(mapper.readTree("{\"id\":\"123\"}"));
+  when(graph.get("123_456?fields=id,from,created_time,message","token")).thenReturn(mapper.readTree("{\"id\":\"123_456\",\"from\":{\"id\":\"123\"}}"));
+  when(graph.get("123_456?fields=full_picture","token")).thenReturn(mapper.readTree("{\"full_picture\":\"https://cdn.example/full.jpg\"}"));
+  assertThat(provider.resolve("https://www.facebook.com/123/posts/456","456","123","token").thumbnailUrl()).isEqualTo("https://cdn.example/full.jpg");
+  when(graph.get("123_456?fields=full_picture","token")).thenReturn(mapper.readTree("{}"));
+  when(graph.get("123_456?fields=attachments{media,subattachments{media}}","token")).thenReturn(mapper.readTree("{\"attachments\":{\"data\":[{\"subattachments\":{\"data\":[{\"media\":{\"image\":{\"src\":\"https://cdn.example/album.jpg\"}}}]}}]}}"));
+  assertThat(provider.resolve("https://www.facebook.com/123/posts/456","456","123","token").thumbnailUrl()).isEqualTo("https://cdn.example/album.jpg");
+  when(graph.get("123_456?fields=reactions.limit(0).summary(true),comments.limit(0).summary(true)","token")).thenReturn(mapper.readTree("{\"reactions\":{\"summary\":{\"total_count\":2}}}"));
+  when(graph.get("123_456?fields=shares","token")).thenReturn(mapper.readTree("{}"));
+  assertThat(provider.fetch("123_456","123","token").thumbnailUrl()).isEqualTo("https://cdn.example/album.jpg");
+ }
+ @Test void facebookUsesConnectedGraphPageIdInsteadOfPermalinkProfileId() throws Exception {
+  var graph=mock(MetaGraph.class);var provider=new FacebookPlatformProvider(graph);
+  String page="1441433889061211",post="122106361947567520",graphId=page+"_"+post;
+  when(graph.get("me?fields=id","token")).thenReturn(mapper.readTree("{\"id\":\""+page+"\"}"));
+  when(graph.get(graphId+"?fields=id,from,created_time,message","token")).thenReturn(mapper.readTree(
+   "{\"id\":\""+graphId+"\",\"from\":{\"id\":\""+page+"\"},\"message\":\"TaekLink\",\"created_time\":\"2026-12-08T03:14:49+0000\"}"));
+  for(String profile:new String[]{"122105982417567520","61597025617227"})
+   assertThat(provider.resolve("https://www.facebook.com/"+profile+"/posts/"+post,post,page,"token").externalPostId()).isEqualTo(graphId);
+  verify(graph,never()).get(startsWith("122105982417567520_"),anyString());
+  when(graph.get(graphId+"?fields=id,from,created_time,message","token")).thenReturn(mapper.readTree(
+   "{\"id\":\""+graphId+"\",\"from\":{\"id\":\"other-page\"}}"));
+  assertThatThrownBy(()->provider.resolve("https://www.facebook.com/122105982417567520/posts/"+post,post,page,"token"))
+   .hasMessage("ACCOUNT_MISMATCH");
+ }
  @Test void facebookResolvesPostsAndVideosDifferentlyAndRejectsWrongOwner() throws Exception {
   var graph=mock(MetaGraph.class);var provider=new FacebookPlatformProvider(graph);
   when(graph.get("me?fields=id","token")).thenReturn(mapper.readTree("{\"id\":\"123\"}"));

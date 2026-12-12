@@ -13,7 +13,17 @@ public final class NotificationDTO {
     public record CreateRequest(@NotNull String title, @NotNull String body, @NotNull NotificationType notificationType,
                                 @NotNull String referenceType, @NotNull String referenceId, @NotNull String payload,
                                 Set<UUID> recipientUserIds, Set<UUID> recipientPersonIds,
-                                Set<@NotBlank String> recipientRoleCodes) {
+                                Set<@NotBlank String> recipientRoleCodes,
+                                Set<@NotBlank String> recipientPermissionCodes,
+                                String notificationKey, String occurrenceKey) {
+        public CreateRequest(String title, String body, NotificationType notificationType,
+                             String referenceType, String referenceId, String payload,
+                             Set<UUID> recipientUserIds, Set<UUID> recipientPersonIds,
+                             Set<String> recipientRoleCodes) {
+            this(title, body, notificationType, referenceType, referenceId, payload,
+                    recipientUserIds, recipientPersonIds, recipientRoleCodes, null, null, null);
+        }
+
         public NotificationType type() {
             return notificationType;
         }

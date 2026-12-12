@@ -13,4 +13,12 @@ public interface LeadRepository extends JpaRepository<Lead, UUID>, JpaSpecificat
     java.util.List<Lead> findByTenantIdAndBirthDateOrderByCreatedAtAscLeadIdAsc(UUID tenantId, java.time.LocalDate birthDate);
     java.util.Optional<Lead> findByTenantIdAndLeadId(UUID tenantId, UUID leadId);
     org.springframework.data.domain.Page<Lead> findAllByTenantId(UUID tenantId,org.springframework.data.domain.Pageable pageable);
+
+    java.util.List<Lead> findByTenantIdAndStatusAndLastContactedAtIsNullAndCreatedAtBefore(
+            UUID tenantId, com.dat.ai_receptionist_web.enums.Crm.LeadStatus status, java.time.LocalDateTime cutoff);
+
+    java.util.List<Lead> findByTenantIdAndStatusInAndNextFollowUpAtIsNotNull(
+            UUID tenantId, java.util.Collection<com.dat.ai_receptionist_web.enums.Crm.LeadStatus> statuses);
+
+    java.util.Optional<Lead> findFirstByTenantIdAndConvertedPerson_PersonId(UUID tenantId, UUID personId);
 }

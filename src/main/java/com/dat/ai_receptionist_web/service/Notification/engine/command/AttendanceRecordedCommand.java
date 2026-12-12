@@ -8,27 +8,37 @@ import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEvent
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationFormatters;
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients;
 
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationTemplate;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
 public record AttendanceRecordedCommand(
+        String variant,
         UUID personId,
         String studentName,
         UUID sessionAttendanceId,
         UUID classSessionId,
+        String sessionDate,
         AttendanceStatus attendanceStatus
 ) implements NotificationCommand {
 
     public static AttendanceRecordedCommand from(SessionAttendance attendance) {
+        return withVariant(NotificationTemplate.DEFAULT_VARIANT, attendance);
+    }
+
+    public static AttendanceRecordedCommand withVariant(String variant, SessionAttendance attendance) {
         Objects.requireNonNull(attendance, "attendance must not be null");
         Person person = Objects.requireNonNull(attendance.getPerson(), "attendance.person must not be null");
         return new AttendanceRecordedCommand(
+                variant == null || variant.isBlank() ? NotificationTemplate.DEFAULT_VARIANT : variant,
                 person.getPersonId(),
                 person.getFullName(),
                 attendance.getSessionAttendanceId(),
                 attendance.getClassSession().getClassSessionId(),
+                NotificationFormatters.formatDate(attendance.getClassSession().getSessionDate()),
                 attendance.getAttendanceStatus()
         );
     }
@@ -50,10 +60,13 @@ public record AttendanceRecordedCommand(
 
     @Override
     public Map<String, Object> variables() {
-        return Map.of(
-                "studentName", studentName,
-                "statusLabel", NotificationFormatters.attendanceLabel(attendanceStatus)
-        );
+        Map<String, Object> vars = new LinkedHashMap<>();
+        vars.put("studentName", studentName);
+        vars.put("statusLabel", NotificationFormatters.attendanceLabel(attendanceStatus));
+        if (sessionDate != null && !sessionDate.isEmpty()) {
+            vars.put("sessionDate", sessionDate);
+        }
+        return vars;
     }
 
     @Override
@@ -62,6 +75,7 @@ public record AttendanceRecordedCommand(
         fields.put("personId", personId);
         fields.put("classSessionId", classSessionId);
         fields.put("attendanceStatus", attendanceStatus != null ? attendanceStatus.name() : null);
+        fields.put("sessionAttendanceId", sessionAttendanceId);
         return fields;
     }
 }

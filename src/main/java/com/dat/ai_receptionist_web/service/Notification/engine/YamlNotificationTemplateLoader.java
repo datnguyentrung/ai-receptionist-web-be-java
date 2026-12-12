@@ -107,7 +107,7 @@ public class YamlNotificationTemplateLoader {
         String ctx = "event '" + eventCode + "' [" + variant + "] in '" + sourceName + "'";
         NotificationType type = parseEnum(NotificationType.class, def.get("type"), "type", ctx);
         String referenceType = asNonBlankString(def.get("referenceType"), sourceName, "referenceType of " + ctx);
-        TargetSource strategy = parseEnum(TargetSource.class, def.get("recipientStrategy"), "recipientStrategy", ctx);
+        TargetSource strategy = parseTargetSource(def.get("recipientStrategy"), ctx);
 
         if (strategy == TargetSource.PERSON && !eligibilityPolicy.supportsPersonTarget(type)) {
             throw new NotificationTemplateException(
@@ -160,6 +160,11 @@ public class YamlNotificationTemplateLoader {
     }
 
     private void validatePlaceholders(String text, String fieldName, Set<String> declaredVars, String ctx) {
+        String stripped = renderer.stripValidPlaceholders(text);
+        if (stripped.contains("{{") || stripped.contains("}}")) {
+            throw new NotificationTemplateException(
+                    "Malformed placeholder in " + fieldName + " of " + ctx);
+        }
         for (String placeholder : renderer.extractPlaceholders(text)) {
             if (!declaredVars.contains(placeholder)) {
                 throw new NotificationTemplateException(
@@ -184,6 +189,17 @@ public class YamlNotificationTemplateLoader {
             throw new NotificationTemplateException(
                     "Unknown NotificationEventCode '" + eventCode + "' in '" + sourceName + "'", e);
         }
+    }
+
+    private TargetSource parseTargetSource(Object raw, String ctx) {
+        if (raw == null || raw.toString().isBlank()) {
+            throw new NotificationTemplateException("Missing 'recipientStrategy' in " + ctx);
+        }
+        String normalized = raw.toString().trim();
+        if ("USER".equals(normalized)) {
+            return TargetSource.DIRECT_USER;
+        }
+        return parseEnum(TargetSource.class, normalized, "recipientStrategy", ctx);
     }
 
     private <E extends Enum<E>> E parseEnum(Class<E> enumType, Object raw, String field, String ctx) {

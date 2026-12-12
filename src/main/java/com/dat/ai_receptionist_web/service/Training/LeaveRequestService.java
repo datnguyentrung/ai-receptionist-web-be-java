@@ -28,7 +28,11 @@ import com.dat.ai_receptionist_web.repository.Training.LeaveRequestRepository;
 import com.dat.ai_receptionist_web.repository.Training.SessionAttendanceRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentSessionBookingRepository;
+import com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand;
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationFormatters;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients;
 import com.dat.ai_receptionist_web.service.Notification.engine.command.LeaveRequestApprovedCommand;
 import com.dat.ai_receptionist_web.service.Notification.engine.command.LeaveRequestRejectedCommand;
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
@@ -65,6 +69,8 @@ public class LeaveRequestService {
     private final UserRepository userRepository;
     private final CurrentAccessContextResolver accessContextResolver;
     private final NotificationEngine notificationEngine;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.dat.ai_receptionist_web.repository.Training.CourseStaffAssignmentRepository courseStaffAssignmentRepository;
 
     @Transactional(readOnly = true)
     public PageResponse<LeaveRequestDTO.SimpleResponse> list(LeaveRequestStatus status, Pageable pageable) {
@@ -199,7 +205,9 @@ public class LeaveRequestService {
         request.setReason(input.reason().trim());
         request.setStatus(LeaveRequestStatus.PENDING);
         request.setCreatedByUser(currentUser());
-        return mapper.toResponse(repository.save(request));
+        LeaveRequest saved = repository.save(request);
+        publishLeaveSubmitted(saved);
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -271,7 +279,8 @@ public class LeaveRequestService {
         request.setReviewedAt(LocalDateTime.now());
         request.setReviewNote(note);
         if (request.getPerson() != null && request.getPerson().getPersonId() != null) {
-            notificationEngine.publish(LeaveRequestApprovedCommand.from(request));
+            boolean forfeited = request.getMakeupClassSession() == null && request.isAcceptForfeit();
+            notificationEngine.publish(LeaveRequestApprovedCommand.from(request, forfeited));
         }
         return mapper.toResponse(request);
     }
@@ -298,7 +307,93 @@ public class LeaveRequestService {
         LeaveRequest request = pending(id);
         requireOwnerOrAdmin(request.getPerson().getPersonId());
         request.setStatus(LeaveRequestStatus.CANCELLED);
+        if (request.getPerson() != null && request.getPerson().getPersonId() != null) {
+            Map<String, Object> vars = new java.util.LinkedHashMap<>();
+            vars.put("studentName", request.getPerson().getFullName());
+            vars.put("leaveLabel", NotificationFormatters.formatSession(request.getClassSession()));
+            if (request.getMakeupClassSession() != null) {
+                vars.put("makeupLabel", NotificationFormatters.formatSession(request.getMakeupClassSession()));
+            }
+            Map<String, Object> payload = new java.util.LinkedHashMap<>();
+            payload.put("leaveRequestId", request.getLeaveRequestId());
+            payload.put("personId", request.getPerson().getPersonId());
+            payload.put("classSessionId", request.getClassSession().getClassSessionId());
+            payload.put("status", request.getStatus().name());
+            if (request.getPurpose() != null) {
+                payload.put("purpose", request.getPurpose().name());
+            }
+            if (request.getMakeupClassSession() != null) {
+                payload.put("makeupClassSessionId", request.getMakeupClassSession().getClassSessionId());
+            }
+            notificationEngine.publish(new GenericNotificationCommand(
+                    NotificationEventCode.LEAVE_REQUEST_CANCELLED,
+                    request.getPurpose() != null ? request.getPurpose().name() : "LEAVE",
+                    request.getLeaveRequestId().toString(),
+                    NotificationRecipients.person(request.getPerson().getPersonId()),
+                    vars,
+                    payload,
+                    null
+            ));
+        }
         return mapper.toResponse(request);
+    }
+
+    private void publishLeaveSubmitted(LeaveRequest request) {
+        if (request.getPerson() == null || request.getPerson().getPersonId() == null) {
+            return;
+        }
+        Map<String, Object> vars = new java.util.LinkedHashMap<>();
+        vars.put("studentName", request.getPerson().getFullName());
+        vars.put("leaveLabel", NotificationFormatters.formatSession(request.getClassSession()));
+        if (request.getMakeupClassSession() != null) {
+            vars.put("makeupLabel", NotificationFormatters.formatSession(request.getMakeupClassSession()));
+        }
+        Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("leaveRequestId", request.getLeaveRequestId());
+        payload.put("personId", request.getPerson().getPersonId());
+        payload.put("classSessionId", request.getClassSession().getClassSessionId());
+        payload.put("status", request.getStatus().name());
+        if (request.getPurpose() != null) {
+            payload.put("purpose", request.getPurpose().name());
+        }
+        if (request.getMakeupClassSession() != null) {
+            payload.put("makeupClassSessionId", request.getMakeupClassSession().getClassSessionId());
+        }
+        notificationEngine.publish(new GenericNotificationCommand(
+                NotificationEventCode.LEAVE_REQUEST_SUBMITTED,
+                request.getPurpose() != null ? request.getPurpose().name() : "LEAVE",
+                request.getLeaveRequestId().toString(),
+                NotificationRecipients.permissions("LEAVE_REQUEST_REVIEW"),
+                vars,
+                payload,
+                null
+        ));
+        if (request.getPurpose() == com.dat.ai_receptionist_web.enums.Training.LeaveRequestPurpose.EARLY_LEAVE
+                && courseStaffAssignmentRepository != null
+                && request.getClassSession() != null
+                && request.getClassSession().getCourseSchedule() != null) {
+            java.util.Set<UUID> coachPersonIds = courseStaffAssignmentRepository
+                    .findByCourseSchedule_CourseScheduleId(request.getClassSession().getCourseSchedule().getCourseScheduleId())
+                    .stream()
+                    .filter(a -> a.getAssignmentStatus() == com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ACTIVE
+                            && a.getStaffPerson() != null
+                            && !request.getClassSession().getSessionDate().isBefore(a.getStartDate())
+                            && (a.getEndDate() == null || !request.getClassSession().getSessionDate().isAfter(a.getEndDate())))
+                    .map(a -> a.getStaffPerson().getPersonId())
+                    .collect(java.util.stream.Collectors.toSet());
+            if (!coachPersonIds.isEmpty()) {
+                notificationEngine.publish(new GenericNotificationCommand(
+                        NotificationEventCode.LEAVE_REQUEST_SUBMITTED,
+                        "EARLY_LEAVE",
+                        request.getLeaveRequestId().toString(),
+                        "LR01_COACH:" + request.getLeaveRequestId(),
+                        NotificationRecipients.persons(coachPersonIds),
+                        vars,
+                        payload,
+                        null
+                ));
+            }
+        }
     }
 
     private LeaveRequestDTO.Response reviewWithoutScheduleChange(

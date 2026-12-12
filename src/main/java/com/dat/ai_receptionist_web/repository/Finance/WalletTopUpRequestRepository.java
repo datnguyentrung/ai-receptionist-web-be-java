@@ -55,5 +55,9 @@ public interface WalletTopUpRequestRepository extends JpaRepository<WalletTopUpR
     @EntityGraph(attributePaths = {"wallet", "wallet.person"})
     java.util.List<WalletTopUpRequest> findByStatusAndCreatedAtBefore(
             WalletTopUpRequestStatus status, java.time.LocalDateTime cutoff);
+
+    @EntityGraph(attributePaths = {"wallet", "wallet.person"})
+    java.util.List<WalletTopUpRequest> findByTenantIdAndStatusAndCreatedAtBefore(
+            UUID tenantId, WalletTopUpRequestStatus status, java.time.LocalDateTime cutoff);
 }
 

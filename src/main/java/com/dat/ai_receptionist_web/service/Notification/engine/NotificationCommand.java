@@ -12,6 +12,10 @@ public interface NotificationCommand {
 
     String referenceId();
 
+    default String occurrenceKey() {
+        return null;
+    }
+
     NotificationRecipients recipients();
 
     default Map<String, Object> variables() {

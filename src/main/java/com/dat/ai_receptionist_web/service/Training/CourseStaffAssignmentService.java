@@ -14,11 +14,17 @@ import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleRepository;
 import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
 import com.dat.ai_receptionist_web.repository.Training.CourseStaffAssignmentRepository;
 import com.dat.ai_receptionist_web.service.Core.PersonCodePolicy;
+import com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationFormatters;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients;
 import com.dat.ai_receptionist_web.service.Security.access.AccessContext;
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
 import com.dat.ai_receptionist_web.service.Training.access.CourseStaffAssignmentAccessPolicy;
 import com.dat.ai_receptionist_web.service.Training.access.TrainingAccessScope;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +48,9 @@ public class CourseStaffAssignmentService {
     private final PersonCodePolicy personCodePolicy;
     private final CurrentAccessContextResolver currentAccessContextResolver;
     private final CourseStaffAssignmentAccessPolicy accessPolicy;
+
+    @Autowired(required = false)
+    private NotificationEngine notificationEngine;
     private final CourseScheduleLearningProgressService courseScheduleLearningProgressService;
 
     @Transactional(readOnly = true)
@@ -140,7 +149,9 @@ public class CourseStaffAssignmentService {
         entity.setEndDate(request.endDate());
         entity.setAssignmentStatus(request.assignmentStatus());
         entity.setNote(request.note());
-        return mapper.toResponse(repository.save(entity));
+        CourseStaffAssignment saved = repository.save(entity);
+        publishStaffAssignmentEvent(NotificationEventCode.STAFF_ASSIGNMENT_CREATED, null, saved);
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -159,7 +170,14 @@ public class CourseStaffAssignmentService {
         entity.setStaffPerson(staffPerson);
         entity.setCourseSchedule(courseSchedule);
         mapper.updateEntity(request, entity);
-        return mapper.toResponse(repository.save(entity));
+        CourseStaffAssignment saved = repository.save(entity);
+        String variant = switch (saved.getAssignmentStatus()) {
+            case CANCELLED -> "CANCELLED";
+            case SUSPENDED -> "SUSPENDED";
+            default -> "UPDATED";
+        };
+        publishStaffAssignmentEvent(NotificationEventCode.STAFF_ASSIGNMENT_CHANGED, variant, saved);
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -202,6 +220,39 @@ public class CourseStaffAssignmentService {
                 scope.self(),
                 scope.managedCourses()
         ).orElseThrow(() -> new ApiException(TrainingErrorCode.COURSE_STAFF_ASSIGNMENT_NOT_FOUND));
+    }
+
+    private void publishStaffAssignmentEvent(
+            NotificationEventCode code, String variant, CourseStaffAssignment assignment) {
+        if (notificationEngine == null || assignment.getStaffPerson() == null
+                || assignment.getStaffPerson().getPersonId() == null) {
+            return;
+        }
+        var cs = assignment.getCourseSchedule();
+        String courseName = cs != null && cs.getCourse() != null ? cs.getCourse().getName() : "Khóa học";
+        String scheduleLabel = cs != null && cs.getClassSchedule() != null
+                ? cs.getClassSchedule().getWeekday().name() + " " + cs.getClassSchedule().getStartTime()
+                : NotificationFormatters.formatDate(assignment.getStartDate());
+        java.util.Map<String, Object> vars = new java.util.LinkedHashMap<>();
+        vars.put("courseName", courseName);
+        vars.put("scheduleLabel", scheduleLabel);
+        vars.put("assignmentTypeLabel", assignment.getAssignmentType() != null ? assignment.getAssignmentType().name() : "");
+        java.util.Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("courseStaffAssignmentId", assignment.getCourseStaffAssignmentId());
+        payload.put("personId", assignment.getStaffPerson().getPersonId());
+        if (cs != null) {
+            payload.put("courseScheduleId", cs.getCourseScheduleId());
+        }
+        notificationEngine.publish(new GenericNotificationCommand(
+                code,
+                variant,
+                assignment.getCourseStaffAssignmentId().toString(),
+                code.name() + ":" + assignment.getCourseStaffAssignmentId() + (variant != null ? ":" + variant : ""),
+                NotificationRecipients.person(assignment.getStaffPerson().getPersonId()),
+                vars,
+                payload,
+                null
+        ));
     }
 
     private void validateAssignment(

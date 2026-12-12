@@ -21,6 +21,10 @@ import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import com.dat.ai_receptionist_web.repository.Security.UserRoleRepository;
 import com.dat.ai_receptionist_web.service.Core.PersonService;
 import com.dat.ai_receptionist_web.service.Core.UserPersonService;
+import com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients;
 import com.dat.ai_receptionist_web.util.PhoneNumberUtil;
 import com.dat.ai_receptionist_web.error.*;
 import lombok.RequiredArgsConstructor;
@@ -52,6 +56,8 @@ public class UserService {
 
     @Autowired(required = false)
     private AuthAccessStateCacheService authAccessStateCacheService;
+    @Autowired(required = false)
+    private NotificationEngine notificationEngine;
 
     /**
      * Tác dụng: Lấy danh sách bản ghi theo điều kiện phân trang.
@@ -297,6 +303,7 @@ public class UserService {
             throw new ApiException(SecurityErrorCode.PASSWORD_REUSE_NOT_ALLOWED);
         }
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        publishPasswordChanged(user.getUserId());
     }
 
     @Transactional
@@ -309,6 +316,22 @@ public class UserService {
             throw new ApiException(SecurityErrorCode.PASSWORD_REUSE_NOT_ALLOWED);
         }
         user.setPasswordHash(passwordEncoder.encode(newPassword));
+        publishPasswordChanged(user.getUserId());
+    }
+
+    private void publishPasswordChanged(UUID userId) {
+        if (notificationEngine == null || userId == null) {
+            return;
+        }
+        notificationEngine.publish(new GenericNotificationCommand(
+                NotificationEventCode.PASSWORD_CHANGED,
+                null,
+                userId.toString(),
+                NotificationRecipients.user(userId),
+                Map.of(),
+                Map.of(),
+                null
+        ));
     }
 
     /**

@@ -49,6 +49,10 @@ public class AuthSession {
     @Column(name = "device_info", length = 255)
     private String deviceInfo;
 
+    /** Định danh thiết bị ổn định phục vụ phát hiện đăng nhập từ thiết bị mới (SE01). */
+    @Column(name = "device_fingerprint", length = 128)
+    private String deviceFingerprint;
+
     /** Nền tảng của thiết bị đã tạo phiên đăng nhập. */
     @Column(name = "platform", length = 20)
     private String platform;

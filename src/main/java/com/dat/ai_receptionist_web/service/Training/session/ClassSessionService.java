@@ -18,6 +18,11 @@ import com.dat.ai_receptionist_web.repository.Catalog.CourseRepository;
 import com.dat.ai_receptionist_web.repository.Training.ClassSessionRepository;
 import com.dat.ai_receptionist_web.repository.Training.CourseStaffAssignmentRepository;
 import com.dat.ai_receptionist_web.repository.Training.SessionAttendanceRepository;
+import com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationFormatters;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients;
 import com.dat.ai_receptionist_web.service.Security.access.AccessContext;
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
 import com.dat.ai_receptionist_web.service.Training.access.ClassSessionAccessPolicy;
@@ -25,6 +30,7 @@ import com.dat.ai_receptionist_web.service.Training.access.TrainingAccessScope;
 import com.dat.ai_receptionist_web.service.Training.scheduling.CourseScheduleResolver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -54,6 +60,13 @@ public class ClassSessionService {
     private final ClassSessionAccessPolicy accessPolicy;
     private final CourseStaffAssignmentRepository courseStaffAssignmentRepository;
     private final CourseScheduleResolver courseScheduleResolver;
+
+    @Autowired(required = false)
+    private NotificationEngine notificationEngine;
+    @Autowired(required = false)
+    private com.dat.ai_receptionist_web.repository.Training.StudentSessionBookingRepository bookingRepository;
+    @Autowired(required = false)
+    private com.dat.ai_receptionist_web.repository.Training.LeaveRequestRepository leaveRequestRepository;
     private final SessionAttendanceRepository sessionAttendanceRepository;
 
     @Transactional(readOnly = true)
@@ -157,11 +170,26 @@ public class ClassSessionService {
                 request.courseId(), request.sessionDate(), SessionStatus.CANCELLED)) {
             throw new ApiException(TrainingErrorCode.CLASS_SESSION_ALREADY_EXISTS);
         }
+        LocalTime oldStart = entity.getStartTime();
+        LocalTime oldEnd = entity.getEndTime();
+        String oldLocation = entity.getScheduleSnapshot() != null && entity.getScheduleSnapshot().getLocation() != null
+                ? entity.getScheduleSnapshot().getLocation().name() : null;
         mapper.updateEntity(request, entity);
         entity.setScheduleSnapshot(ClassSessionScheduleSnapshot.from(
                 entity.getCourse(),
                 courseScheduleResolver.resolve(entity.getCourse(), request.sessionDate())));
-        return mapper.toResponse(repository.save(entity));
+        ClassSession saved = repository.save(entity);
+        String newLocation = saved.getScheduleSnapshot() != null && saved.getScheduleSnapshot().getLocation() != null
+                ? saved.getScheduleSnapshot().getLocation().name() : null;
+        boolean timeChanged = !java.util.Objects.equals(oldStart, saved.getStartTime())
+                || !java.util.Objects.equals(oldEnd, saved.getEndTime());
+        boolean locationChanged = !java.util.Objects.equals(oldLocation, newLocation);
+        if (timeChanged || locationChanged) {
+            String variant = (timeChanged && locationChanged) ? "TIME_AND_LOCATION_CHANGED"
+                    : (timeChanged ? "TIME_CHANGED" : "LOCATION_CHANGED");
+            publishSessionDetailsChanged(saved, variant);
+        }
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -171,6 +199,93 @@ public class ClassSessionService {
         accessPolicy.requireCanManage(context, entity.getCourse().getCourseId(), entity.getSessionDate());
         requireMutable(entity);
         entity.setStatus(SessionStatus.CANCELLED);
+        publishSessionStatusChanged(entity, "CANCELLED");
+        publishMakeupSessionAffected(entity);
+    }
+
+    private void publishMakeupSessionAffected(ClassSession session) {
+        if (notificationEngine == null || leaveRequestRepository == null) {
+            return;
+        }
+        var affected = leaveRequestRepository.findByMakeupSessionIdAndStatus(
+                session.getClassSessionId(),
+                com.dat.ai_receptionist_web.enums.Training.LeaveRequestStatus.APPROVED);
+        for (var lr : affected) {
+            if (lr.getPerson() == null) continue;
+            UUID personId = lr.getPerson().getPersonId();
+            String makeupLabel = NotificationFormatters.formatSession(session);
+            notificationEngine.publish(new GenericNotificationCommand(
+                    NotificationEventCode.MAKEUP_SESSION_AFFECTED,
+                    null,
+                    lr.getLeaveRequestId().toString(),
+                    "LR06:" + lr.getLeaveRequestId() + ":" + session.getClassSessionId(),
+                    NotificationRecipients.person(personId),
+                    Map.of(
+                            "makeupLabel", makeupLabel,
+                            "studentName", lr.getPerson().getFullName()),
+                    Map.of(
+                            "leaveRequestId", lr.getLeaveRequestId(),
+                            "personId", personId,
+                            "classSessionId", lr.getClassSession() != null ? lr.getClassSession().getClassSessionId() : session.getClassSessionId(),
+                            "status", lr.getStatus().name(),
+                            "makeupClassSessionId", session.getClassSessionId()),
+                    null));
+        }
+    }
+
+    private void publishSessionStatusChanged(ClassSession session, String variant) {
+        if (notificationEngine == null || bookingRepository == null) {
+            return;
+        }
+        Set<UUID> personIds = bookingRepository.findReservedPersonIdsBySessionId(session.getClassSessionId());
+        if (personIds.isEmpty()) {
+            return;
+        }
+        String courseName = session.getCourse() != null ? session.getCourse().getName() : "Khóa học";
+        notificationEngine.publish(new GenericNotificationCommand(
+                NotificationEventCode.CLASS_SESSION_STATUS_CHANGED,
+                variant,
+                session.getClassSessionId().toString(),
+                "TR03:" + session.getClassSessionId() + ":" + variant,
+                NotificationRecipients.persons(personIds),
+                Map.of(
+                        "courseName", courseName,
+                        "sessionLabel", NotificationFormatters.formatSession(session)),
+                Map.of(
+                        "classSessionId", session.getClassSessionId(),
+                        "courseId", session.getCourse().getCourseId(),
+                        "status", session.getStatus().name()),
+                null
+        ));
+    }
+
+    private void publishSessionDetailsChanged(ClassSession session, String variant) {
+        if (notificationEngine == null || bookingRepository == null) {
+            return;
+        }
+        Set<UUID> personIds = bookingRepository.findReservedPersonIdsBySessionId(session.getClassSessionId());
+        if (personIds.isEmpty()) {
+            return;
+        }
+        String courseName = session.getCourse() != null ? session.getCourse().getName() : "Khóa học";
+        String locationLabel = session.getScheduleSnapshot() != null && session.getScheduleSnapshot().getLocation() != null
+                ? session.getScheduleSnapshot().getLocation().name()
+                : "";
+        notificationEngine.publish(new GenericNotificationCommand(
+                NotificationEventCode.CLASS_SESSION_DETAILS_CHANGED,
+                variant,
+                session.getClassSessionId().toString(),
+                "TR04:" + session.getClassSessionId() + ":" + variant + ":" + session.getStartTime() + ":" + locationLabel,
+                NotificationRecipients.persons(personIds),
+                Map.of(
+                        "courseName", courseName,
+                        "sessionLabel", NotificationFormatters.formatSession(session),
+                        "locationLabel", locationLabel),
+                Map.of(
+                        "classSessionId", session.getClassSessionId(),
+                        "courseId", session.getCourse().getCourseId()),
+                null
+        ));
     }
 
     @Transactional

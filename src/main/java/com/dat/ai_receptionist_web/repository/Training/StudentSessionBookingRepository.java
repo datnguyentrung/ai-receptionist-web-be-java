@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public interface StudentSessionBookingRepository extends JpaRepository<StudentSessionBooking, UUID> {
@@ -168,4 +169,23 @@ public interface StudentSessionBookingRepository extends JpaRepository<StudentSe
                                        @Param("sessionDate") LocalDate sessionDate,
                                        @Param("startTime") java.time.LocalTime startTime,
                                        @Param("endTime") java.time.LocalTime endTime);
+
+    @Query("""
+        select distinct b.enrollment.studentPerson.personId
+        from StudentSessionBooking b
+        where b.classSession.classSessionId = :classSessionId
+          and b.status = com.dat.ai_receptionist_web.enums.Training.BookingStatus.RESERVED
+    """)
+    Set<UUID> findReservedPersonIdsBySessionId(@Param("classSessionId") UUID classSessionId);
+
+    @Query("""
+        select b
+        from StudentSessionBooking b
+        join fetch b.enrollment e
+        join fetch e.studentPerson p
+        where b.classSession.classSessionId = :classSessionId
+          and b.status = com.dat.ai_receptionist_web.enums.Training.BookingStatus.RESERVED
+          and b.source = com.dat.ai_receptionist_web.enums.Training.BookingSource.MAKEUP
+    """)
+    List<StudentSessionBooking> findReservedMakeupBookingsBySessionId(@Param("classSessionId") UUID classSessionId);
 }

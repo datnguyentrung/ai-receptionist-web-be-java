@@ -3,6 +3,7 @@ package com.dat.ai_receptionist_web.service.Notification.engine.command;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Training.ClassSession;
 import com.dat.ai_receptionist_web.domain.Training.LeaveRequest;
+import com.dat.ai_receptionist_web.enums.Training.LeaveRequestPurpose;
 import com.dat.ai_receptionist_web.enums.Training.LeaveRequestStatus;
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationCommand;
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode;
@@ -22,11 +23,16 @@ public record LeaveRequestRejectedCommand(
         String leaveLabel,
         UUID makeupClassSessionId,
         String reviewNote,
+        LeaveRequestPurpose purpose,
         LeaveRequestStatus status
 ) implements NotificationCommand {
 
     public static final String VARIANT_WITH_NOTE = "WITH_NOTE";
     public static final String VARIANT_WITHOUT_NOTE = "WITHOUT_NOTE";
+    public static final String VARIANT_EARLY_LEAVE_WITH_NOTE = "EARLY_LEAVE_WITH_NOTE";
+    public static final String VARIANT_EARLY_LEAVE_WITHOUT_NOTE = "EARLY_LEAVE_WITHOUT_NOTE";
+    public static final String VARIANT_MAKEUP_WITH_NOTE = "MAKEUP_WITH_NOTE";
+    public static final String VARIANT_MAKEUP_WITHOUT_NOTE = "MAKEUP_WITHOUT_NOTE";
 
     public static LeaveRequestRejectedCommand from(LeaveRequest request) {
         Objects.requireNonNull(request, "leaveRequest must not be null");
@@ -41,6 +47,7 @@ public record LeaveRequestRejectedCommand(
                 NotificationFormatters.formatSession(leaveSession),
                 request.getMakeupClassSession() != null ? request.getMakeupClassSession().getClassSessionId() : null,
                 normalizedNote,
+                request.getPurpose(),
                 request.getStatus()
         );
     }
@@ -52,7 +59,14 @@ public record LeaveRequestRejectedCommand(
 
     @Override
     public String variant() {
-        return (reviewNote != null && !reviewNote.isEmpty()) ? VARIANT_WITH_NOTE : VARIANT_WITHOUT_NOTE;
+        boolean hasNote = reviewNote != null && !reviewNote.isEmpty();
+        if (purpose == LeaveRequestPurpose.EARLY_LEAVE) {
+            return hasNote ? VARIANT_EARLY_LEAVE_WITH_NOTE : VARIANT_EARLY_LEAVE_WITHOUT_NOTE;
+        }
+        if (purpose == LeaveRequestPurpose.MAKEUP) {
+            return hasNote ? VARIANT_MAKEUP_WITH_NOTE : VARIANT_MAKEUP_WITHOUT_NOTE;
+        }
+        return hasNote ? VARIANT_WITH_NOTE : VARIANT_WITHOUT_NOTE;
     }
 
     @Override
@@ -84,6 +98,9 @@ public record LeaveRequestRejectedCommand(
         fields.put("classSessionId", classSessionId);
         if (makeupClassSessionId != null) {
             fields.put("makeupClassSessionId", makeupClassSessionId);
+        }
+        if (purpose != null) {
+            fields.put("purpose", purpose.name());
         }
         fields.put("status", status != null ? status.name() : null);
         return fields;

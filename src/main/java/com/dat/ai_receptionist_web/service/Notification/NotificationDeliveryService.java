@@ -2,7 +2,7 @@ package com.dat.ai_receptionist_web.service.Notification;
 import com.dat.ai_receptionist_web.domain.Notification.NotificationRecipient;
 import com.dat.ai_receptionist_web.enums.Training.NotificationRecipientStatus;
 import com.dat.ai_receptionist_web.repository.Notification.NotificationRecipientRepository;
-import com.dat.ai_receptionist_web.service.Security.AuthSessionService;
+import com.dat.ai_receptionist_web.repository.Security.AuthSessionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -15,7 +15,7 @@ import java.util.*;
 @Slf4j
 public class NotificationDeliveryService {
     private final NotificationRecipientRepository recipientRepository;
-    private final AuthSessionService authSessionService;
+    private final AuthSessionRepository authSessionRepository;
     private final FirebaseNotificationSender sender;
     private final PlatformTransactionManager transactionManager;
     /**
@@ -35,7 +35,9 @@ public class NotificationDeliveryService {
         if (deliveries == null) return;
         log.info("[NOTIFICATION_TRACE] Delivering notificationId={} recipients={}", notificationId, deliveries.size());
         for (Delivery delivery : deliveries) {
-            boolean sent = sender.send(authSessionService.fcmTokensForUser(delivery.userId()),
+            Set<String> tokens = transaction.execute(status ->
+                    authSessionRepository.findActiveFcmTokensByUserId(delivery.userId(), LocalDateTime.now()));
+            boolean sent = sender.send(tokens,
                     delivery.title(), delivery.body(), delivery.payload(),
                     delivery.recipientId(), delivery.notificationId(), delivery.contextPersonId());
             transaction.executeWithoutResult(status -> {

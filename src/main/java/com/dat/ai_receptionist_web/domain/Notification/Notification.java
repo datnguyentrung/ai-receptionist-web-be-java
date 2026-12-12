@@ -55,6 +55,14 @@ public class Notification extends TenantScopedEntity {
     @Column(name = "payload", columnDefinition = "text")
     private String payload;
 
+    /** Mã định danh mẫu thông báo (82 Key) nếu phát sinh từ NotificationEngine. */
+    @Column(name = "notification_key", length = 80)
+    private String notificationKey;
+
+    /** Khóa chống trùng nguyên tử theo tenant + sự kiện nghiệp vụ. */
+    @Column(name = "occurrence_key", length = 200)
+    private String occurrenceKey;
+
     /** Thời điểm thông báo được tạo. */
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)

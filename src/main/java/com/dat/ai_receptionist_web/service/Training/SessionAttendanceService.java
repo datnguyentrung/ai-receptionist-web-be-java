@@ -422,6 +422,7 @@ public class SessionAttendanceService {
             SessionAttendanceDTO.UpdateStatusRequest request) {
         SessionAttendance entity = findManageable(id);
         accessPolicy.requireCanUpdate(entity);
+        AttendanceStatus previousStatus = entity.getAttendanceStatus();
         entity.setAttendanceStatus(request.attendanceStatus());
         // Ưu tiên thời điểm đến do người gọi cung cấp.
         if (request.checkInTime() != null) {
@@ -431,7 +432,16 @@ public class SessionAttendanceService {
             entity.setCheckInTime(LocalDateTime.now());
         }
         SessionAttendance saved = repository.save(entity);
-        publishAttendanceRecorded(saved);
+        if (previousStatus != null && previousStatus != saved.getAttendanceStatus()) {
+            notificationEngine.publish(
+                    com.dat.ai_receptionist_web.service.Notification.engine.command.AttendanceRecordedCommand
+                            .withVariant("CORRECTED", saved));
+        } else {
+            publishAttendanceRecorded(saved);
+        }
+        if (saved.getAttendanceStatus() == AttendanceStatus.ABSENT) {
+            checkConsecutiveAbsence(saved);
+        }
         return toResponseForCurrentAccess(saved);
     }
 
@@ -632,13 +642,67 @@ public class SessionAttendanceService {
 
     private void publishAttendanceRecorded(SessionAttendance attendance) {
         if (attendance.getPerson() != null && attendance.getPerson().getPersonId() != null) {
-            notificationEngine.publish(AttendanceRecordedCommand.from(attendance));
+            String variant = switch (attendance.getAttendanceStatus()) {
+                case PRESENT -> "PRESENT";
+                case LATE -> "LATE";
+                case MAKEUP -> "MAKEUP";
+                case ABSENT -> "ABSENT";
+                default -> "DEFAULT";
+            };
+            notificationEngine.publish(AttendanceRecordedCommand.withVariant(variant, attendance));
         }
     }
 
     private void publishEvaluationUpdated(SessionAttendance attendance) {
-        if (attendance.getPerson() != null && attendance.getPerson().getPersonId() != null) {
+        if (attendance.getPerson() != null
+                && attendance.getPerson().getPersonId() != null
+                && attendance.getEvaluationStatus() == EvaluationStatus.WEAK) {
             notificationEngine.publish(AttendanceEvaluationUpdatedCommand.from(attendance));
+        }
+    }
+
+    private void checkConsecutiveAbsence(SessionAttendance saved) {
+        if (saved.getPerson() == null || saved.getPerson().getPersonId() == null) {
+            return;
+        }
+        UUID personId = saved.getPerson().getPersonId();
+        List<SessionAttendance> recent = repository.findAll(
+                (root, query, cb) -> cb.equal(root.get("person").get("personId"), personId),
+                org.springframework.data.domain.PageRequest.of(0, 10,
+                        org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.DESC, "createdAt"))
+        ).getContent();
+        int streak = 0;
+        for (SessionAttendance item : recent) {
+            if (item.getAttendanceStatus() == AttendanceStatus.EXCUSED) {
+                continue;
+            }
+            if (item.getAttendanceStatus() == AttendanceStatus.ABSENT) {
+                streak++;
+            } else {
+                break;
+            }
+        }
+        if (streak >= 3) {
+            java.util.Map<String, Object> payload = new java.util.LinkedHashMap<>();
+            payload.put("personId", personId);
+            payload.put("classSessionId", saved.getClassSession().getClassSessionId());
+            payload.put("sessionAttendanceId", saved.getSessionAttendanceId());
+            if (saved.getStudentEnrollment() != null) {
+                payload.put("studentEnrollmentId", saved.getStudentEnrollment().getStudentEnrollmentId());
+            }
+            notificationEngine.publish(new com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand(
+                    com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode.STUDENT_CONSECUTIVE_ABSENCE,
+                    null,
+                    saved.getSessionAttendanceId().toString(),
+                    "AT03:" + personId + ":" + saved.getSessionAttendanceId(),
+                    com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients.person(personId),
+                    java.util.Map.of(
+                            "studentName", saved.getPerson().getFullName(),
+                            "absenceCount", streak),
+                    payload,
+                    null
+            ));
         }
     }
 

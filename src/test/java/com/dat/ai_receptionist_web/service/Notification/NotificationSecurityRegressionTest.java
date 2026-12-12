@@ -235,6 +235,48 @@ class NotificationSecurityRegressionTest {
         verify(notificationRepository, never()).save(any());
     }
 
+    @Test
+    void permissionStrategyAndOccurrenceKeyIdempotencyWorkWithinTenant() {
+        NotificationRepository notificationRepository = mock(NotificationRepository.class);
+        NotificationRecipientRepository recipientRepository = mock(NotificationRecipientRepository.class);
+        UserRepository userRepository = mock(UserRepository.class);
+        TenantMembershipRepository membershipRepository = mock(TenantMembershipRepository.class);
+
+        NotificationService service = buildNotificationService(
+                notificationRepository, recipientRepository, userRepository,
+                mock(UserPersonRepository.class), membershipRepository);
+
+        UUID reviewerId = UUID.randomUUID();
+        User reviewer = User.builder().userId(reviewerId).status(UserStatus.ACTIVE).build();
+        when(userRepository.findUserIdsByPermissionCode(tenantA, "LEAVE_REQUEST_REVIEW"))
+                .thenReturn(List.of(reviewerId));
+        when(membershipRepository.findActiveUserIdsInTenant(tenantA, Set.of(reviewerId)))
+                .thenReturn(Set.of(reviewerId));
+        when(userRepository.findAllById(Set.of(reviewerId))).thenReturn(List.of(reviewer));
+        when(notificationRepository.existsByTenantIdAndOccurrenceKey(tenantA, "LR01:123"))
+                .thenReturn(false)
+                .thenReturn(true);
+        when(notificationRepository.save(any())).thenAnswer(inv -> {
+            Notification n = inv.getArgument(0);
+            n.setNotificationId(UUID.randomUUID());
+            return n;
+        });
+
+        NotificationDTO.CreateRequest req = new NotificationDTO.CreateRequest(
+                "Đơn mới", "Chi tiết", NotificationType.CLASS_SCHEDULE,
+                "LEAVE_REQUEST", "123", "{\"event\":\"LEAVE_REQUEST_SUBMITTED\"}",
+                null, null, null, Set.of("LEAVE_REQUEST_REVIEW"),
+                "LEAVE_REQUEST_SUBMITTED", "LR01:123");
+
+        Optional<NotificationDTO.Response> first = TenantContext.runWithTenant(tenantA, () -> service.createIfHasRecipients(req));
+        Optional<NotificationDTO.Response> duplicate = TenantContext.runWithTenant(tenantA, () -> service.createIfHasRecipients(req));
+
+        assertThat(first).isPresent();
+        assertThat(first.get().recipientCount()).isEqualTo(1);
+        assertThat(duplicate).isEmpty();
+        verify(notificationRepository, times(1)).save(any());
+    }
+
     private NotificationService buildNotificationService(
             NotificationRepository notificationRepository,
             NotificationRecipientRepository recipientRepository,

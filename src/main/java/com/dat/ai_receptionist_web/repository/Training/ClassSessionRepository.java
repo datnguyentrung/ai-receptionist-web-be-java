@@ -346,4 +346,21 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
     """)
     List<ClassSession> findFutureBookableCandidates(@Param("fromDate") LocalDate fromDate,
                                                      @Param("toDate") LocalDate toDate);
+
+    @Query("""
+        select c
+        from ClassSession c
+        join fetch c.course
+        left join fetch c.courseSchedule
+        where c.tenantId = :tenantId
+          and c.sessionDate between :fromDate and :toDate
+          and c.status in :statuses
+        order by c.sessionDate asc, c.startTime asc
+    """)
+    List<ClassSession> findSessionsBetweenDatesAndStatuses(
+            @Param("tenantId") UUID tenantId,
+            @Param("fromDate") LocalDate fromDate,
+            @Param("toDate") LocalDate toDate,
+            @Param("statuses") List<com.dat.ai_receptionist_web.enums.Training.SessionStatus> statuses
+    );
 }

@@ -14,7 +14,12 @@ import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
 import com.dat.ai_receptionist_web.repository.Crm.LeadRepository;
 import com.dat.ai_receptionist_web.repository.Crm.TrialRegistrationRepository;
 import com.dat.ai_receptionist_web.repository.Core.TenantMembershipRepository;
+import com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +35,10 @@ public class LeadService {
     private final PersonRepository personRepository;
     private final LeadMapper mapper;
     private final com.dat.ai_receptionist_web.service.Marketing.MarketingReferralEventService referrals;
+    @Autowired(required = false)
+    private NotificationEngine notificationEngine;
+    @Autowired(required = false)
+    private com.dat.ai_receptionist_web.service.Notification.engine.NotificationScheduleCoordinator scheduleCoordinator;
 
     @Transactional(readOnly = true)
     public PageResponse<LeadDTO.SimpleResponse> list(LeadDTO.ListFilter filter, Pageable pageable) {
@@ -93,12 +102,32 @@ public class LeadService {
         repository.save(entity);
         repository.flush();
         if(request.referralJourneyToken()!=null)referrals.recordLead(entity,request.referralJourneyToken());
+        publishLeadCreated(entity);
         return mapper.toResponse(entity);
+    }
+
+    private void publishLeadCreated(Lead entity) {
+        if (notificationEngine == null || entity.getLeadId() == null) {
+            return;
+        }
+        NotificationRecipients recipients = entity.getAssignedUser() != null
+                ? NotificationRecipients.user(entity.getAssignedUser().getUserId())
+                : NotificationRecipients.permissions("LEAD_READ");
+        notificationEngine.publish(new GenericNotificationCommand(
+                NotificationEventCode.LEAD_CREATED,
+                null,
+                entity.getLeadId().toString(),
+                "CR01:" + entity.getLeadId(),
+                recipients,
+                java.util.Map.of(),
+                java.util.Map.of("leadId", entity.getLeadId()),
+                null));
     }
 
     @Transactional
     public LeadDTO.Response update(UUID id, LeadDTO.UpdateRequest request) {
         Lead entity = find(id);
+        UUID oldAssigneeId = entity.getAssignedUser() != null ? entity.getAssignedUser().getUserId() : null;
         UUID tenant = com.dat.ai_receptionist_web.context.TenantContext.requireTenantId();
         repository.acquireIntakeLock(LeadIdentity.lockKey(tenant,request.phoneNumber(),request.birthDate()));
         if(sameIdentity(tenant,request.fullName(),request.phoneNumber(),request.birthDate(),id).isPresent())
@@ -106,7 +135,27 @@ public class LeadService {
         mapper.updateEntity(request, entity);
         applyRelations(entity, request.assignedUserId(), request.convertedPersonId(), request.referredByPersonId());
         if(request.marketingContentId()!=null)referrals.prepareLead(entity,null,null,request.marketingContentId());
-        return mapper.toResponse(repository.save(entity));
+        Lead saved = repository.save(entity);
+        Lead effective = saved != null ? saved : entity;
+        UUID newAssigneeId = effective.getAssignedUser() != null ? effective.getAssignedUser().getUserId() : null;
+        if (notificationEngine != null && newAssigneeId != null && !newAssigneeId.equals(oldAssigneeId)) {
+            notificationEngine.publish(new GenericNotificationCommand(
+                    NotificationEventCode.LEAD_ASSIGNED,
+                    null,
+                    effective.getLeadId().toString(),
+                    "CR02:" + effective.getLeadId() + ":" + newAssigneeId + ":" + System.currentTimeMillis(),
+                    NotificationRecipients.user(newAssigneeId),
+                    java.util.Map.of(),
+                    java.util.Map.of("leadId", effective.getLeadId()),
+                    null));
+        }
+        if (scheduleCoordinator != null && (effective.getLastContactedAt() != null
+                || effective.getStatus() == com.dat.ai_receptionist_web.enums.Crm.LeadStatus.CONVERTED
+                || effective.getStatus() == com.dat.ai_receptionist_web.enums.Crm.LeadStatus.LOST)) {
+            scheduleCoordinator.stopReminder(NotificationEventCode.LEAD_FIRST_CONTACT_OVERDUE, effective.getLeadId());
+            scheduleCoordinator.stopReminder(NotificationEventCode.LEAD_FOLLOW_UP_OVERDUE, effective.getLeadId());
+        }
+        return mapper.toResponse(effective);
     }
 
     private java.util.Optional<Lead> sameIdentity(UUID tenant,String name,String phone,java.time.LocalDate birthDate,UUID excluded) {

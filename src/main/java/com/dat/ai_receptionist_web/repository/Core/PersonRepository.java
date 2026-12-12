@@ -16,6 +16,7 @@ public interface PersonRepository extends JpaRepository<Person, UUID>, JpaSpecif
     java.util.Optional<Person> findByTenantIdAndPersonId(UUID tenantId,UUID personId);
 
     Page<Person> findAllByTenantId(UUID tenantId, Pageable pageable);
+    List<Person> findAllByTenantIdAndStatus(UUID tenantId, com.dat.ai_receptionist_web.enums.Core.PersonStatus status);
     Page<Person> findByTenantIdAndFullNameContainingIgnoreCaseOrTenantIdAndPersonCodeContainingIgnoreCase(
             UUID tenantId1, String fullName, UUID tenantId2, String personCode, Pageable pageable);
     boolean existsByNationalCode(String nationalCode);

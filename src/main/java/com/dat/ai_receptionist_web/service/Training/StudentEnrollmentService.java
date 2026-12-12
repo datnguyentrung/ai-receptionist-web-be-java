@@ -18,11 +18,16 @@ import com.dat.ai_receptionist_web.repository.Finance.CoursePurchaseRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentScheduleRepository;
 import com.dat.ai_receptionist_web.service.Core.PersonCodePolicy;
+import com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients;
 import com.dat.ai_receptionist_web.service.Security.access.AccessContext;
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
 import com.dat.ai_receptionist_web.service.Training.access.StudentEnrollmentAccessPolicy;
 import com.dat.ai_receptionist_web.service.Training.access.TrainingAccessScope;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,6 +55,9 @@ public class StudentEnrollmentService {
     private final PersonCodePolicy personCodePolicy;
     private final CurrentAccessContextResolver currentAccessContextResolver;
     private final StudentEnrollmentAccessPolicy accessPolicy;
+
+    @Autowired(required = false)
+    private NotificationEngine notificationEngine;
     private final CourseScheduleLearningProgressService courseScheduleLearningProgressService;
 
     @Transactional(readOnly = true)
@@ -147,13 +155,16 @@ public class StudentEnrollmentService {
         entity.setEndDate(request.endDate());
         entity.setStatus(request.status());
         entity.replaceSchedules(schedules);
-        return mapper.toResponse(repository.save(entity));
+        var saved = repository.save(entity);
+        publishEnrollmentStatusChanged(saved);
+        return mapper.toResponse(saved);
     }
 
     @Transactional
     public StudentEnrollmentDTO.Response update(UUID id, StudentEnrollmentDTO.UpdateRequest request) {
         AccessContext context = currentAccessContextResolver.current();
         var entity = findManageable(id, context);
+        StudentEnrollmentStatus previousStatus = entity.getStatus();
         var studentPerson = personRepository.findById(request.studentPersonId())
                 .orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND));
         personCodePolicy.requireStudent(studentPerson);
@@ -168,14 +179,60 @@ public class StudentEnrollmentService {
         entity.setCoursePurchase(purchase);
         entity.replaceSchedules(schedules);
         mapper.updateEntity(request, entity);
-        return mapper.toResponse(repository.save(entity));
+        var saved = repository.save(entity);
+        if (previousStatus != saved.getStatus()) {
+            publishEnrollmentStatusChanged(saved);
+        }
+        return mapper.toResponse(saved);
     }
 
     @Transactional
     public void delete(UUID id) {
         AccessContext context = currentAccessContextResolver.current();
         var entity = findManageable(id, context);
+        StudentEnrollmentStatus previousStatus = entity.getStatus();
         entity.setStatus(StudentEnrollmentStatus.CANCELLED);
+        if (previousStatus != StudentEnrollmentStatus.CANCELLED) {
+            publishEnrollmentStatusChanged(entity);
+        }
+    }
+
+    private void publishEnrollmentStatusChanged(
+            com.dat.ai_receptionist_web.domain.Training.StudentEnrollment enrollment) {
+        if (notificationEngine == null || enrollment.getStudentPerson() == null
+                || enrollment.getStudentPerson().getPersonId() == null || enrollment.getStatus() == null) {
+            return;
+        }
+        String variant = switch (enrollment.getStatus()) {
+            case ACTIVE -> "ACTIVE";
+            case COMPLETED -> "COMPLETED";
+            case EXPIRED -> "EXPIRED";
+            case CANCELLED -> "CANCELLED";
+            default -> null;
+        };
+        if (variant == null) {
+            return;
+        }
+        String planLabel = enrollment.getCoursePurchase() != null
+                && enrollment.getCoursePurchase().getTrainingPlan() != null
+                && enrollment.getCoursePurchase().getTrainingPlan().getCourse() != null
+                ? enrollment.getCoursePurchase().getTrainingPlan().getCourse().getName()
+                : "Gói tập";
+        notificationEngine.publish(new GenericNotificationCommand(
+                NotificationEventCode.ENROLLMENT_STATUS_CHANGED,
+                variant,
+                enrollment.getStudentEnrollmentId().toString(),
+                "EN02:" + enrollment.getStudentEnrollmentId() + ":" + variant,
+                NotificationRecipients.person(enrollment.getStudentPerson().getPersonId()),
+                Map.of(
+                        "studentName", enrollment.getStudentPerson().getFullName(),
+                        "planLabel", planLabel),
+                Map.of(
+                        "studentEnrollmentId", enrollment.getStudentEnrollmentId(),
+                        "personId", enrollment.getStudentPerson().getPersonId(),
+                        "status", enrollment.getStatus().name()),
+                null
+        ));
     }
 
     private com.dat.ai_receptionist_web.domain.Training.StudentEnrollment findManageable(

@@ -11,12 +11,17 @@ import java.util.UUID;
 
 @Component
 public class NotificationRecipientEligibilityPolicy {
-    private static final Map<NotificationType, Set<RelationshipType>> PERSON_ALLOWED_RELATIONSHIPS = Map.of(
-            NotificationType.ATTENDANCE, Set.of(RelationshipType.OWNER, RelationshipType.GUARDIAN),
-            NotificationType.CLASS_SCHEDULE, Set.of(RelationshipType.OWNER, RelationshipType.GUARDIAN),
-            NotificationType.TUITION, Set.of(RelationshipType.OWNER, RelationshipType.GUARDIAN),
-            NotificationType.CLASS_SESSION_REPORT, Set.of(RelationshipType.OWNER, RelationshipType.GUARDIAN),
-            NotificationType.COACH_TIMESHEET, Set.of(RelationshipType.OWNER)
+    private static final Map<NotificationType, Set<RelationshipType>> PERSON_ALLOWED_RELATIONSHIPS = Map.ofEntries(
+            Map.entry(NotificationType.ATTENDANCE, Set.of(RelationshipType.OWNER, RelationshipType.GUARDIAN)),
+            Map.entry(NotificationType.CLASS_SCHEDULE, Set.of(RelationshipType.OWNER, RelationshipType.GUARDIAN)),
+            Map.entry(NotificationType.TUITION, Set.of(RelationshipType.OWNER, RelationshipType.GUARDIAN)),
+            Map.entry(NotificationType.CLASS_SESSION_REPORT, Set.of(RelationshipType.OWNER, RelationshipType.GUARDIAN)),
+            Map.entry(NotificationType.BELT_EXAM, Set.of(RelationshipType.OWNER, RelationshipType.GUARDIAN)),
+            Map.entry(NotificationType.FINANCE, Set.of(RelationshipType.OWNER, RelationshipType.GUARDIAN)),
+            Map.entry(NotificationType.ANNOUNCEMENT, Set.of(RelationshipType.OWNER, RelationshipType.GUARDIAN)),
+            Map.entry(NotificationType.COACH_TIMESHEET, Set.of(RelationshipType.OWNER)),
+            Map.entry(NotificationType.STAFF_ASSIGNMENT, Set.of(RelationshipType.OWNER)),
+            Map.entry(NotificationType.CRM, Set.of(RelationshipType.OWNER))
     );
 
     public EligibilityResult decide(Request request) {
@@ -50,7 +55,8 @@ public class NotificationRecipientEligibilityPolicy {
     public enum TargetSource {
         DIRECT_USER,
         PERSON,
-        ROLE
+        ROLE,
+        PERMISSION
     }
 
     public enum AudienceContext {

@@ -11,6 +11,10 @@ import com.dat.ai_receptionist_web.error.code.SecurityErrorCode;
 import com.dat.ai_receptionist_web.repository.Finance.*;
 import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import com.dat.ai_receptionist_web.service.Core.SupabaseStorageService;
+import com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients;
 import com.dat.ai_receptionist_web.service.Security.access.AccessContext;
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +47,7 @@ public class WalletTopUpRequestService {
     private final CurrentAccessContextResolver accessContextResolver;
     private final WalletAccessPolicy accessPolicy;
     private final SupabaseStorageService storageService;
+    private final NotificationEngine notificationEngine;
 
     @Transactional
     public WalletTopUpRequestDTO.Response createGuardian(WalletTopUpRequestDTO.CreateRequest request) {
@@ -145,6 +150,7 @@ public class WalletTopUpRequestService {
             accessPolicy.requireGuardianOwnsPerson(context, request.getWallet().getPerson().getPersonId());
             request.setStatus(WalletTopUpRequestStatus.PENDING);
             log.info("Top-up request submitted: requestId={}, actorUserId={}", id, context.userId());
+            publishTopUpSubmitted(request);
             return toResponse(request);
         }
 
@@ -202,12 +208,13 @@ public class WalletTopUpRequestService {
                 .note(request.getNote())
                 .status(WalletTransactionStatus.APPROVED)
                 .build();
-        transactionRepository.save(transaction);
+        WalletTransaction savedTransaction = transactionRepository.save(transaction);
         wallet.setBalance(after);
-        request.setWalletTransaction(transaction);
+        request.setWalletTransaction(savedTransaction);
         markApproved(request, reviewer);
         log.info("Top-up posted: requestId={}, reviewerUserId={}, walletId={}, amount={}",
                 request.getTopUpRequestId(), reviewerId, wallet.getWalletId(), request.getAmount());
+        publishTopUpApproved(request, savedTransaction);
         return toResponse(request);
     }
 
@@ -225,7 +232,88 @@ public class WalletTopUpRequestService {
         request.setReviewedByUser(user(context.userId()));
         request.setReviewedAt(LocalDateTime.now());
         log.info("Top-up rejected: requestId={}, reviewerUserId={}", id, context.userId());
+        publishTopUpRejected(request);
         return toResponse(request);
+    }
+
+    private void publishTopUpSubmitted(WalletTopUpRequest request) {
+        Wallet wallet = request.getWallet();
+        String amountLabel = formatAmount(request.getAmount());
+        java.util.Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("topUpRequestId", request.getTopUpRequestId());
+        payload.put("walletId", wallet.getWalletId());
+        payload.put("personId", wallet.getPerson().getPersonId());
+
+        if (request.getRequestedByUser() != null && request.getRequestedByUser().getUserId() != null) {
+            notificationEngine.publish(new GenericNotificationCommand(
+                    NotificationEventCode.WALLET_TOP_UP_SUBMITTED,
+                    null,
+                    request.getTopUpRequestId().toString(),
+                    NotificationRecipients.user(request.getRequestedByUser().getUserId()),
+                    java.util.Map.of("amountLabel", amountLabel),
+                    payload,
+                    null
+            ));
+        }
+        String studentName = wallet.getPerson().getFullName() != null ? wallet.getPerson().getFullName() : "học viên";
+        notificationEngine.publish(new GenericNotificationCommand(
+                NotificationEventCode.WALLET_TOP_UP_REVIEW_REQUIRED,
+                null,
+                request.getTopUpRequestId().toString(),
+                NotificationRecipients.permissions("WALLET_TOP_UP_REVIEW"),
+                java.util.Map.of("amountLabel", amountLabel, "studentName", studentName),
+                payload,
+                null
+        ));
+    }
+
+    private void publishTopUpApproved(WalletTopUpRequest request, WalletTransaction transaction) {
+        Wallet wallet = request.getWallet();
+        String studentName = wallet.getPerson().getFullName() != null ? wallet.getPerson().getFullName() : "học viên";
+        java.util.Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("topUpRequestId", request.getTopUpRequestId());
+        payload.put("walletId", wallet.getWalletId());
+        payload.put("personId", wallet.getPerson().getPersonId());
+        payload.put("walletTransactionId", transaction.getWalletTransactionId());
+
+        notificationEngine.publish(new GenericNotificationCommand(
+                NotificationEventCode.WALLET_TOP_UP_APPROVED,
+                "WITH_REQUEST",
+                request.getTopUpRequestId().toString(),
+                NotificationRecipients.person(wallet.getPerson().getPersonId()),
+                java.util.Map.of("studentName", studentName, "amountLabel", formatAmount(request.getAmount())),
+                payload,
+                null
+        ));
+    }
+
+    private void publishTopUpRejected(WalletTopUpRequest request) {
+        Wallet wallet = request.getWallet();
+        String studentName = wallet.getPerson().getFullName() != null ? wallet.getPerson().getFullName() : "học viên";
+        String reason = request.getRejectionReason() != null ? request.getRejectionReason().trim() : "";
+        boolean hasReason = !reason.isEmpty();
+        java.util.Map<String, Object> vars = new java.util.LinkedHashMap<>();
+        vars.put("studentName", studentName);
+        if (hasReason) {
+            vars.put("rejectionReason", reason);
+        }
+        java.util.Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("topUpRequestId", request.getTopUpRequestId());
+        payload.put("walletId", wallet.getWalletId());
+        payload.put("personId", wallet.getPerson().getPersonId());
+        notificationEngine.publish(new GenericNotificationCommand(
+                NotificationEventCode.WALLET_TOP_UP_REJECTED,
+                hasReason ? "WITH_REASON" : "DEFAULT",
+                request.getTopUpRequestId().toString(),
+                NotificationRecipients.person(wallet.getPerson().getPersonId()),
+                vars,
+                payload,
+                null
+        ));
+    }
+
+    private String formatAmount(BigDecimal amount) {
+        return amount == null ? "0 đ" : java.text.NumberFormat.getInstance(java.util.Locale.forLanguageTag("vi-VN")).format(amount) + " đ";
     }
 
     @Transactional(readOnly = true)

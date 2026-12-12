@@ -77,6 +77,15 @@ public class NotificationService {
 
     private Optional<NotificationDTO.Response> createInternal(NotificationDTO.CreateRequest request,
                                                               boolean requireRecipients) {
+        UUID tenantId = TenantContext.requireTenantId();
+        String occurrenceKey = (request.occurrenceKey() != null && !request.occurrenceKey().isBlank())
+                ? request.occurrenceKey().trim()
+                : null;
+        if (occurrenceKey != null && notificationRepository.existsByTenantIdAndOccurrenceKey(tenantId, occurrenceKey)) {
+            log.info("[NOTIFICATION_TRACE] Duplicate occurrence skipped tenantId={} key={} occurrenceKey={}",
+                    tenantId, request.notificationKey(), occurrenceKey);
+            return Optional.empty();
+        }
         List<ResolvedTarget> targets = resolveTargets(request);
         if (targets.isEmpty()) {
             if (requireRecipients) {
@@ -92,7 +101,10 @@ public class NotificationService {
         Notification notification = notificationRepository.save(Notification.builder()
                 .title(request.title()).body(request.body()).notificationType(request.type())
                 .referenceType(request.referenceType()).referenceId(request.referenceId())
-                .payload(request.payload()).build());
+                .payload(request.payload())
+                .notificationKey(request.notificationKey())
+                .occurrenceKey(occurrenceKey)
+                .build());
         List<NotificationRecipient> recipients = targets.stream()
                 .map(resolved -> recipientService.createRecipient(
                         notification,
@@ -167,6 +179,21 @@ public class NotificationService {
                         .filter(activeRoleUserIds::contains)
                         .forEach(userId -> addTarget(targets,
                                 new ResolvedTarget(new ResolvedRecipientTarget(userId, null, TargetSource.ROLE, AudienceContext.ACCOUNT), null)));
+            }
+        }
+
+        Set<String> permissionCodes = safe(request.recipientPermissionCodes());
+        if (!permissionCodes.isEmpty()) {
+            Set<UUID> permissionUserIds = new LinkedHashSet<>();
+            permissionCodes.stream()
+                    .map(code -> code.trim().toUpperCase(Locale.ROOT))
+                    .forEach(permCode -> permissionUserIds.addAll(userRepository.findUserIdsByPermissionCode(tenantId, permCode)));
+            if (!permissionUserIds.isEmpty()) {
+                Set<UUID> activePermUserIds = tenantMembershipRepository.findActiveUserIdsInTenant(tenantId, permissionUserIds);
+                permissionUserIds.stream()
+                        .filter(activePermUserIds::contains)
+                        .forEach(userId -> addTarget(targets,
+                                new ResolvedTarget(new ResolvedRecipientTarget(userId, null, TargetSource.PERMISSION, AudienceContext.ACCOUNT), null)));
             }
         }
         resolvePersonTargets(request, tenantId, targets);

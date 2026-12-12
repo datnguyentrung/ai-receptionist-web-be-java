@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public interface AuthSessionRepository extends JpaRepository<AuthSession, UUID> {
@@ -36,8 +37,17 @@ public interface AuthSessionRepository extends JpaRepository<AuthSession, UUID> 
     @EntityGraph(attributePaths = "activeUserPerson")
     List<AuthSession> findAllByUser_UserId(UUID userId);
     List<AuthSession> findAllByUser_UserIdAndRevokedFalse(UUID userId);
+
+    @Query("select distinct s.fcmToken from AuthSession s where s.user.userId = :userId "
+            + "and s.revoked = false and s.expiresAt > :now and s.fcmToken is not null")
+    Set<String> findActiveFcmTokensByUserId(@Param("userId") UUID userId,
+                                          @Param("now") LocalDateTime now);
     List<AuthSession> findAllByActiveUserPerson_Person_PersonIdAndRevokedFalse(UUID personId);
     Optional<AuthSession> findByFcmToken(String fcmToken);
+
+    long countByUser_UserId(UUID userId);
+
+    boolean existsByUser_UserIdAndDeviceFingerprint(UUID userId, String deviceFingerprint);
 
     @Query(value = """
             SELECT s.revoked AS revoked,

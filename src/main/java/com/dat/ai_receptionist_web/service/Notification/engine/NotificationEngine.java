@@ -2,11 +2,13 @@ package com.dat.ai_receptionist_web.service.Notification.engine;
 
 import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.dto.Notification.NotificationDTO;
+import com.dat.ai_receptionist_web.service.Notification.NotificationPolicyService;
 import com.dat.ai_receptionist_web.service.Notification.NotificationService;
 import com.dat.ai_receptionist_web.service.Notification.TransactionAfterCommitExecutor;
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationTemplateRenderer.RenderedText;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.Objects;
@@ -21,6 +23,9 @@ public class NotificationEngine {
     private final NotificationPayloadBuilder payloadBuilder;
     private final TransactionAfterCommitExecutor afterCommitExecutor;
     private final NotificationService notificationService;
+
+    @Autowired(required = false)
+    private NotificationPolicyService policyService;
 
     public void publish(NotificationCommand command) {
         Objects.requireNonNull(command, "NotificationCommand must not be null");
@@ -40,6 +45,13 @@ public class NotificationEngine {
                     + template.recipientStrategy() + " but got " + recipients.strategy());
         }
 
+        UUID tenantId = TenantContext.requireTenantId();
+        if (policyService != null && !policyService.isTenantEnabled(tenantId, template.eventCode())) {
+            log.debug("[NOTIFICATION_TRACE] Skipped disabled notificationKey={} tenantId={}",
+                    template.eventCode(), tenantId);
+            return;
+        }
+
         RenderedText rendered = renderer.render(template, command.variables());
         String payload = payloadBuilder.build(template, command.payloadFields(), command.arrayPayload());
 
@@ -52,10 +64,12 @@ public class NotificationEngine {
                 payload,
                 recipients.userIds().isEmpty() ? null : recipients.userIds(),
                 recipients.personIds().isEmpty() ? null : recipients.personIds(),
-                recipients.roleCodes().isEmpty() ? null : recipients.roleCodes()
+                recipients.roleCodes().isEmpty() ? null : recipients.roleCodes(),
+                recipients.permissionCodes().isEmpty() ? null : recipients.permissionCodes(),
+                template.eventCode(),
+                command.occurrenceKey()
         );
 
-        UUID tenantId = TenantContext.requireTenantId();
         afterCommitExecutor.afterCommit(() -> executeAfterCommit(tenantId, template.eventCode(), request));
     }
 

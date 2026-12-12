@@ -3,6 +3,7 @@ package com.dat.ai_receptionist_web.service.Notification.engine.command;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Training.ClassSession;
 import com.dat.ai_receptionist_web.domain.Training.LeaveRequest;
+import com.dat.ai_receptionist_web.enums.Training.LeaveRequestPurpose;
 import com.dat.ai_receptionist_web.enums.Training.LeaveRequestStatus;
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationCommand;
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode;
@@ -22,13 +23,22 @@ public record LeaveRequestApprovedCommand(
         String leaveLabel,
         UUID makeupClassSessionId,
         String makeupLabel,
+        LeaveRequestPurpose purpose,
+        boolean forfeited,
         LeaveRequestStatus status
 ) implements NotificationCommand {
 
     public static final String VARIANT_WITH_MAKEUP = "WITH_MAKEUP";
     public static final String VARIANT_WITHOUT_MAKEUP = "WITHOUT_MAKEUP";
+    public static final String VARIANT_WITH_FORFEIT = "WITH_FORFEIT";
+    public static final String VARIANT_EARLY_LEAVE = "EARLY_LEAVE";
+    public static final String VARIANT_MAKEUP = "MAKEUP";
 
     public static LeaveRequestApprovedCommand from(LeaveRequest request) {
+        return from(request, false);
+    }
+
+    public static LeaveRequestApprovedCommand from(LeaveRequest request, boolean forfeited) {
         Objects.requireNonNull(request, "leaveRequest must not be null");
         Person person = Objects.requireNonNull(request.getPerson(), "leaveRequest.person must not be null");
         ClassSession leaveSession = Objects.requireNonNull(request.getClassSession(), "leaveRequest.classSession must not be null");
@@ -41,6 +51,8 @@ public record LeaveRequestApprovedCommand(
                 NotificationFormatters.formatSession(leaveSession),
                 makeupSession != null ? makeupSession.getClassSessionId() : null,
                 makeupSession != null ? NotificationFormatters.formatSession(makeupSession) : null,
+                request.getPurpose(),
+                forfeited,
                 request.getStatus()
         );
     }
@@ -52,7 +64,16 @@ public record LeaveRequestApprovedCommand(
 
     @Override
     public String variant() {
-        return makeupClassSessionId != null ? VARIANT_WITH_MAKEUP : VARIANT_WITHOUT_MAKEUP;
+        if (purpose == LeaveRequestPurpose.EARLY_LEAVE) {
+            return VARIANT_EARLY_LEAVE;
+        }
+        if (purpose == LeaveRequestPurpose.MAKEUP) {
+            return VARIANT_MAKEUP;
+        }
+        if (makeupClassSessionId != null) {
+            return VARIANT_WITH_MAKEUP;
+        }
+        return forfeited ? VARIANT_WITH_FORFEIT : VARIANT_WITHOUT_MAKEUP;
     }
 
     @Override
@@ -84,6 +105,9 @@ public record LeaveRequestApprovedCommand(
         fields.put("classSessionId", classSessionId);
         if (makeupClassSessionId != null) {
             fields.put("makeupClassSessionId", makeupClassSessionId);
+        }
+        if (purpose != null) {
+            fields.put("purpose", purpose.name());
         }
         fields.put("status", status != null ? status.name() : null);
         return fields;

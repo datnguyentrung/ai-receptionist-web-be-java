@@ -10,9 +10,15 @@ import com.dat.ai_receptionist_web.mapper.Finance.WalletMapper;
 import com.dat.ai_receptionist_web.repository.Finance.WalletRepository;
 import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
 import com.dat.ai_receptionist_web.enums.Finance.WalletStatus;
+import com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients;
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +31,8 @@ public class WalletService {
     private final PersonRepository personRepository;
     private final CurrentAccessContextResolver accessContextResolver;
     private final WalletAccessPolicy accessPolicy;
+    @Autowired(required = false)
+    private NotificationEngine notificationEngine;
 
     /**
      * Tác dụng: Lấy danh sách bản ghi theo điều kiện phân trang.
@@ -84,9 +92,12 @@ public class WalletService {
     @Transactional
     public WalletDTO.Response update(UUID id, WalletDTO.UpdateRequest request) {
         var entity = find(id);
+        WalletStatus oldStatus = entity.getStatus();
         entity.setPerson(personRepository.findById(request.personId()).orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND)));
         mapper.updateEntity(request, entity);
-        return mapper.toResponse(repository.save(entity));
+        Wallet saved = repository.save(entity);
+        publishWalletStatusChanged(saved, oldStatus);
+        return mapper.toResponse(saved);
     }
 
     /**
@@ -97,7 +108,34 @@ public class WalletService {
     @Transactional
     public void delete(UUID id) {
         var entity = find(id);
+        WalletStatus oldStatus = entity.getStatus();
         entity.setStatus(WalletStatus.CLOSED);
+        publishWalletStatusChanged(entity, oldStatus);
+    }
+
+    private void publishWalletStatusChanged(Wallet wallet, WalletStatus oldStatus) {
+        if (notificationEngine == null || wallet.getPerson() == null || wallet.getStatus() == null
+                || wallet.getStatus() == oldStatus) {
+            return;
+        }
+        String variant = switch (wallet.getStatus()) {
+            case FROZEN -> "FROZEN";
+            case CLOSED -> "CLOSED";
+            case ACTIVE -> "ACTIVE";
+        };
+        UUID personId = wallet.getPerson().getPersonId();
+        notificationEngine.publish(new GenericNotificationCommand(
+                NotificationEventCode.WALLET_STATUS_CHANGED,
+                variant,
+                wallet.getWalletId().toString(),
+                "FN11:" + wallet.getWalletId() + ":" + variant + ":" + System.currentTimeMillis(),
+                NotificationRecipients.person(personId),
+                Map.of("studentName", wallet.getPerson().getFullName()),
+                Map.of(
+                        "walletId", wallet.getWalletId(),
+                        "personId", personId,
+                        "walletStatus", wallet.getStatus().name()),
+                null));
     }
 
     /**

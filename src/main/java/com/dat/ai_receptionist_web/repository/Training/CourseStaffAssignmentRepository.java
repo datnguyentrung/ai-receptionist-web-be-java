@@ -325,4 +325,10 @@ public interface CourseStaffAssignmentRepository extends JpaRepository<CourseSta
             @Param("self") boolean self,
             @Param("managedCourses") boolean managedCourses
     );
+
+    @Query("select a from CourseStaffAssignment a join fetch a.staffPerson join fetch a.courseSchedule cs join fetch cs.course where a.tenantId = :tenantId and a.startDate = :startDate and a.assignmentStatus = :status")
+    List<CourseStaffAssignment> findByStartDateAndAssignmentStatus(
+            @Param("tenantId") UUID tenantId,
+            @Param("startDate") LocalDate startDate,
+            @Param("status") com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus status);
 }

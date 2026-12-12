@@ -10,7 +10,16 @@ import java.util.regex.Pattern;
 
 @Component
 public class NotificationTemplateRenderer {
+    public static final int MAX_TITLE_LENGTH = 150;
+    public static final int MAX_BODY_LENGTH = 1000;
     private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\{\\{\\s*([a-zA-Z0-9_.-]+)\\s*\\}\\}");
+
+    public String stripValidPlaceholders(String template) {
+        if (template == null || template.isEmpty()) {
+            return "";
+        }
+        return PLACEHOLDER_PATTERN.matcher(template).replaceAll("");
+    }
 
     public Set<String> extractPlaceholders(String template) {
         if (template == null || template.isEmpty()) {
@@ -36,11 +45,26 @@ public class NotificationTemplateRenderer {
         }
         String renderedTitle = renderString(template.titleTemplate(), safeVars, template, "title");
         String renderedBody = renderString(template.bodyTemplate(), safeVars, template, "body");
+        if (renderedTitle.length() > MAX_TITLE_LENGTH) {
+            throw new NotificationTemplateException(
+                    "Rendered title exceeds " + MAX_TITLE_LENGTH + " chars for event "
+                            + template.eventCode() + " [" + template.variant() + "]");
+        }
+        if (renderedBody.length() > MAX_BODY_LENGTH) {
+            throw new NotificationTemplateException(
+                    "Rendered body exceeds " + MAX_BODY_LENGTH + " chars for event "
+                            + template.eventCode() + " [" + template.variant() + "]");
+        }
         return new RenderedText(renderedTitle, renderedBody);
     }
 
     private String renderString(String rawTemplate, Map<String, Object> variables,
                                 NotificationTemplate template, String fieldName) {
+        if (stripValidPlaceholders(rawTemplate).contains("{{") || stripValidPlaceholders(rawTemplate).contains("}}")) {
+            throw new NotificationTemplateException(
+                    "Unresolved placeholder in raw template " + fieldName
+                            + " for event " + template.eventCode() + " [" + template.variant() + "]");
+        }
         Matcher matcher = PLACEHOLDER_PATTERN.matcher(rawTemplate);
         StringBuilder sb = new StringBuilder();
         while (matcher.find()) {
@@ -55,13 +79,7 @@ public class NotificationTemplateRenderer {
             matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement));
         }
         matcher.appendTail(sb);
-        String result = sb.toString();
-        if (result.contains("{{") || result.contains("}}")) {
-            throw new NotificationTemplateException(
-                    "Unresolved placeholder remains in rendered " + fieldName
-                            + " for event " + template.eventCode() + " [" + template.variant() + "]");
-        }
-        return result;
+        return sb.toString();
     }
 
     public record RenderedText(String title, String body) {

@@ -39,7 +39,10 @@ class NotificationRecipientEligibilityPolicyTest {
                 NotificationType.ATTENDANCE,
                 NotificationType.CLASS_SCHEDULE,
                 NotificationType.TUITION,
-                NotificationType.CLASS_SESSION_REPORT
+                NotificationType.CLASS_SESSION_REPORT,
+                NotificationType.BELT_EXAM,
+                NotificationType.FINANCE,
+                NotificationType.ANNOUNCEMENT
         );
 
         for (NotificationType type : studentTypes) {
@@ -53,21 +56,27 @@ class NotificationRecipientEligibilityPolicyTest {
     }
 
     @Test
-    void coachTimesheetPersonNotificationsAllowOnlyOwner() {
-        assertThat(policy.decide(personRequest(NotificationType.COACH_TIMESHEET, RelationshipType.OWNER, true)))
-                .isEqualTo(EligibilityResult.ALLOW);
-        assertThat(policy.decide(personRequest(NotificationType.COACH_TIMESHEET, RelationshipType.GUARDIAN, true)))
-                .isEqualTo(EligibilityResult.DENY);
-        assertThat(policy.decide(personRequest(NotificationType.COACH_TIMESHEET, RelationshipType.MANAGER, true)))
-                .isEqualTo(EligibilityResult.DENY);
+    void coachStaffAndCrmPersonNotificationsAllowOnlyOwner() {
+        for (NotificationType type : List.of(
+                NotificationType.COACH_TIMESHEET,
+                NotificationType.STAFF_ASSIGNMENT,
+                NotificationType.CRM)) {
+            assertThat(policy.decide(personRequest(type, RelationshipType.OWNER, true)))
+                    .isEqualTo(EligibilityResult.ALLOW);
+            assertThat(policy.decide(personRequest(type, RelationshipType.GUARDIAN, true)))
+                    .isEqualTo(EligibilityResult.DENY);
+            assertThat(policy.decide(personRequest(type, RelationshipType.MANAGER, true)))
+                    .isEqualTo(EligibilityResult.DENY);
+        }
     }
 
     @Test
     void unsupportedNotificationTypesReturnUnsupportedForPersonTarget() {
         for (NotificationType type : List.of(
                 NotificationType.SYSTEM,
-                NotificationType.ANNOUNCEMENT,
-                NotificationType.DEVICE_ALERT)) {
+                NotificationType.DEVICE_ALERT,
+                NotificationType.SECURITY,
+                NotificationType.MARKETING)) {
             assertThat(policy.decide(personRequest(type, RelationshipType.OWNER, true)))
                     .isEqualTo(EligibilityResult.UNSUPPORTED);
         }

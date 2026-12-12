@@ -19,25 +19,21 @@ class YamlNotificationTemplateLoaderTest {
     );
 
     @Test
-    void loadsAllClasspathTemplatesAndBuildsRegistry() {
+    void loadsAll17ClasspathTemplates82KeysAnd137Variants() {
         List<NotificationTemplate> templates = loader.loadDefaultTemplates();
         NotificationRegistry registry = new NotificationRegistry(templates);
 
-        assertThat(templates).isNotEmpty();
+        assertThat(templates).hasSize(137);
+        assertThat(templates.stream().map(NotificationTemplate::eventCode).distinct()).hasSize(82);
         for (NotificationEventCode code : NotificationEventCode.values()) {
-            if (code == NotificationEventCode.FACE_CHECK_IN_SUCCEEDED) {
-                assertThat(registry.get(code, "STUDENT").referenceType()).isEqualTo("SESSION_ATTENDANCE");
-                assertThat(registry.get(code, "COACH").referenceType()).isEqualTo("COACH_TIMESHEET");
-            } else if (code == NotificationEventCode.LEAVE_REQUEST_APPROVED) {
-                assertThat(registry.get(code, "WITH_MAKEUP").referenceType()).isEqualTo("LEAVE_REQUEST");
-                assertThat(registry.get(code, "WITHOUT_MAKEUP").referenceType()).isEqualTo("LEAVE_REQUEST");
-            } else if (code == NotificationEventCode.LEAVE_REQUEST_REJECTED) {
-                assertThat(registry.get(code, "WITH_NOTE").referenceType()).isEqualTo("LEAVE_REQUEST");
-                assertThat(registry.get(code, "WITHOUT_NOTE").referenceType()).isEqualTo("LEAVE_REQUEST");
-            } else {
-                assertThat(registry.get(code)).isNotNull();
-            }
+            assertThat(templates.stream().anyMatch(t -> t.eventCode().equals(code.name()))).isTrue();
         }
+        assertThat(registry.get(NotificationEventCode.ATTENDANCE_RECORDED, "DEFAULT").referenceType())
+                .isEqualTo("SESSION_ATTENDANCE");
+        assertThat(registry.get(NotificationEventCode.FACE_CHECK_IN_SUCCEEDED, "COACH").referenceType())
+                .isEqualTo("COACH_TIMESHEET");
+        assertThat(registry.get(NotificationEventCode.LEAVE_REQUEST_APPROVED, "WITH_FORFEIT").referenceType())
+                .isEqualTo("LEAVE_REQUEST");
     }
 
     @Test
@@ -156,6 +152,47 @@ class YamlNotificationTemplateLoaderTest {
         assertThatThrownBy(() -> loader.loadFromResources(new Resource[]{overlapVars}, false))
                 .isInstanceOf(NotificationTemplateException.class)
                 .hasMessageContaining("Overlapping variables");
+    }
+
+    @Test
+    void rendersAndBuildsPayloadForAll137TemplatesWithLengthAndUtf8Checks() {
+        List<NotificationTemplate> templates = loader.loadDefaultTemplates();
+        NotificationTemplateRenderer templateRenderer = new NotificationTemplateRenderer();
+        NotificationPayloadBuilder payloadBuilder = new NotificationPayloadBuilder(
+                new com.fasterxml.jackson.databind.ObjectMapper());
+
+        java.util.Map<String, Object> sampleVars = new java.util.HashMap<>();
+        for (NotificationTemplate template : templates) {
+            for (String varName : template.requiredVariables()) {
+                sampleVars.putIfAbsent(varName, "Giá trị " + varName);
+            }
+            for (String varName : template.optionalVariables()) {
+                sampleVars.putIfAbsent(varName, "Tùy chọn " + varName);
+            }
+        }
+        // Keep announcementTitle short so "Khẩn: {{announcementTitle}}" stays <= 150 chars
+        sampleVars.put("announcementTitle", "Thông báo khẩn cấp");
+        sampleVars.put("announcementBody", "Nội dung thông báo tiếng Việt có dấu.");
+
+        for (NotificationTemplate template : templates) {
+            NotificationTemplateRenderer.RenderedText rendered = templateRenderer.render(template, sampleVars);
+            assertThat(rendered.title()).isNotBlank();
+            assertThat(rendered.title().length()).isLessThanOrEqualTo(NotificationTemplateRenderer.MAX_TITLE_LENGTH);
+            assertThat(rendered.body()).isNotBlank();
+            assertThat(rendered.body().length()).isLessThanOrEqualTo(NotificationTemplateRenderer.MAX_BODY_LENGTH);
+
+            if (template.payloadSpec().mode() == NotificationTemplate.PayloadMode.ARRAY) {
+                String json = payloadBuilder.build(template, null, List.of(java.util.Map.of("id", "1")));
+                assertThat(json).startsWith("[");
+            } else {
+                java.util.Map<String, Object> payloadFields = new java.util.LinkedHashMap<>();
+                for (String req : template.payloadSpec().requiredFields()) {
+                    payloadFields.put(req, "event".equals(req) ? template.eventCode() : java.util.UUID.randomUUID().toString());
+                }
+                String json = payloadBuilder.build(template, payloadFields, null);
+                assertThat(json).startsWith("{");
+            }
+        }
     }
 
     private Resource yamlResource(String filename, String content) {

@@ -10,8 +10,9 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 
-@Mapper(componentModel = "spring", uses = {CourseMapper.class, PersonMapper.class})
+@Mapper(componentModel = "spring", uses = {CourseMapper.class, PersonMapper.class, ClassSessionPrimaryCoachResolver.class})
 public interface ClassSessionMapper {
+    @Mapping(target = "primaryCoach", source = "entity", qualifiedByName = "classSessionPrimaryCoach")
     @Mapping(target = "learningProgress", ignore = true)
     @Mapping(target = "scheduleLevel", source = "scheduleSnapshot.level")
     ClassSessionDTO.Response toResponse(ClassSession entity);
@@ -32,7 +33,8 @@ public interface ClassSessionMapper {
                 base.startTime(),
                 base.endTime(),
                 base.note(),
-                learningProgress
+                learningProgress,
+                base.primaryCoach()
         );
     }
 

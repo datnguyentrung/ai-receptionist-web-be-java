@@ -27,6 +27,8 @@ public class MarketingContentSyncService {
     private final RateLimitingService limiter;
     private final MarketingTokenCipher cipher;
     private final MarketingManualSyncPolicy manualSync;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine notificationEngine;
     @Value("${marketing.sync.batch-size:25}")
     private int batchSize;
     @Value("${marketing.sync.provider-requests-per-minute:20}")
@@ -139,8 +141,10 @@ public class MarketingContentSyncService {
             long delay=Math.min(86400,60L*(1L<<Math.min(count,10)))+ThreadLocalRandom.current().nextLong(30);
             if(failure.retryAfter()!=null)delay=Math.max(delay,failure.retryAfter().getSeconds());
             c.setNextSyncAt(failure.retryable()?now.plusSeconds(delay):null);
+            publishSyncFailureNotification(c, failure.safeCode(), count);
             return;
         }
+        long previousViews = c.getViewCount();
         if(metrics.thumbnailUrl()!=null&&!metrics.thumbnailUrl().isBlank())c.setThumbnailUrl(metrics.thumbnailUrl());
         c.setViewCount(metrics.viewCount());
         c.setLikeCount(metrics.likeCount());
@@ -152,6 +156,10 @@ public class MarketingContentSyncService {
         c.setSyncFailureCount(0);
         c.setLastSyncError(null);
         c.setSyncStatus(MarketingSyncStatus.SUCCESS);
+        if (c.getMarketingSocialAccount() != null) {
+            c.getMarketingSocialAccount().setConsecutiveSyncFailures(0);
+            c.getMarketingSocialAccount().setLastSyncErrorCode(null);
+        }
         var s=new MarketingContentMetricSnapshot();
         s.setMarketingContent(c);
         s.setCapturedAt(now);
@@ -160,7 +168,74 @@ public class MarketingContentSyncService {
         s.setCommentCount(metrics.commentCount());
         s.setShareCount(metrics.shareCount());
         s.setReachCount(metrics.reachCount());
-        snapshots.save(s);
+        MarketingContentMetricSnapshot savedSnapshot = snapshots.save(s);
+        publishViralIfThresholdMet(c, savedSnapshot, previousViews);
+    }
+
+    private void publishSyncFailureNotification(MarketingContent c, String errorCode, int failureCount) {
+        if (notificationEngine == null) {
+            return;
+        }
+        boolean authError = errorCode != null && (errorCode.contains("AUTH") || errorCode.contains("TOKEN")
+                || errorCode.contains("CREDENTIAL") || errorCode.contains("UNAUTHORIZED"));
+        var account = c.getMarketingSocialAccount();
+        if (authError && account != null) {
+            account.setConsecutiveSyncFailures(account.getConsecutiveSyncFailures() + 1);
+            account.setLastSyncErrorCode(errorCode);
+            notificationEngine.publish(new com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand(
+                    com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode.MARKETING_SOCIAL_ACCOUNT_AUTH_FAILED,
+                    null,
+                    account.getMarketingSocialAccountId().toString(),
+                    "MK10:" + account.getMarketingSocialAccountId() + ":" + errorCode,
+                    com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients.permissions("MARKETING_SOCIAL_ACCOUNT_READ"),
+                    Map.of("accountDisplayName", account.getDisplayName()),
+                    Map.of("marketingSocialAccountId", account.getMarketingSocialAccountId()),
+                    null));
+        } else if (failureCount == 3) {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("marketingContentId", c.getMarketingContentId());
+            if (account != null) {
+                payload.put("marketingSocialAccountId", account.getMarketingSocialAccountId());
+            }
+            notificationEngine.publish(new com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand(
+                    com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode.MARKETING_CONTENT_SYNC_FAILED,
+                    null,
+                    c.getMarketingContentId().toString(),
+                    "MK09:" + c.getMarketingContentId(),
+                    com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients.permissions("MARKETING_CONTENT_READ"),
+                    Map.of(
+                            "contentTitle", c.getTitle() != null ? c.getTitle() : "Nội dung",
+                            "failureCount", failureCount),
+                    payload,
+                    null));
+        }
+    }
+
+    private void publishViralIfThresholdMet(MarketingContent c, MarketingContentMetricSnapshot snap, long previousViews) {
+        if (notificationEngine == null || snap.getViewCount() < 1000) {
+            return;
+        }
+        long base = Math.max(previousViews, 1);
+        long growthPct = ((snap.getViewCount() - previousViews) * 100) / base;
+        if (growthPct < 50) {
+            return;
+        }
+        var recipients = com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients.permissions("MARKETING_CONTENT_READ");
+        notificationEngine.publish(new com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand(
+                com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode.MARKETING_CONTENT_VIRAL,
+                null,
+                c.getMarketingContentId().toString(),
+                "MK06:" + c.getMarketingContentId() + ":" + (snap.getViewCount() / 1000),
+                recipients,
+                Map.of(
+                        "contentTitle", c.getTitle() != null ? c.getTitle() : "Nội dung",
+                        "viewCountLabel", String.valueOf(snap.getViewCount()),
+                        "growthPercentLabel", growthPct + "%",
+                        "windowLabel", "24 giờ"),
+                Map.of(
+                        "marketingContentId", c.getMarketingContentId(),
+                        "metricSnapshotId", snap.getMarketingContentMetricSnapshotId()),
+                null));
     }
     public static LocalDateTime nextSync(LocalDateTime published,LocalDateTime now) {
         long days=Duration.between(published,now).toDays();

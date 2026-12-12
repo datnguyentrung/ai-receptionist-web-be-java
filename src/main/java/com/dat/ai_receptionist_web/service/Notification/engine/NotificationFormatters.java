@@ -25,6 +25,22 @@ public final class NotificationFormatters {
         };
     }
 
+    public static String formatDate(java.time.LocalDate date) {
+        return date != null ? date.format(DATE_FORMAT) : "";
+    }
+
+    public static String formatDateTime(java.time.LocalDateTime dt) {
+        return dt != null ? dt.format(TIME_FORMAT) + " · " + dt.format(DATE_FORMAT) : "";
+    }
+
+    public static String formatMoneyVnd(java.math.BigDecimal amount) {
+        if (amount == null) {
+            return "0đ";
+        }
+        return java.text.NumberFormat.getInstance(java.util.Locale.forLanguageTag("vi-VN"))
+                .format(amount) + "đ";
+    }
+
     public static String formatSession(ClassSession session) {
         if (session == null) {
             return "";

@@ -205,7 +205,10 @@ public class UserService {
     @Transactional
     public void delete(UUID id) {
         User user = find(id);
-        user.setStatus(UserStatus.DISABLED);
+        userRoleRepository.deleteAllById_UserId(id);
+        userPersonRepository.deleteAllByUser_UserId(id);
+        userRepository.delete(user);
+        userRepository.flush();
         if (authAccessStateCacheService != null) {
             authAccessStateCacheService.evictUserSessionsAfterCommit(id);
         }

@@ -1,0 +1,77 @@
+notifications:
+  LEAVE_REQUEST_APPROVED:
+    variants:
+      WITH_MAKEUP:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERSON
+        title: "Đơn xin nghỉ đã được phê duyệt"
+        body: "Đơn xin nghỉ buổi {{leaveLabel}} của {{studentName}} đã được duyệt. Lịch tập bù: {{makeupLabel}}."
+        requiredVariables:
+          - leaveLabel
+          - studentName
+          - makeupLabel
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - makeupClassSessionId
+            - status
+      WITHOUT_MAKEUP:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERSON
+        title: "Đơn xin nghỉ đã được phê duyệt"
+        body: "Đơn xin nghỉ buổi {{leaveLabel}} của {{studentName}} đã được duyệt. Không đăng ký tập bù (không hoàn lại 01 buổi tập)."
+        requiredVariables:
+          - leaveLabel
+          - studentName
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+
+  LEAVE_REQUEST_REJECTED:
+    variants:
+      WITH_NOTE:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERSON
+        title: "Đơn xin nghỉ không được phê duyệt"
+        body: "Đơn xin nghỉ buổi {{leaveLabel}} của {{studentName}} chưa được phê duyệt. Phản hồi: {{reviewNote}}"
+        requiredVariables:
+          - leaveLabel
+          - studentName
+          - reviewNote
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+          optional:
+            - makeupClassSessionId
+      WITHOUT_NOTE:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERSON
+        title: "Đơn xin nghỉ không được phê duyệt"
+        body: "Đơn xin nghỉ buổi {{leaveLabel}} của {{studentName}} chưa được phê duyệt. Lịch tập ban đầu của học viên được giữ nguyên."
+        requiredVariables:
+          - leaveLabel
+          - studentName
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+          optional:
+            - makeupClassSessionId

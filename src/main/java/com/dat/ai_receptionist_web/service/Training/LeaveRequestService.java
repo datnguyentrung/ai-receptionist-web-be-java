@@ -28,6 +28,9 @@ import com.dat.ai_receptionist_web.repository.Training.LeaveRequestRepository;
 import com.dat.ai_receptionist_web.repository.Training.SessionAttendanceRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentSessionBookingRepository;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
+import com.dat.ai_receptionist_web.service.Notification.engine.command.LeaveRequestApprovedCommand;
+import com.dat.ai_receptionist_web.service.Notification.engine.command.LeaveRequestRejectedCommand;
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
 import com.dat.ai_receptionist_web.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
@@ -61,7 +64,7 @@ public class LeaveRequestService {
     private final SessionAttendanceRepository attendanceRepository;
     private final UserRepository userRepository;
     private final CurrentAccessContextResolver accessContextResolver;
-    private final LeaveRequestNotificationService notificationService;
+    private final NotificationEngine notificationEngine;
 
     @Transactional(readOnly = true)
     public PageResponse<LeaveRequestDTO.SimpleResponse> list(LeaveRequestStatus status, Pageable pageable) {
@@ -267,7 +270,9 @@ public class LeaveRequestService {
         request.setReviewedByUser(currentUser());
         request.setReviewedAt(LocalDateTime.now());
         request.setReviewNote(note);
-        notificationService.notifyApproved(request);
+        if (request.getPerson() != null && request.getPerson().getPersonId() != null) {
+            notificationEngine.publish(LeaveRequestApprovedCommand.from(request));
+        }
         return mapper.toResponse(request);
     }
 
@@ -307,8 +312,9 @@ public class LeaveRequestService {
         request.setReviewedByUser(currentUser());
         request.setReviewedAt(LocalDateTime.now());
         request.setReviewNote(note);
-        if (status == LeaveRequestStatus.REJECTED) {
-            notificationService.notifyRejected(request);
+        if (status == LeaveRequestStatus.REJECTED
+                && request.getPerson() != null && request.getPerson().getPersonId() != null) {
+            notificationEngine.publish(LeaveRequestRejectedCommand.from(request));
         }
         return mapper.toResponse(request);
     }

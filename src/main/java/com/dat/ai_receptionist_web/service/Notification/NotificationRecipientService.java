@@ -1,5 +1,6 @@
 package com.dat.ai_receptionist_web.service.Notification;
 
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Core.UserPerson;
 import com.dat.ai_receptionist_web.domain.Notification.Notification;
@@ -7,6 +8,8 @@ import com.dat.ai_receptionist_web.domain.Notification.NotificationRecipient;
 import com.dat.ai_receptionist_web.domain.Security.User;
 import com.dat.ai_receptionist_web.dto.Notification.NotificationRecipientDTO;
 import com.dat.ai_receptionist_web.dto.PageResponse;
+import com.dat.ai_receptionist_web.enums.Core.TenantMembershipStatus;
+import com.dat.ai_receptionist_web.enums.Security.UserStatus;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.CoreErrorCode;
 import com.dat.ai_receptionist_web.error.code.GeneralErrorCode;
@@ -14,6 +17,7 @@ import com.dat.ai_receptionist_web.error.code.NotificationErrorCode;
 import com.dat.ai_receptionist_web.error.code.SecurityErrorCode;
 import com.dat.ai_receptionist_web.mapper.Notification.NotificationRecipientMapper;
 import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
+import com.dat.ai_receptionist_web.repository.Core.TenantMembershipRepository;
 import com.dat.ai_receptionist_web.repository.Core.UserPersonRepository;
 import com.dat.ai_receptionist_web.repository.Notification.NotificationRecipientRepository;
 import com.dat.ai_receptionist_web.repository.Notification.NotificationRepository;
@@ -46,6 +50,7 @@ public class NotificationRecipientService {
     private final UserRepository userRepository;
     private final PersonRepository personRepository;
     private final UserPersonRepository userPersonRepository;
+    private final TenantMembershipRepository tenantMembershipRepository;
     private final NotificationRecipientEligibilityPolicy eligibilityPolicy;
     private final CurrentAccessContextResolver currentAccessContextResolver;
 
@@ -76,12 +81,24 @@ public class NotificationRecipientService {
      */
     @Transactional
     public NotificationRecipientDTO.Response create(NotificationRecipientDTO.CreateRequest request) {
+        UUID tenantId = TenantContext.requireTenantId();
         Notification notification = notificationRepository.findById(request.notificationId())
                 .orElseThrow(() -> new ApiException(NotificationErrorCode.NOTIFICATION_NOT_FOUND));
+        if (notification.getTenantId() != null && !tenantId.equals(notification.getTenantId())) {
+            throw new ApiException(NotificationErrorCode.NOTIFICATION_NOT_FOUND);
+        }
         User recipientUser = userRepository.findById(request.recipientUserId())
                 .orElseThrow(() -> new ApiException(SecurityErrorCode.USER_NOT_FOUND));
+        if (recipientUser.getStatus() != UserStatus.ACTIVE
+                || !tenantMembershipRepository.existsByTenantIdAndUser_UserIdAndStatus(
+                tenantId, recipientUser.getUserId(), TenantMembershipStatus.ACTIVE)) {
+            throw notEligible(EligibilityResult.DENY);
+        }
         Person contextPerson = request.contextPersonId() == null ? null : personRepository.findById(request.contextPersonId())
                 .orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND));
+        if (contextPerson != null && contextPerson.getTenantId() != null && !tenantId.equals(contextPerson.getTenantId())) {
+            throw new ApiException(CoreErrorCode.PERSON_NOT_FOUND);
+        }
         UserPerson candidate = contextPerson == null ? null : userPersonRepository
                 .findByUser_UserIdAndPerson_PersonIdAndActiveTrue(recipientUser.getUserId(), contextPerson.getPersonId())
                 .orElse(null);
@@ -89,7 +106,7 @@ public class NotificationRecipientService {
                 notification,
                 recipientUser,
                 contextPerson,
-                TargetSource.DIRECT_USER,
+                contextPerson == null ? TargetSource.DIRECT_USER : TargetSource.PERSON,
                 candidate,
                 contextPerson == null ? EligibilityResult.ALLOW : eligibilityPolicy.decide(
                         new NotificationRecipientEligibilityPolicy.Request(
@@ -202,7 +219,13 @@ public class NotificationRecipientService {
      * Output: Trả về NotificationRecipient theo kết quả xử lý.
      */
     private NotificationRecipient find(UUID id) {
-        return repository.findById(id).orElseThrow(() -> new ApiException(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_FOUND));
+        NotificationRecipient entity = repository.findById(id)
+                .orElseThrow(() -> new ApiException(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_FOUND));
+        UUID tenantId = TenantContext.requireTenantId();
+        if (entity.getTenantId() != null && !tenantId.equals(entity.getTenantId())) {
+            throw new ApiException(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_FOUND);
+        }
+        return entity;
     }
 
     private void applyReadTransition(NotificationRecipient entity, boolean requestedRead) {

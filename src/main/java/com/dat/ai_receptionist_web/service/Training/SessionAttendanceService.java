@@ -29,6 +29,9 @@ import com.dat.ai_receptionist_web.repository.Training.SessionAttendanceQueryRep
 import com.dat.ai_receptionist_web.repository.Training.SessionAttendanceRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentRepository;
 import com.dat.ai_receptionist_web.service.Core.PersonCodePolicy;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
+import com.dat.ai_receptionist_web.service.Notification.engine.command.AttendanceEvaluationUpdatedCommand;
+import com.dat.ai_receptionist_web.service.Notification.engine.command.AttendanceRecordedCommand;
 import com.dat.ai_receptionist_web.service.Security.access.AccessContext;
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
 import com.dat.ai_receptionist_web.service.Training.access.SessionAttendanceAccessPolicy;
@@ -133,7 +136,7 @@ public class SessionAttendanceService {
     /**
      * Gọi thông báo khi ghi nhận điểm danh hoặc cập nhật đánh giá.
      */
-    private final AttendanceNotificationService attendanceNotificationService;
+    private final NotificationEngine notificationEngine;
 
     /**
      * Lấy danh sách bản ghi điểm danh theo bộ lọc, phân trang và phạm vi đọc của người dùng hiện tại.
@@ -302,7 +305,7 @@ public class SessionAttendanceService {
         entity.setNote(request.note());
         SessionAttendance saved = repository.save(entity);
         // Gọi dịch vụ thông báo sau khi lưu bản ghi.
-        attendanceNotificationService.notifyAttendanceRecorded(saved);
+        publishAttendanceRecorded(saved);
         return new CreatedAttendance(
                 saved,
                 context
@@ -331,8 +334,8 @@ public class SessionAttendanceService {
         );
         SessionAttendance saved = repository.save(entity);
         // Gọi cả hai loại thông báo sau khi lưu theo luồng cập nhật tổng quát.
-        attendanceNotificationService.notifyAttendanceRecorded(saved);
-        attendanceNotificationService.notifyEvaluationUpdated(saved);
+        publishAttendanceRecorded(saved);
+        publishEvaluationUpdated(saved);
         return mapper.toResponse(
                 saved,
                 allowedActions(
@@ -395,10 +398,10 @@ public class SessionAttendanceService {
         // Gọi thông báo cho các nhóm bản ghi đã được đánh dấu; việc lưu hàng loạt nằm phía sau.
         entities.stream()
                 .filter(entity -> attendanceChangedIds.contains(entity.getSessionAttendanceId()))
-                .forEach(attendanceNotificationService::notifyAttendanceRecorded);
+                .forEach(this::publishAttendanceRecorded);
         entities.stream()
                 .filter(entity -> evaluationChangedIds.contains(entity.getSessionAttendanceId()))
-                .forEach(attendanceNotificationService::notifyEvaluationUpdated);
+                .forEach(this::publishEvaluationUpdated);
         // Lưu toàn bộ entity và chuyển kết quả sang DTO theo quyền truy cập hiện tại.
         return repository.saveAll(entities).stream()
                 .map(this::toResponseForCurrentAccess)
@@ -428,7 +431,7 @@ public class SessionAttendanceService {
             entity.setCheckInTime(LocalDateTime.now());
         }
         SessionAttendance saved = repository.save(entity);
-        attendanceNotificationService.notifyAttendanceRecorded(saved);
+        publishAttendanceRecorded(saved);
         return toResponseForCurrentAccess(saved);
     }
 
@@ -603,7 +606,7 @@ public class SessionAttendanceService {
             );
             // Chỉ gọi thông báo nếu lần kiểm tra ban đầu chưa tìm thấy bản ghi.
             if (!alreadyCheckedIn) {
-                attendanceNotificationService.notifyAttendanceRecorded(attendance);
+                publishAttendanceRecorded(attendance);
             }
             return toResponseForCurrentAccess(attendance);
         }
@@ -622,9 +625,21 @@ public class SessionAttendanceService {
         );
         // Chỉ gọi thông báo nếu lần kiểm tra ban đầu chưa tìm thấy bản ghi.
         if (!alreadyCheckedIn) {
-            attendanceNotificationService.notifyAttendanceRecorded(attendance);
+            publishAttendanceRecorded(attendance);
         }
         return toResponseForCurrentAccess(attendance);
+    }
+
+    private void publishAttendanceRecorded(SessionAttendance attendance) {
+        if (attendance.getPerson() != null && attendance.getPerson().getPersonId() != null) {
+            notificationEngine.publish(AttendanceRecordedCommand.from(attendance));
+        }
+    }
+
+    private void publishEvaluationUpdated(SessionAttendance attendance) {
+        if (attendance.getPerson() != null && attendance.getPerson().getPersonId() != null) {
+            notificationEngine.publish(AttendanceEvaluationUpdatedCommand.from(attendance));
+        }
     }
 
     /**

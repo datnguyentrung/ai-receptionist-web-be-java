@@ -6,13 +6,16 @@ import com.dat.ai_receptionist_web.domain.Notification.Notification;
 import com.dat.ai_receptionist_web.domain.Notification.NotificationRecipient;
 import com.dat.ai_receptionist_web.domain.Security.User;
 import com.dat.ai_receptionist_web.dto.Notification.NotificationRecipientDTO;
+import com.dat.ai_receptionist_web.enums.Core.TenantMembershipStatus;
 import com.dat.ai_receptionist_web.enums.Security.RelationshipType;
+import com.dat.ai_receptionist_web.enums.Security.UserStatus;
 import com.dat.ai_receptionist_web.enums.Training.NotificationRecipientStatus;
 import com.dat.ai_receptionist_web.enums.Training.NotificationType;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.NotificationErrorCode;
 import com.dat.ai_receptionist_web.mapper.Notification.NotificationRecipientMapper;
 import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
+import com.dat.ai_receptionist_web.repository.Core.TenantMembershipRepository;
 import com.dat.ai_receptionist_web.repository.Core.UserPersonRepository;
 import com.dat.ai_receptionist_web.repository.Notification.NotificationRecipientRepository;
 import com.dat.ai_receptionist_web.repository.Notification.NotificationRepository;
@@ -37,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(com.dat.ai_receptionist_web.testing.TenantTestExtension.class)
 class NotificationRecipientServiceTest {
 
     private NotificationRecipientRepository repository;
@@ -44,6 +48,7 @@ class NotificationRecipientServiceTest {
     private UserRepository userRepository;
     private PersonRepository personRepository;
     private UserPersonRepository userPersonRepository;
+    private TenantMembershipRepository tenantMembershipRepository;
     private NotificationRecipientEligibilityPolicy eligibilityPolicy;
     private CurrentAccessContextResolver currentAccessContextResolver;
     private NotificationRecipientMapper mapper;
@@ -56,6 +61,7 @@ class NotificationRecipientServiceTest {
         userRepository = mock(UserRepository.class);
         personRepository = mock(PersonRepository.class);
         userPersonRepository = mock(UserPersonRepository.class);
+        tenantMembershipRepository = mock(TenantMembershipRepository.class);
         eligibilityPolicy = mock(NotificationRecipientEligibilityPolicy.class);
         currentAccessContextResolver = mock(CurrentAccessContextResolver.class);
         mapper = mock(NotificationRecipientMapper.class, CALLS_REAL_METHODS);
@@ -66,6 +72,7 @@ class NotificationRecipientServiceTest {
                 userRepository,
                 personRepository,
                 userPersonRepository,
+                tenantMembershipRepository,
                 eligibilityPolicy,
                 currentAccessContextResolver);
     }
@@ -75,9 +82,11 @@ class NotificationRecipientServiceTest {
         UUID notificationId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
         Notification notification = notification(notificationId);
-        User user = User.builder().userId(userId).build();
+        User user = User.builder().userId(userId).status(UserStatus.ACTIVE).build();
         when(notificationRepository.findById(notificationId)).thenReturn(Optional.of(notification));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(tenantMembershipRepository.existsByTenantIdAndUser_UserIdAndStatus(
+                any(), eq(userId), eq(TenantMembershipStatus.ACTIVE))).thenReturn(true);
         when(repository.save(any(NotificationRecipient.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         service.create(new NotificationRecipientDTO.CreateRequest(notificationId, userId, null));
@@ -100,7 +109,7 @@ class NotificationRecipientServiceTest {
         UUID userId = UUID.randomUUID();
         UUID personId = UUID.randomUUID();
         Notification notification = notification(notificationId);
-        User user = User.builder().userId(userId).build();
+        User user = User.builder().userId(userId).status(UserStatus.ACTIVE).build();
         Person person = Person.builder().personId(personId).build();
         UserPerson userPerson = UserPerson.builder()
                 .user(user)
@@ -110,6 +119,8 @@ class NotificationRecipientServiceTest {
                 .build();
         when(notificationRepository.findById(notificationId)).thenReturn(Optional.of(notification));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(tenantMembershipRepository.existsByTenantIdAndUser_UserIdAndStatus(
+                any(), eq(userId), eq(TenantMembershipStatus.ACTIVE))).thenReturn(true);
         when(personRepository.findById(personId)).thenReturn(Optional.of(person));
         when(userPersonRepository.findByUser_UserIdAndPerson_PersonIdAndActiveTrue(userId, personId))
                 .thenReturn(Optional.of(userPerson));

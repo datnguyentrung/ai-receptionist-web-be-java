@@ -9,12 +9,23 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public interface TenantMembershipRepository extends JpaRepository<TenantMembership, UUID> {
     Optional<TenantMembership> findByTenantIdAndUser_UserId(UUID tenantId, UUID userId);
 
     boolean existsByTenantIdAndUser_UserIdAndStatus(UUID tenantId, UUID userId, TenantMembershipStatus status);
+
+    @Query("""
+            select distinct tm.user.userId
+            from TenantMembership tm
+            where tm.tenantId = :tenantId
+              and tm.user.userId in :userIds
+              and tm.status = com.dat.ai_receptionist_web.enums.Core.TenantMembershipStatus.ACTIVE
+              and tm.user.status = com.dat.ai_receptionist_web.enums.Security.UserStatus.ACTIVE
+            """)
+    Set<UUID> findActiveUserIdsInTenant(@Param("tenantId") UUID tenantId, @Param("userIds") Set<UUID> userIds);
 
     @Query("""
             select tm

@@ -3,13 +3,12 @@ package com.dat.ai_receptionist_web.service.Iot;
 import com.dat.ai_receptionist_web.domain.Iot.DeviceEvent;
 import com.dat.ai_receptionist_web.domain.Iot.ManagedDevice;
 import com.dat.ai_receptionist_web.dto.Iot.DeviceDTO;
-import com.dat.ai_receptionist_web.dto.Notification.NotificationDTO;
-import com.dat.ai_receptionist_web.enums.Training.NotificationType;
 import com.dat.ai_receptionist_web.repository.Iot.DeviceEventRepository;
 import com.dat.ai_receptionist_web.repository.Iot.ManagedDeviceRepository;
 import com.dat.ai_receptionist_web.repository.Notification.NotificationRepository;
 import com.dat.ai_receptionist_web.repository.Notification.NotificationRecipientRepository;
-import com.dat.ai_receptionist_web.service.Notification.NotificationService;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
+import com.dat.ai_receptionist_web.service.Notification.engine.command.DeviceAlertCommand;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -32,7 +31,7 @@ public class DeviceService {
     private final ManagedDeviceRepository devices;
     private final DeviceEventRepository events;
     private final PasswordEncoder encoder;
-    private final NotificationService notifications;
+    private final NotificationEngine notificationEngine;
     private final NotificationRepository notificationRepository;
     private final NotificationRecipientRepository notificationRecipientRepository;
     private final ObjectMapper objectMapper;
@@ -283,7 +282,7 @@ public class DeviceService {
     private void revokeInternal(ManagedDevice d, String message) { d.setCredentialHash(null); d.setCredentialRevokedAt(LocalDateTime.now()); event(d, "AUTH", "REVOKED", "WARNING", null, message); }
     private void touchGateway(ManagedDevice d) { if (d.getFogGatewayId() != null) devices.findById(d.getFogGatewayId()).ifPresent(g -> g.setRegistryVersion(g.getRegistryVersion() + 1)); if ("FOG_GATEWAY".equals(d.getDeviceType())) d.setRegistryVersion(d.getRegistryVersion() + 1); }
     private void touchGatewayById(UUID id) { if (id != null) devices.findById(id).ifPresent(g -> g.setRegistryVersion(g.getRegistryVersion() + 1)); }
-    private void event(ManagedDevice d, String kind, String code, String severity, String status, String message) { DeviceEvent e = events.save(DeviceEvent.builder().deviceId(d.getDeviceId()).eventKind(kind).eventCode(code).severity(severity).alertStatus(status).message(message).details("{}").occurredAt(LocalDateTime.now()).build()); if ("ALERT".equals(kind)) notifications.create(new NotificationDTO.CreateRequest("Cảnh báo thiết bị: " + d.getDisplayName(), message, NotificationType.DEVICE_ALERT, "DEVICE_ALERT", e.getDeviceEventId().toString(), "{\"deviceCode\":\"" + d.getDeviceCode() + "\"}", null, null, Set.of("SUPER_ADMIN", "SYSTEM_ADMIN"))); }
+    private void event(ManagedDevice d, String kind, String code, String severity, String status, String message) { DeviceEvent e = events.save(DeviceEvent.builder().deviceId(d.getDeviceId()).eventKind(kind).eventCode(code).severity(severity).alertStatus(status).message(message).details("{}").occurredAt(LocalDateTime.now()).build()); if ("ALERT".equals(kind)) notificationEngine.publish(DeviceAlertCommand.of(d, e, message)); }
     private void autoResolve(DeviceEvent e) { e.setAlertStatus("RESOLVED"); e.setResolvedAt(LocalDateTime.now()); e.setResolutionNote("AUTO_RECOVERED"); }
     private boolean expired(ManagedDevice d) { return d.getProvisioningTokenHash() == null || d.getProvisioningExpiresAt() == null || !d.getProvisioningExpiresAt().isAfter(LocalDateTime.now()); }
     private ManagedDevice get(UUID id) { return devices.findById(id).orElseThrow(() -> new NoSuchElementException("Device not found")); }

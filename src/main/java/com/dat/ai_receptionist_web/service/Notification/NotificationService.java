@@ -1,4 +1,5 @@
 package com.dat.ai_receptionist_web.service.Notification;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Core.UserPerson;
 import com.dat.ai_receptionist_web.domain.Notification.*;
 import com.dat.ai_receptionist_web.domain.Security.User;
@@ -7,6 +8,7 @@ import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.NotificationErrorCode;
 import com.dat.ai_receptionist_web.mapper.Notification.NotificationMapper;
+import com.dat.ai_receptionist_web.repository.Core.TenantMembershipRepository;
 import com.dat.ai_receptionist_web.repository.Notification.*;
 import com.dat.ai_receptionist_web.repository.Core.UserPersonRepository;
 import com.dat.ai_receptionist_web.repository.Security.UserRepository;
@@ -27,6 +29,7 @@ public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
     private final UserPersonRepository userPersonRepository;
+    private final TenantMembershipRepository tenantMembershipRepository;
     private final NotificationRecipientService recipientService;
     private final NotificationRecipientEligibilityPolicy eligibilityPolicy;
     private final NotificationDeliveryService deliveryService;
@@ -60,9 +63,26 @@ public class NotificationService {
      */
     @Transactional
     public NotificationDTO.Response create(NotificationDTO.CreateRequest request) {
+        return createInternal(request, true)
+                .orElseThrow(() -> new ApiException(NotificationErrorCode.NOTIFICATION_RECIPIENT_REQUIRED));
+    }
+
+    /**
+     * Tác dụng: Tạo thông báo nếu có ít nhất một người nhận hợp lệ, bỏ qua âm thầm nếu không có.
+     */
+    @Transactional
+    public Optional<NotificationDTO.Response> createIfHasRecipients(NotificationDTO.CreateRequest request) {
+        return createInternal(request, false);
+    }
+
+    private Optional<NotificationDTO.Response> createInternal(NotificationDTO.CreateRequest request,
+                                                              boolean requireRecipients) {
         List<ResolvedTarget> targets = resolveTargets(request);
         if (targets.isEmpty()) {
-            throw new ApiException(NotificationErrorCode.NOTIFICATION_RECIPIENT_REQUIRED);
+            if (requireRecipients) {
+                throw new ApiException(NotificationErrorCode.NOTIFICATION_RECIPIENT_REQUIRED);
+            }
+            return Optional.empty();
         }
         Map<UUID, User> users = indexUsers(targets.stream()
                 .map(target -> target.target().recipientUserId())
@@ -90,7 +110,7 @@ public class NotificationService {
             log.info("[NOTIFICATION_TRACE] Starting delivery notificationId={}", notification.getNotificationId());
             deliveryService.deliver(notification.getNotificationId());
         });
-        return notificationMapper.toResponse(notification.getNotificationId(), recipients.size());
+        return Optional.of(notificationMapper.toResponse(notification.getNotificationId(), recipients.size()));
     }
 
     /**
@@ -121,25 +141,46 @@ public class NotificationService {
      * Output: Trả về Set<UUID> theo kết quả xử lý.
      */
     private List<ResolvedTarget> resolveTargets(NotificationDTO.CreateRequest request) {
+        UUID tenantId = TenantContext.requireTenantId();
         Map<TargetKey, ResolvedTarget> targets = new LinkedHashMap<>();
-        safe(request.recipientUserIds()).forEach(userId -> addTarget(targets,
-                new ResolvedTarget(new ResolvedRecipientTarget(userId, null, TargetSource.DIRECT_USER, AudienceContext.ACCOUNT), null)));
-        java.util.UUID tenantId = com.dat.ai_receptionist_web.context.TenantContext.requireTenantId();
-        safe(request.recipientRoleCodes()).stream()
-                .map(code -> code.trim().toUpperCase(Locale.ROOT))
-                .forEach(roleCode -> userRepository.findUserIdsByRoleCode(tenantId, roleCode).forEach(userId -> addTarget(targets,
-                        new ResolvedTarget(new ResolvedRecipientTarget(userId, null, TargetSource.ROLE, AudienceContext.ACCOUNT), null))));
-        resolvePersonTargets(request, targets);
+
+        Set<UUID> directUserIds = safe(request.recipientUserIds());
+        if (!directUserIds.isEmpty()) {
+            Set<UUID> activeTenantUserIds = tenantMembershipRepository.findActiveUserIdsInTenant(tenantId, directUserIds);
+            if (!activeTenantUserIds.containsAll(directUserIds)) {
+                throw NotificationRecipientService.notEligible(
+                        NotificationRecipientEligibilityPolicy.EligibilityResult.DENY);
+            }
+            directUserIds.forEach(userId -> addTarget(targets,
+                    new ResolvedTarget(new ResolvedRecipientTarget(userId, null, TargetSource.DIRECT_USER, AudienceContext.ACCOUNT), null)));
+        }
+
+        Set<String> roleCodes = safe(request.recipientRoleCodes());
+        if (!roleCodes.isEmpty()) {
+            Set<UUID> roleUserIds = new LinkedHashSet<>();
+            roleCodes.stream()
+                    .map(code -> code.trim().toUpperCase(Locale.ROOT))
+                    .forEach(roleCode -> roleUserIds.addAll(userRepository.findUserIdsByRoleCode(tenantId, roleCode)));
+            if (!roleUserIds.isEmpty()) {
+                Set<UUID> activeRoleUserIds = tenantMembershipRepository.findActiveUserIdsInTenant(tenantId, roleUserIds);
+                roleUserIds.stream()
+                        .filter(activeRoleUserIds::contains)
+                        .forEach(userId -> addTarget(targets,
+                                new ResolvedTarget(new ResolvedRecipientTarget(userId, null, TargetSource.ROLE, AudienceContext.ACCOUNT), null)));
+            }
+        }
+        resolvePersonTargets(request, tenantId, targets);
         return List.copyOf(targets.values());
     }
 
     private void resolvePersonTargets(NotificationDTO.CreateRequest request,
+                                      UUID tenantId,
                                       Map<TargetKey, ResolvedTarget> targets) {
         Set<UUID> personIds = safe(request.recipientPersonIds());
         if (personIds.isEmpty()) {
             return;
         }
-        List<UserPerson> candidates = userPersonRepository.findActiveByPersonIds(personIds);
+        List<UserPerson> candidates = userPersonRepository.findActiveByPersonIdsAndTenantId(personIds, tenantId);
         for (UserPerson candidate : candidates) {
             EligibilityResult result = eligibilityPolicy.decide(new NotificationRecipientEligibilityPolicy.Request(
                     request.type(),
@@ -149,8 +190,11 @@ public class NotificationService {
                     candidate.getRelationshipType(),
                     candidate,
                     AudienceContext.PERSON));
-            if (result != EligibilityResult.ALLOW) {
+            if (result == EligibilityResult.UNSUPPORTED) {
                 throw NotificationRecipientService.notEligible(result);
+            }
+            if (result == EligibilityResult.DENY) {
+                continue;
             }
             addTarget(targets, new ResolvedTarget(
                     new ResolvedRecipientTarget(
@@ -159,9 +203,6 @@ public class NotificationService {
                             TargetSource.PERSON,
                             AudienceContext.PERSON),
                     candidate));
-        }
-        if (candidates.isEmpty()) {
-            throw NotificationRecipientService.notEligible(EligibilityResult.UNSUPPORTED);
         }
     }
 
@@ -191,8 +232,13 @@ public class NotificationService {
      * Output: Trả về Notification theo kết quả xử lý.
      */
     private Notification find(UUID id) {
-        return notificationRepository.findById(id)
+        Notification notification = notificationRepository.findById(id)
                 .orElseThrow(() -> new ApiException(NotificationErrorCode.NOTIFICATION_NOT_FOUND));
+        UUID tenantId = TenantContext.requireTenantId();
+        if (notification.getTenantId() != null && !tenantId.equals(notification.getTenantId())) {
+            throw new ApiException(NotificationErrorCode.NOTIFICATION_NOT_FOUND);
+        }
+        return notification;
     }
 
     private record TargetKey(UUID recipientUserId, UUID contextPersonId) {

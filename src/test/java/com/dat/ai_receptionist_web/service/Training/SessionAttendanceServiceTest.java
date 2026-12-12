@@ -14,6 +14,7 @@ import com.dat.ai_receptionist_web.repository.Training.SessionAttendanceReposito
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentRepository;
 import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
 import com.dat.ai_receptionist_web.service.Core.PersonCodePolicy;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
 import com.dat.ai_receptionist_web.service.Security.access.AccessContext;
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
 import com.dat.ai_receptionist_web.service.Training.access.SessionAttendanceAccessPolicy;
@@ -64,7 +65,7 @@ class SessionAttendanceServiceTest {
             accessPolicy,
             mock(AttendanceCommandService.class),
             new ObjectMapper(),
-            mock(AttendanceNotificationService.class)
+            mock(NotificationEngine.class)
     );
 
     @BeforeEach

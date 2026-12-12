@@ -49,7 +49,12 @@ public final class LeadDTO {
         com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource,
         UUID marketingContentId, @Size(max=2048) String referralJourneyToken
     ) {}
-    public record TbotReceipt(UUID leadId, com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel intakeChannel) {}
+    public record TbotReceipt(UUID leadId, com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel intakeChannel,
+        String status, String message, String code) {
+        public TbotReceipt(UUID leadId, com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel intakeChannel) {
+            this(leadId, intakeChannel, "REGISTERED", "Thông tin ghi danh đã được ghi nhận.", "LEAD_REGISTERED");
+        }
+    }
 
     public record UpdateRequest(
             @NotBlank @Size(max = 100) String fullName,

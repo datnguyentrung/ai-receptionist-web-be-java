@@ -1,0 +1,63 @@
+notifications:
+  ATTENDANCE_RECORDED:
+    type: ATTENDANCE
+    referenceType: SESSION_ATTENDANCE
+    recipientStrategy: PERSON
+    title: "Điểm danh đã được cập nhật"
+    body: "{{studentName}} đã được ghi nhận: {{statusLabel}}."
+    requiredVariables:
+      - studentName
+      - statusLabel
+    payload:
+      required:
+        - event
+        - personId
+        - classSessionId
+        - attendanceStatus
+
+  ATTENDANCE_EVALUATION_UPDATED:
+    type: ATTENDANCE
+    referenceType: SESSION_ATTENDANCE
+    recipientStrategy: PERSON
+    title: "Đánh giá buổi học mới"
+    body: "Giáo viên đã cập nhật đánh giá buổi học cho {{studentName}}."
+    requiredVariables:
+      - studentName
+    payload:
+      required:
+        - event
+        - personId
+        - classSessionId
+      optional:
+        - attendanceStatus
+
+  FACE_CHECK_IN_SUCCEEDED:
+    variants:
+      STUDENT:
+        type: ATTENDANCE
+        referenceType: SESSION_ATTENDANCE
+        recipientStrategy: PERSON
+        title: "Điểm danh khuôn mặt thành công"
+        body: "{{personName}} đã điểm danh bằng khuôn mặt."
+        requiredVariables:
+          - personName
+        payload:
+          required:
+            - event
+            - personId
+            - classSessionId
+          optional:
+            - attendanceStatus
+      COACH:
+        type: COACH_TIMESHEET
+        referenceType: COACH_TIMESHEET
+        recipientStrategy: PERSON
+        title: "Điểm danh khuôn mặt thành công"
+        body: "{{personName}} đã điểm danh bằng khuôn mặt."
+        requiredVariables:
+          - personName
+        payload:
+          required:
+            - event
+            - personId
+            - classSessionId

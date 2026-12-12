@@ -1,0 +1,9 @@
+notifications:
+  COURSE_SCHEDULE_CHANGED:
+    type: CLASS_SCHEDULE
+    referenceType: COURSE_SCHEDULE_CHANGE
+    recipientStrategy: ROLE
+    title: "Lịch học thay đổi"
+    body: "Đổi lịch khóa học làm hủy buổi học liên quan đến đơn xin nghỉ."
+    payload:
+      mode: ARRAY

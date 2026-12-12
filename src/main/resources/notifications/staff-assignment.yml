@@ -1,0 +1,109 @@
+# TaekLink – Định nghĩa Notification (đề xuất Final Proposal).
+# Ghi chú nghiệp vụ là comment, không phải thuộc tính YAML runtime.
+# USER/PERMISSION và Type/Reference mới cần được BE-Java đối chiếu và tích hợp.
+notifications:
+
+  # ST01 | P0 | Event phân công mới hợp lệ; người được giao. Phân công PENDING chỉ thông báo nếu nghiệp vụ đã xác nhận giao nhiệm vụ.
+  STAFF_ASSIGNMENT_CREATED:
+    type: STAFF_ASSIGNMENT
+    referenceType: COURSE_STAFF_ASSIGNMENT
+    recipientStrategy: PERSON
+    title: "Bạn được phân công lớp mới"
+    body: "Bạn được phân công phụ trách {{courseName}} với vai trò {{assignmentLabel}}, từ ngày {{startDateLabel}}."
+    requiredVariables:
+      - courseName
+      - assignmentLabel
+      - startDateLabel
+    payload:
+      required:
+        - event
+        - courseStaffAssignmentId
+        - personId
+      optional:
+        - courseScheduleId
+
+  # ST02 | P0 | Event thay đổi có ý nghĩa; nhân sự cũ/mới liên quan, đúng quyền. UPDATED là variant, không phải Enum.
+  STAFF_ASSIGNMENT_CHANGED:
+    variants:
+      UPDATED:
+        type: STAFF_ASSIGNMENT
+        referenceType: COURSE_STAFF_ASSIGNMENT
+        recipientStrategy: PERSON
+        title: "Phân công lớp đã thay đổi"
+        body: "Phân công của bạn tại {{courseName}} đã được cập nhật. Vui lòng kiểm tra lịch dạy."
+        requiredVariables:
+          - courseName
+        payload:
+          required:
+            - event
+            - courseStaffAssignmentId
+            - personId
+          optional:
+            - courseScheduleId
+            - assignmentStatus
+      ENDED:
+        type: STAFF_ASSIGNMENT
+        referenceType: COURSE_STAFF_ASSIGNMENT
+        recipientStrategy: PERSON
+        title: "Phân công lớp đã kết thúc"
+        body: "Phân công của bạn tại {{courseName}} đã kết thúc."
+        requiredVariables:
+          - courseName
+        payload:
+          required:
+            - event
+            - courseStaffAssignmentId
+            - personId
+          optional:
+            - courseScheduleId
+            - assignmentStatus
+      CANCELLED:
+        type: STAFF_ASSIGNMENT
+        referenceType: COURSE_STAFF_ASSIGNMENT
+        recipientStrategy: PERSON
+        title: "Phân công lớp đã bị hủy"
+        body: "Phân công của bạn tại {{courseName}} đã bị hủy."
+        requiredVariables:
+          - courseName
+        payload:
+          required:
+            - event
+            - courseStaffAssignmentId
+            - personId
+          optional:
+            - courseScheduleId
+            - assignmentStatus
+      SUSPENDED:
+        type: STAFF_ASSIGNMENT
+        referenceType: COURSE_STAFF_ASSIGNMENT
+        recipientStrategy: PERSON
+        title: "Phân công lớp tạm dừng"
+        body: "Phân công của bạn tại {{courseName}} đã được tạm dừng."
+        requiredVariables:
+          - courseName
+        payload:
+          required:
+            - event
+            - courseStaffAssignmentId
+            - personId
+          optional:
+            - courseScheduleId
+            - assignmentStatus
+
+  # ST03 | P1 | Job: trước 1 ngày (đề xuất), phân công còn hợp lệ; một lần theo phân công/mốc.
+  STAFF_ASSIGNMENT_STARTING_SOON:
+    type: STAFF_ASSIGNMENT
+    referenceType: COURSE_STAFF_ASSIGNMENT
+    recipientStrategy: PERSON
+    title: "Phân công sắp có hiệu lực"
+    body: "Phân công của bạn tại {{courseName}} bắt đầu từ ngày {{startDateLabel}}."
+    requiredVariables:
+      - courseName
+      - startDateLabel
+    payload:
+      required:
+        - event
+        - courseStaffAssignmentId
+        - personId
+      optional:
+        - courseScheduleId

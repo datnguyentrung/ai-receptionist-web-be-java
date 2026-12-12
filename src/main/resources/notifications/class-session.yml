@@ -1,0 +1,233 @@
+# TaekLink – Định nghĩa Notification (đề xuất Final Proposal).
+# Ghi chú nghiệp vụ là comment, không phải thuộc tính YAML runtime.
+# USER/PERMISSION và Type/Reference mới cần được BE-Java đối chiếu và tích hợp.
+notifications:
+
+  # TR01 | P1 | Job: trước giờ bắt đầu 60 phút, Tenant cấu hình/tắt. HV và Guardian hợp lệ; lịch/booking còn hiệu lực, loại trừ nghỉ đã duyệt và buổi hủy/hoãn. Buổi bù dùng TR05; chống trùng theo session/person/mốc.
+  CLASS_SESSION_STARTING_SOON:
+    type: CLASS_SCHEDULE
+    referenceType: CLASS_SESSION
+    recipientStrategy: PERSON
+    title: "Sắp đến giờ tập luyện"
+    body: "{{studentName}} có buổi tập lúc {{startTime}}, ngày {{sessionDate}} tại {{locationLabel}}."
+    requiredVariables:
+      - studentName
+      - startTime
+      - sessionDate
+      - locationLabel
+    payload:
+      required:
+        - event
+        - personId
+        - classSessionId
+      optional:
+        - branchId
+        - courseId
+        - studentEnrollmentId
+
+  # TR02 | P1 | Job: trước giờ kết thúc 15 phút, Tenant cấu hình/tắt. Chỉ Guardian; học viên đã check-in hợp lệ, loại trừ EARLY_LEAVE đã duyệt và buổi không còn hiệu lực. Không khẳng định học viên đã rời lớp. Một lần/session/person.
+  CLASS_SESSION_ENDING_SOON:
+    type: CLASS_SCHEDULE
+    referenceType: CLASS_SESSION
+    recipientStrategy: PERSON
+    title: "Buổi học sắp kết thúc"
+    body: "Buổi tập của {{studentName}} dự kiến kết thúc lúc {{endTime}} tại {{locationLabel}}. Phụ huynh vui lòng chuẩn bị\
+      \ đón học viên."
+    requiredVariables:
+      - studentName
+      - endTime
+      - locationLabel
+    payload:
+      required:
+        - event
+        - personId
+        - classSessionId
+      optional:
+        - branchId
+        - courseId
+
+  # TR03 | P0 | Event sau commit, HV/PH/nhân sự liên quan. RESTORED và ENDED_EARLY là variant ngữ nghĩa, không phải SessionStatus mới; chỉ phát khi nghiệp vụ hỗ trợ và xác nhận thực tế. Không suy diễn từ TERMINATED. Dedup theo phiên bản thay đổi.
+  CLASS_SESSION_STATUS_CHANGED:
+    variants:
+      CANCELLED:
+        type: CLASS_SCHEDULE
+        referenceType: CLASS_SESSION
+        recipientStrategy: PERSON
+        title: "Buổi học đã được hủy"
+        body: "Buổi tập {{courseName}} lúc {{startTime}}, ngày {{sessionDate}} đã được hủy. Vui lòng kiểm tra lịch học."
+        requiredVariables:
+          - courseName
+          - startTime
+          - sessionDate
+        payload:
+          required:
+            - event
+            - classSessionId
+            - sessionStatus
+          optional:
+            - personId
+            - courseId
+            - branchId
+      POSTPONED:
+        type: CLASS_SCHEDULE
+        referenceType: CLASS_SESSION
+        recipientStrategy: PERSON
+        title: "Buổi học đã được hoãn"
+        body: "Buổi tập {{courseName}} ngày {{sessionDate}} đã được hoãn. Vui lòng theo dõi lịch cập nhật."
+        requiredVariables:
+          - courseName
+          - sessionDate
+        payload:
+          required:
+            - event
+            - classSessionId
+            - sessionStatus
+          optional:
+            - personId
+            - courseId
+            - branchId
+      RESTORED:
+        type: CLASS_SCHEDULE
+        referenceType: CLASS_SESSION
+        recipientStrategy: PERSON
+        title: "Buổi học được khôi phục"
+        body: "Buổi tập {{courseName}} lúc {{startTime}}, ngày {{sessionDate}} được khôi phục."
+        requiredVariables:
+          - courseName
+          - startTime
+          - sessionDate
+        payload:
+          required:
+            - event
+            - classSessionId
+            - sessionStatus
+          optional:
+            - personId
+            - courseId
+            - branchId
+      ENDED_EARLY:
+        type: CLASS_SCHEDULE
+        referenceType: CLASS_SESSION
+        recipientStrategy: PERSON
+        title: "Buổi học kết thúc sớm"
+        body: "Buổi tập {{courseName}} ngày {{sessionDate}} đã được xác nhận kết thúc sớm lúc {{endTime}}. Vui lòng kiểm tra\
+          \ lịch."
+        requiredVariables:
+          - courseName
+          - sessionDate
+          - endTime
+        payload:
+          required:
+            - event
+            - classSessionId
+            - sessionStatus
+          optional:
+            - personId
+            - courseId
+            - branchId
+
+  # TR04 | P0 | Event khi thay đổi giờ/địa điểm thực chất; HV/PH/NS bị ảnh hưởng. Một thông báo cho mỗi thay đổi; không gửi trên update không đổi dữ liệu.
+  CLASS_SESSION_DETAILS_CHANGED:
+    variants:
+      TIME_CHANGED:
+        type: CLASS_SCHEDULE
+        referenceType: CLASS_SESSION
+        recipientStrategy: PERSON
+        title: "Giờ học đã thay đổi"
+        body: "Buổi {{courseName}} ngày {{sessionDate}} đổi từ {{oldTimeLabel}} sang {{newTimeLabel}}."
+        requiredVariables:
+          - courseName
+          - sessionDate
+          - oldTimeLabel
+          - newTimeLabel
+        payload:
+          required:
+            - event
+            - classSessionId
+          optional:
+            - personId
+            - courseId
+            - branchId
+      LOCATION_CHANGED:
+        type: CLASS_SCHEDULE
+        referenceType: CLASS_SESSION
+        recipientStrategy: PERSON
+        title: "Địa điểm học đã thay đổi"
+        body: "Buổi {{courseName}} ngày {{sessionDate}} chuyển từ {{oldLocationLabel}} sang {{newLocationLabel}}."
+        requiredVariables:
+          - courseName
+          - sessionDate
+          - oldLocationLabel
+          - newLocationLabel
+        payload:
+          required:
+            - event
+            - classSessionId
+          optional:
+            - personId
+            - courseId
+            - branchId
+      TIME_AND_LOCATION_CHANGED:
+        type: CLASS_SCHEDULE
+        referenceType: CLASS_SESSION
+        recipientStrategy: PERSON
+        title: "Lịch và địa điểm học đã thay đổi"
+        body: "Buổi {{courseName}} ngày {{sessionDate}} chuyển sang {{newTimeLabel}} tại {{newLocationLabel}} (trước đây: {{oldTimeLabel}},\
+          \ {{oldLocationLabel}})."
+        requiredVariables:
+          - courseName
+          - sessionDate
+          - newTimeLabel
+          - newLocationLabel
+          - oldTimeLabel
+          - oldLocationLabel
+        payload:
+          required:
+            - event
+            - classSessionId
+          optional:
+            - personId
+            - courseId
+            - branchId
+
+  # TR05 | P1 | Job: trước 60 phút (đề xuất); booking MAKEUP còn hợp lệ. HV/PH. Dùng thay TR01, chống trùng theo cùng session/person/mốc.
+  MAKEUP_SESSION_STARTING_SOON:
+    type: CLASS_SCHEDULE
+    referenceType: CLASS_SESSION
+    recipientStrategy: PERSON
+    title: "Sắp đến buổi tập bù"
+    body: "{{studentName}} có buổi tập bù lúc {{startTime}}, ngày {{sessionDate}} tại {{locationLabel}}."
+    requiredVariables:
+      - studentName
+      - startTime
+      - sessionDate
+      - locationLabel
+    payload:
+      required:
+        - event
+        - personId
+        - classSessionId
+      optional:
+        - studentSessionBookingId
+        - leaveRequestId
+        - branchId
+
+  # TR06 | P2 | Job: Chủ nhật 20:00 (đề xuất) cho tuần kế tiếp, chỉ User đã bật; dùng lịch/booking thực tế. Một lần/person/kỳ.
+  WEEKLY_TRAINING_SCHEDULE:
+    type: CLASS_SCHEDULE
+    referenceType: TRAINING_SCHEDULE
+    recipientStrategy: PERSON
+    title: "Lịch tập luyện tuần mới"
+    body: "{{studentName}} có {{sessionCount}} buổi tập từ ngày {{periodStartLabel}} đến {{periodEndLabel}}. Xem lịch để chuẩn\
+      \ bị."
+    requiredVariables:
+      - studentName
+      - sessionCount
+      - periodStartLabel
+      - periodEndLabel
+    payload:
+      required:
+        - event
+        - personId
+        - periodStart
+        - periodEnd

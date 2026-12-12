@@ -1,12 +1,78 @@
+# TaekLink – Định nghĩa Notification (đề xuất Final Proposal).
+# Ghi chú nghiệp vụ là comment, không phải thuộc tính YAML runtime.
+# USER/PERMISSION và Type/Reference mới cần được BE-Java đối chiếu và tích hợp.
 notifications:
+
+  # LR01 | P0 | Event tạo đơn PENDING. LEAVE_REQUEST_REVIEW đúng phạm vi; EARLY_LEAVE thêm HLV phụ trách qua resolver kết hợp. Không broadcast toàn Tenant.
+  LEAVE_REQUEST_SUBMITTED:
+    variants:
+      LEAVE:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERMISSION
+        title: "Có đơn xin nghỉ mới"
+        body: "Có đơn xin nghỉ buổi {{leaveLabel}} của {{studentName}}. Vui lòng kiểm tra và xử lý."
+        requiredVariables:
+          - leaveLabel
+          - studentName
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+          optional:
+            - purpose
+            - makeupClassSessionId
+      EARLY_LEAVE:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERMISSION
+        title: "Có yêu cầu xin về sớm"
+        body: "{{studentName}} có yêu cầu xin về sớm trong buổi {{leaveLabel}}. Vui lòng kiểm tra và xử lý."
+        requiredVariables:
+          - studentName
+          - leaveLabel
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+          optional:
+            - purpose
+            - makeupClassSessionId
+      MAKEUP:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERMISSION
+        title: "Có yêu cầu đăng ký học bù"
+        body: "{{studentName}} có yêu cầu đăng ký buổi học bù {{makeupLabel}}. Vui lòng kiểm tra và xử lý."
+        requiredVariables:
+          - studentName
+          - makeupLabel
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+          optional:
+            - purpose
+            - makeupClassSessionId
+
+  # LR02 | P0 | Event sau commit; HV/PH, HLV/NS liên quan khi cần. Giữ variant cũ; WITH_FORFEIT chỉ khi nghiệp vụ xác nhận mất buổi, không chỉ acceptForfeit. EARLY_LEAVE/MAKEUP dùng variant riêng.
   LEAVE_REQUEST_APPROVED:
     variants:
       WITH_MAKEUP:
         type: CLASS_SCHEDULE
         referenceType: LEAVE_REQUEST
         recipientStrategy: PERSON
-        title: "Đơn xin nghỉ đã được phê duyệt"
-        body: "Đơn xin nghỉ buổi {{leaveLabel}} của {{studentName}} đã được duyệt. Lịch tập bù: {{makeupLabel}}."
+        title: Đơn xin nghỉ đã được phê duyệt
+        body: 'Đơn xin nghỉ buổi {{leaveLabel}} của {{studentName}} đã được duyệt. Lịch tập bù: {{makeupLabel}}.'
         requiredVariables:
           - leaveLabel
           - studentName
@@ -23,8 +89,8 @@ notifications:
         type: CLASS_SCHEDULE
         referenceType: LEAVE_REQUEST
         recipientStrategy: PERSON
-        title: "Đơn xin nghỉ đã được phê duyệt"
-        body: "Đơn xin nghỉ buổi {{leaveLabel}} của {{studentName}} đã được duyệt. Không đăng ký tập bù (không hoàn lại 01 buổi tập)."
+        title: Đơn xin nghỉ đã được phê duyệt
+        body: "Đơn xin nghỉ buổi {{leaveLabel}} của {{studentName}} đã được duyệt. Không đăng ký tập bù."
         requiredVariables:
           - leaveLabel
           - studentName
@@ -35,15 +101,72 @@ notifications:
             - personId
             - classSessionId
             - status
+      WITH_FORFEIT:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERSON
+        title: "Đơn xin nghỉ đã được phê duyệt"
+        body: "Đơn xin nghỉ buổi {{leaveLabel}} của {{studentName}} đã được duyệt. Theo kết quả xử lý gói học, học viên không\
+          \ được hoàn lại 01 buổi tập."
+        requiredVariables:
+          - leaveLabel
+          - studentName
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+          optional:
+            - purpose
+      EARLY_LEAVE:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERSON
+        title: "Yêu cầu xin về sớm đã được duyệt"
+        body: "Yêu cầu xin về sớm của {{studentName}} trong buổi {{leaveLabel}} đã được duyệt."
+        requiredVariables:
+          - studentName
+          - leaveLabel
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+          optional:
+            - purpose
+      MAKEUP:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERSON
+        title: "Yêu cầu học bù đã được duyệt"
+        body: "{{studentName}} đã được duyệt đăng ký buổi học bù {{makeupLabel}}."
+        requiredVariables:
+          - studentName
+          - makeupLabel
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+            - makeupClassSessionId
+          optional:
+            - purpose
 
+  # LR03 | P0 | Event REJECTED; HV/PH. Giữ variant WITH_NOTE/WITHOUT_NOTE cho LEAVE; chọn variant đúng purpose, không đưa lý do nội bộ nhạy cảm vào Push.
   LEAVE_REQUEST_REJECTED:
     variants:
       WITH_NOTE:
         type: CLASS_SCHEDULE
         referenceType: LEAVE_REQUEST
         recipientStrategy: PERSON
-        title: "Đơn xin nghỉ không được phê duyệt"
-        body: "Đơn xin nghỉ buổi {{leaveLabel}} của {{studentName}} chưa được phê duyệt. Phản hồi: {{reviewNote}}"
+        title: Đơn xin nghỉ không được phê duyệt
+        body: 'Đơn xin nghỉ buổi {{leaveLabel}} của {{studentName}} chưa được phê duyệt. Phản hồi: {{reviewNote}}'
         requiredVariables:
           - leaveLabel
           - studentName
@@ -61,8 +184,9 @@ notifications:
         type: CLASS_SCHEDULE
         referenceType: LEAVE_REQUEST
         recipientStrategy: PERSON
-        title: "Đơn xin nghỉ không được phê duyệt"
-        body: "Đơn xin nghỉ buổi {{leaveLabel}} của {{studentName}} chưa được phê duyệt. Lịch tập ban đầu của học viên được giữ nguyên."
+        title: Đơn xin nghỉ không được phê duyệt
+        body: Đơn xin nghỉ buổi {{leaveLabel}} của {{studentName}} chưa được phê duyệt. Lịch tập ban đầu của học viên được giữ
+          nguyên.
         requiredVariables:
           - leaveLabel
           - studentName
@@ -75,3 +199,218 @@ notifications:
             - status
           optional:
             - makeupClassSessionId
+      EARLY_LEAVE_WITH_NOTE:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERSON
+        title: "Yêu cầu xin về sớm chưa được duyệt"
+        body: "Yêu cầu xin về sớm của {{studentName}} trong buổi {{leaveLabel}} chưa được duyệt. Phản hồi: {{reviewNote}}"
+        requiredVariables:
+          - studentName
+          - leaveLabel
+          - reviewNote
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+          optional:
+            - purpose
+            - makeupClassSessionId
+      EARLY_LEAVE_WITHOUT_NOTE:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERSON
+        title: "Yêu cầu xin về sớm chưa được duyệt"
+        body: "Yêu cầu xin về sớm của {{studentName}} trong buổi {{leaveLabel}} chưa được duyệt."
+        requiredVariables:
+          - studentName
+          - leaveLabel
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+          optional:
+            - purpose
+            - makeupClassSessionId
+      MAKEUP_WITH_NOTE:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERSON
+        title: "Yêu cầu học bù chưa được duyệt"
+        body: "Yêu cầu học bù của {{studentName}} chưa được duyệt. Phản hồi: {{reviewNote}}"
+        requiredVariables:
+          - studentName
+          - reviewNote
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+          optional:
+            - purpose
+            - makeupClassSessionId
+      MAKEUP_WITHOUT_NOTE:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERSON
+        title: "Yêu cầu học bù chưa được duyệt"
+        body: "Yêu cầu đăng ký học bù của {{studentName}} chưa được duyệt. Vui lòng kiểm tra lịch tập."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+          optional:
+            - purpose
+            - makeupClassSessionId
+
+  # LR04 | P0 | Event CANCELLED hợp lệ. Người tạo + HV/PH + HLV/người duyệt đã nhận thông báo liên quan, kiểm tra lại quyền. Resolver hợp nhất User/Person; dedup cùng context.
+  LEAVE_REQUEST_CANCELLED:
+    variants:
+      LEAVE:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERSON
+        title: "Đơn xin nghỉ đã được hủy"
+        body: "Đơn xin nghỉ buổi {{leaveLabel}} của {{studentName}} đã được hủy. Vui lòng kiểm tra lịch tập."
+        requiredVariables:
+          - leaveLabel
+          - studentName
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+          optional:
+            - purpose
+            - makeupClassSessionId
+      EARLY_LEAVE:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERSON
+        title: "Yêu cầu xin về sớm đã được hủy"
+        body: "Yêu cầu xin về sớm của {{studentName}} đã được hủy."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+          optional:
+            - purpose
+            - makeupClassSessionId
+      MAKEUP:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERSON
+        title: "Yêu cầu học bù đã được hủy"
+        body: "Yêu cầu đăng ký học bù của {{studentName}} đã được hủy. Vui lòng kiểm tra lịch."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+          optional:
+            - purpose
+            - makeupClassSessionId
+
+  # LR05 | P0 | Job: trước buổi liên quan 60 phút; lặp 15 phút (đề xuất) khi PENDING và còn giá trị xử lý; người có LEAVE_REQUEST_REVIEW đúng phạm vi. Đơn tạo trong cửa sổ nhắc xử lý ở lần scan kế tiếp.
+  LEAVE_REQUEST_REVIEW_OVERDUE:
+    variants:
+      LEAVE:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERMISSION
+        title: "Đơn xin nghỉ chưa được xử lý"
+        body: "Buổi tập {{leaveLabel}} của {{studentName}} sắp bắt đầu nhưng đơn xin nghỉ vẫn đang chờ duyệt."
+        requiredVariables:
+          - leaveLabel
+          - studentName
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+          optional:
+            - purpose
+            - makeupClassSessionId
+      EARLY_LEAVE:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERMISSION
+        title: "Yêu cầu xin về sớm chưa được xử lý"
+        body: "Yêu cầu xin về sớm của {{studentName}} trong buổi {{leaveLabel}} vẫn đang chờ duyệt."
+        requiredVariables:
+          - studentName
+          - leaveLabel
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+          optional:
+            - purpose
+            - makeupClassSessionId
+      MAKEUP:
+        type: CLASS_SCHEDULE
+        referenceType: LEAVE_REQUEST
+        recipientStrategy: PERMISSION
+        title: "Yêu cầu học bù chưa được xử lý"
+        body: "Yêu cầu học bù của {{studentName}} vẫn đang chờ duyệt, buổi liên quan sắp bắt đầu."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - leaveRequestId
+            - personId
+            - classSessionId
+            - status
+          optional:
+            - purpose
+            - makeupClassSessionId
+
+  # LR06 | P0 | Event buổi bù hủy/đổi không còn khả dụng. HV/PH và quản lý xử lý; chỉ mở chọn lịch mới nếu được phép. Phối hợp TR03/TR07 để không gửi trùng cùng mục đích/người nhận.
+  MAKEUP_SESSION_AFFECTED:
+    type: CLASS_SCHEDULE
+    referenceType: LEAVE_REQUEST
+    recipientStrategy: PERSON
+    title: "Lịch học bù bị ảnh hưởng"
+    body: "Buổi tập bù {{makeupLabel}} của {{studentName}} không còn khả dụng. Vui lòng kiểm tra phương án học bù phù hợp."
+    requiredVariables:
+      - makeupLabel
+      - studentName
+    payload:
+      required:
+        - event
+        - leaveRequestId
+        - personId
+        - classSessionId
+        - status
+      optional:
+        - makeupClassSessionId

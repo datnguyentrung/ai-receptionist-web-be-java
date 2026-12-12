@@ -1,0 +1,196 @@
+# TaekLink – Định nghĩa Notification (đề xuất Final Proposal).
+# Ghi chú nghiệp vụ là comment, không phải thuộc tính YAML runtime.
+# USER/PERMISSION và Type/Reference mới cần được BE-Java đối chiếu và tích hợp.
+notifications:
+
+  # MK01 | P1 | Event tạo Target; người dùng/trưởng nhóm theo scope TENANT, TEAM, USER_DEFAULT, USER; dùng logic phân bổ và ưu tiên target thực tế.
+  MARKETING_TARGET_ASSIGNED:
+    type: MARKETING
+    referenceType: MARKETING_TARGET
+    recipientStrategy: USER
+    title: "Bạn có chỉ tiêu Marketing mới"
+    body: "Chỉ tiêu {{targetTypeLabel}} của bạn trong kỳ {{periodLabel}} là {{targetValue}}."
+    requiredVariables:
+      - targetTypeLabel
+      - periodLabel
+      - targetValue
+    payload:
+      required:
+        - event
+        - marketingTargetId
+      optional:
+        - marketingTeamId
+
+  # MK02 | P1 | Event thay đổi có ý nghĩa; NS/trưởng nhóm đúng scope, không gửi update không đổi.
+  MARKETING_TARGET_CHANGED:
+    type: MARKETING
+    referenceType: MARKETING_TARGET
+    recipientStrategy: USER
+    title: "Chỉ tiêu Marketing đã thay đổi"
+    body: "Chỉ tiêu {{targetTypeLabel}} kỳ {{periodLabel}} được cập nhật thành {{targetValue}}. Vui lòng kiểm tra."
+    requiredVariables:
+      - targetTypeLabel
+      - periodLabel
+      - targetValue
+    payload:
+      required:
+        - event
+        - marketingTargetId
+      optional:
+        - marketingTeamId
+
+  # MK03 | P1 | Job trước 2 ngày (đề xuất), chưa đạt; NS/trưởng nhóm đúng scope; không dự báo tiến độ. Dừng nếu đạt hoặc kỳ kết thúc.
+  MARKETING_TARGET_DEADLINE_APPROACHING:
+    type: MARKETING
+    referenceType: MARKETING_TARGET
+    recipientStrategy: USER
+    title: "KPI sắp hết kỳ"
+    body: "Bạn đã hoàn thành {{actualValue}}/{{targetValue}} {{targetTypeLabel}}. Kỳ KPI kết thúc sau {{remainingDays}} ngày."
+    requiredVariables:
+      - actualValue
+      - targetValue
+      - targetTypeLabel
+      - remainingDays
+    payload:
+      required:
+        - event
+        - marketingTargetId
+      optional:
+        - marketingTeamId
+
+  # MK04 | P1 | Event/Job khi đạt ngưỡng KPI hợp lệ lần đầu theo target/scope/kỳ. Tái sử dụng service tính KPI.
+  MARKETING_TARGET_ACHIEVED:
+    type: MARKETING
+    referenceType: MARKETING_TARGET
+    recipientStrategy: USER
+    title: "Chúc mừng hoàn thành KPI"
+    body: "Bạn đã hoàn thành chỉ tiêu {{targetTypeLabel}} kỳ {{periodLabel}} với kết quả {{actualValue}}/{{targetValue}}."
+    requiredVariables:
+      - targetTypeLabel
+      - periodLabel
+      - actualValue
+      - targetValue
+    payload:
+      required:
+        - event
+        - marketingTargetId
+      optional:
+        - marketingTeamId
+
+  # MK05 | P1 | Job sau kết thúc kỳ; NS/QL đúng scope; dữ liệu tổng kết đã ổn định, một lần/kỳ/target/người nhận.
+  MARKETING_TARGET_PERIOD_SUMMARY:
+    type: MARKETING
+    referenceType: MARKETING_TARGET
+    recipientStrategy: USER
+    title: "Tổng kết KPI kỳ này"
+    body: "Kỳ KPI {{periodLabel}} đã kết thúc. Kết quả {{targetTypeLabel}}: {{actualValue}}/{{targetValue}}."
+    requiredVariables:
+      - periodLabel
+      - targetTypeLabel
+      - actualValue
+      - targetValue
+    payload:
+      required:
+        - event
+        - marketingTargetId
+      optional:
+        - marketingTeamId
+
+  # MK06 | P2 | Event/Job trên snapshot hợp lệ; người phụ trách nội dung. Tenant cấu hình theo nền tảng/loại nội dung, kết hợp lượt xem tuyệt đối và tốc độ tăng trưởng trong cửa sổ xác định. Chỉ phát khi vượt ngưỡng, chống dao động/ngưỡng, không gửi mọi snapshot; nếu không đủ dữ liệu thì bỏ qua.
+  MARKETING_CONTENT_VIRAL:
+    type: MARKETING
+    referenceType: MARKETING_CONTENT
+    recipientStrategy: USER
+    title: "Nội dung đang tăng trưởng tốt"
+    body: "Nội dung {{contentTitle}} vừa đạt {{viewCountLabel}} lượt xem, tăng {{growthPercentLabel}} trong {{windowLabel}}."
+    requiredVariables:
+      - contentTitle
+      - viewCountLabel
+      - growthPercentLabel
+      - windowLabel
+    payload:
+      required:
+        - event
+        - marketingContentId
+      optional:
+        - metricSnapshotId
+
+  # MK07 | P1 | Event LEAD_CREATED hợp lệ; người giới thiệu đã xác minh attribution (referredByUser hoặc Person resolve). Không gửi lượt visit/chat; không gửi thông tin riêng tư Lead cho referrer không có quyền.
+  MARKETING_REFERRAL_LEAD_CREATED:
+    type: MARKETING
+    referenceType: MARKETING_REFERRAL
+    recipientStrategy: USER
+    title: "Có khách hàng từ link giới thiệu"
+    body: "Link giới thiệu của bạn vừa ghi nhận một khách hàng hợp lệ."
+    payload:
+      required:
+        - event
+        - leadId
+      optional:
+        - marketingReferralEventId
+        - marketingTeamId
+
+  # MK08 | P1 | Event sau xác minh enrollment và thanh toán theo định nghĩa PAID_ENROLLMENT hiện có; referrer và QL liên quan. Không chỉ dựa CONVERTED; không tạo enum ReferralEventType giả. Dedup theo chuyển đổi hợp lệ.
+  MARKETING_REFERRAL_PAID_ENROLLMENT:
+    type: MARKETING
+    referenceType: MARKETING_REFERRAL
+    recipientStrategy: USER
+    title: "Khách giới thiệu đã đăng ký thành công"
+    body: "Một khách hàng do bạn giới thiệu đã đăng ký gói học và đóng phí hợp lệ."
+    payload:
+      required:
+        - event
+        - leadId
+        - studentEnrollmentId
+      optional:
+        - coursePurchaseId
+        - walletTransactionId
+        - marketingReferralEventId
+        - marketingTeamId
+
+  # MK09 | P1 | Event chạm 3 lần lỗi liên tiếp; người quản lý kênh đủ quyền. Gộp cùng nguyên nhân/sự cố, không phát mỗi lần retry; lỗi auth dùng MK10.
+  MARKETING_CONTENT_SYNC_FAILED:
+    type: MARKETING
+    referenceType: MARKETING_CONTENT
+    recipientStrategy: USER
+    title: "Đồng bộ nội dung gặp lỗi"
+    body: "Nội dung {{contentTitle}} đã đồng bộ thất bại {{failureCount}} lần liên tiếp. Vui lòng kiểm tra."
+    requiredVariables:
+      - contentTitle
+      - failureCount
+    payload:
+      required:
+        - event
+        - marketingContentId
+      optional:
+        - marketingSocialAccountId
+
+  # MK10 | P0 | Event lỗi xác thực nghiêm trọng báo ngay; người quản lý tài khoản đúng phạm vi. Không gửi token/raw error; một cảnh báo/sự cố, reset khi kết nối phục hồi.
+  MARKETING_SOCIAL_ACCOUNT_AUTH_FAILED:
+    type: MARKETING
+    referenceType: MARKETING_SOCIAL_ACCOUNT
+    recipientStrategy: USER
+    title: "Kết nối mạng xã hội cần xử lý"
+    body: "Tài khoản {{accountDisplayName}} gặp lỗi xác thực. Vui lòng kiểm tra kết nối trong ứng dụng."
+    requiredVariables:
+      - accountDisplayName
+    payload:
+      required:
+        - event
+        - marketingSocialAccountId
+
+  # MK11 | P1 | Job trước 7 và 1 ngày (đề xuất) nếu có expiry đáng tin cậy; người quản lý kênh. Source chưa có tokenExpiresAt, không suy đoán từ createdAt; không lộ token.
+  MARKETING_SOCIAL_TOKEN_EXPIRING:
+    type: MARKETING
+    referenceType: MARKETING_SOCIAL_ACCOUNT
+    recipientStrategy: USER
+    title: "Kết nối mạng xã hội sắp hết hạn"
+    body: "Kết nối tài khoản {{accountDisplayName}} sẽ hết hiệu lực sau {{remainingDays}} ngày. Vui lòng kiểm tra và gia hạn\
+      \ kết nối."
+    requiredVariables:
+      - accountDisplayName
+      - remainingDays
+    payload:
+      required:
+        - event
+        - marketingSocialAccountId

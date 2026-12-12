@@ -1,0 +1,306 @@
+# TaekLink – Định nghĩa Notification (đề xuất Final Proposal).
+# Ghi chú nghiệp vụ là comment, không phải thuộc tính YAML runtime.
+# USER/PERMISSION và Type/Reference mới cần được BE-Java đối chiếu và tích hợp.
+notifications:
+
+  # FN01 | P1 | Event GUARDIAN_REQUEST chuyển PENDING; requestedByUser đủ quyền. Không gửi DRAFT hoặc STAFF_DIRECT không cần duyệt.
+  WALLET_TOP_UP_SUBMITTED:
+    type: FINANCE
+    referenceType: WALLET_TOP_UP_REQUEST
+    recipientStrategy: USER
+    title: "Đã tiếp nhận yêu cầu nạp tiền"
+    body: "Yêu cầu nạp {{amountLabel}} của bạn đã được tiếp nhận và đang chờ xử lý."
+    requiredVariables:
+      - amountLabel
+    payload:
+      required:
+        - event
+        - topUpRequestId
+        - walletId
+        - personId
+
+  # FN02 | P0 | Event khi yêu cầu thực sự PENDING; WALLET_TOP_UP_REVIEW đúng Tenant/phạm vi.
+  WALLET_TOP_UP_REVIEW_REQUIRED:
+    type: FINANCE
+    referenceType: WALLET_TOP_UP_REQUEST
+    recipientStrategy: PERMISSION
+    title: "Có yêu cầu nạp tiền cần duyệt"
+    body: "Có yêu cầu nạp {{amountLabel}} vào ví của {{studentName}}. Vui lòng kiểm tra và xử lý."
+    requiredVariables:
+      - amountLabel
+      - studentName
+    payload:
+      required:
+        - event
+        - topUpRequestId
+        - walletId
+        - personId
+
+  # FN03 | P0 | Job: sau submittedAt 30 phút, nhắc mỗi 30 phút (đề xuất) đến khi không còn PENDING. Người có quyền duyệt đúng phạm vi.
+  WALLET_TOP_UP_REVIEW_OVERDUE:
+    type: FINANCE
+    referenceType: WALLET_TOP_UP_REQUEST
+    recipientStrategy: PERMISSION
+    title: "Yêu cầu nạp tiền chưa được xử lý"
+    body: "Yêu cầu nạp tiền vào ví của {{studentName}} đã chờ quá {{overdueMinutes}} phút. Vui lòng xử lý."
+    requiredVariables:
+      - studentName
+      - overdueMinutes
+    payload:
+      required:
+        - event
+        - topUpRequestId
+        - walletId
+        - personId
+
+  # FN04 | P0 | Event sau khi ghi có ví và giao dịch APPROVED đã commit; chủ ví + người yêu cầu còn đủ quyền; hợp nhất recipient. STAFF_DIRECT dùng WITH_REQUEST nếu có request; chỉ dùng DIRECT_TRANSACTION nếu luồng hiện hữu thực sự không có request. Chống trùng theo walletTransactionId.
+  WALLET_TOP_UP_APPROVED:
+    variants:
+      WITH_REQUEST:
+        type: FINANCE
+        referenceType: WALLET_TOP_UP_REQUEST
+        recipientStrategy: PERSON
+        title: "Nạp tiền thành công"
+        body: "Ví của {{studentName}} đã được nạp {{amountLabel}} thành công. Xem chi tiết giao dịch trong ứng dụng."
+        requiredVariables:
+          - studentName
+          - amountLabel
+        payload:
+          required:
+            - event
+            - topUpRequestId
+            - walletId
+            - personId
+            - walletTransactionId
+      DIRECT_TRANSACTION:
+        type: FINANCE
+        referenceType: WALLET_TRANSACTION
+        recipientStrategy: PERSON
+        title: "Nạp tiền thành công"
+        body: "Ví của {{studentName}} đã được nạp {{amountLabel}} thành công. Xem chi tiết giao dịch trong ứng dụng."
+        requiredVariables:
+          - studentName
+          - amountLabel
+        payload:
+          required:
+            - event
+            - walletTransactionId
+            - walletId
+            - personId
+
+  # FN05 | P0 | Event REJECTED; chủ ví + người yêu cầu đủ quyền. WITH_REASON chỉ hiển thị nội dung phù hợp trong Inbox; Push rút gọn an toàn. Không gửi trùng FN07.
+  WALLET_TOP_UP_REJECTED:
+    variants:
+      DEFAULT:
+        type: FINANCE
+        referenceType: WALLET_TOP_UP_REQUEST
+        recipientStrategy: PERSON
+        title: "Yêu cầu nạp tiền bị từ chối"
+        body: "Yêu cầu nạp tiền vào ví của {{studentName}} chưa được phê duyệt. Vui lòng xem chi tiết trong ứng dụng."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - topUpRequestId
+            - walletId
+            - personId
+          optional:
+            - walletTransactionId
+      WITH_REASON:
+        type: FINANCE
+        referenceType: WALLET_TOP_UP_REQUEST
+        recipientStrategy: PERSON
+        title: "Yêu cầu nạp tiền bị từ chối"
+        body: "Yêu cầu nạp tiền vào ví của {{studentName}} bị từ chối. Phản hồi: {{rejectionReason}}"
+        requiredVariables:
+          - studentName
+          - rejectionReason
+        payload:
+          required:
+            - event
+            - topUpRequestId
+            - walletId
+            - personId
+          optional:
+            - walletTransactionId
+
+  # FN06 | P0 | Event giao dịch APPROVED và nghiệp vụ mua hoàn tất sau commit. HV/PH đủ quyền tài chính. Với mua gói cần xác minh Enrollment đã tạo; gộp đăng ký và thanh toán, không phát EN02 ACTIVE trùng cùng giao dịch.
+  WALLET_PURCHASE_SUCCEEDED:
+    variants:
+      TRAINING_PLAN_PURCHASE:
+        type: FINANCE
+        referenceType: WALLET_TRANSACTION
+        recipientStrategy: PERSON
+        title: "Đăng ký gói học thành công"
+        body: "Gói tập {{planLabel}} của {{studentName}} đã được đăng ký và thanh toán thành công với số tiền {{amountLabel}}."
+        requiredVariables:
+          - planLabel
+          - studentName
+          - amountLabel
+        payload:
+          required:
+            - event
+            - walletTransactionId
+            - walletId
+            - personId
+          optional:
+            - coursePurchaseId
+            - studentEnrollmentId
+            - enrollmentAddonPurchaseId
+      TRAINING_ADDON_PURCHASE:
+        type: FINANCE
+        referenceType: WALLET_TRANSACTION
+        recipientStrategy: PERSON
+        title: "Mua gói bổ sung thành công"
+        body: "Gói bổ sung {{addonLabel}} của {{studentName}} đã được thanh toán thành công với số tiền {{amountLabel}}."
+        requiredVariables:
+          - addonLabel
+          - studentName
+          - amountLabel
+        payload:
+          required:
+            - event
+            - walletTransactionId
+            - walletId
+            - personId
+          optional:
+            - coursePurchaseId
+            - studentEnrollmentId
+            - enrollmentAddonPurchaseId
+      SUPPLY_PURCHASE:
+        type: FINANCE
+        referenceType: WALLET_TRANSACTION
+        recipientStrategy: PERSON
+        title: "Thanh toán vật tư thành công"
+        body: "Giao dịch mua vật tư của {{studentName}} trị giá {{amountLabel}} đã thanh toán thành công."
+        requiredVariables:
+          - studentName
+          - amountLabel
+        payload:
+          required:
+            - event
+            - walletTransactionId
+            - walletId
+            - personId
+          optional:
+            - coursePurchaseId
+            - studentEnrollmentId
+            - enrollmentAddonPurchaseId
+
+  # FN07 | P0 | Event giao dịch đã tiếp nhận chuyển REJECTED; HV/PH đủ quyền. Không gửi lỗi validation chưa tạo giao dịch, không gửi PENDING/PROCESSING; loại trừ từ chối top-up đã có FN05.
+  WALLET_TRANSACTION_REJECTED:
+    type: FINANCE
+    referenceType: WALLET_TRANSACTION
+    recipientStrategy: PERSON
+    title: "Giao dịch không thành công"
+    body: "Giao dịch {{transactionTypeLabel}} của {{studentName}} đã bị từ chối. Vui lòng xem chi tiết trong ứng dụng."
+    requiredVariables:
+      - transactionTypeLabel
+      - studentName
+    payload:
+      required:
+        - event
+        - walletTransactionId
+        - walletId
+        - personId
+
+  # FN08 | P0 | Event REFUND APPROVED và ghi có thành công sau commit; chủ ví và người đủ quyền.
+  WALLET_REFUND_SUCCEEDED:
+    type: FINANCE
+    referenceType: WALLET_TRANSACTION
+    recipientStrategy: PERSON
+    title: "Hoàn tiền thành công"
+    body: "Số tiền {{amountLabel}} đã được hoàn vào ví của {{studentName}}."
+    requiredVariables:
+      - amountLabel
+      - studentName
+    payload:
+      required:
+        - event
+        - walletTransactionId
+        - walletId
+        - personId
+
+  # FN09 | P0 | Event MANUAL_ADJUSTMENT APPROVED sau commit; chủ ví đủ quyền. Không gửi nội dung nội bộ/chi tiết chứng từ lên Push.
+  WALLET_BALANCE_ADJUSTED:
+    type: FINANCE
+    referenceType: WALLET_TRANSACTION
+    recipientStrategy: PERSON
+    title: "Số dư ví đã được điều chỉnh"
+    body: "Ví của {{studentName}} vừa có giao dịch điều chỉnh {{amountLabel}} ({{directionLabel}}). Vui lòng xem chi tiết."
+    requiredVariables:
+      - studentName
+      - amountLabel
+      - directionLabel
+    payload:
+      required:
+        - event
+        - walletTransactionId
+        - walletId
+        - personId
+
+  # FN10 | P1 | Job/Event khi gói sắp hết và có gói dự kiến cùng giá chính xác. Không suy đoán gói/giá; dừng khi đủ tiền, đã gia hạn hoặc gói dự kiến đổi. Chống trùng theo gói/mốc/điều kiện.
+  WALLET_INSUFFICIENT_FOR_RENEWAL:
+    type: FINANCE
+    referenceType: WALLET
+    recipientStrategy: PERSON
+    title: "Số dư chưa đủ để gia hạn"
+    body: "Số dư ví của {{studentName}} chưa đủ để thanh toán gói tập {{planLabel}} dự kiến. Vui lòng kiểm tra trong ứng dụng."
+    requiredVariables:
+      - studentName
+      - planLabel
+    payload:
+      required:
+        - event
+        - walletId
+        - personId
+        - studentEnrollmentId
+      optional:
+        - trainingPlanId
+
+  # FN11 | P0 | Event thay đổi trạng thái thực sự, không gửi ACTIVE khi chỉ tạo ví; chủ ví đủ quyền.
+  WALLET_STATUS_CHANGED:
+    variants:
+      FROZEN:
+        type: FINANCE
+        referenceType: WALLET
+        recipientStrategy: PERSON
+        title: "Ví đang tạm khóa"
+        body: "Ví của {{studentName}} hiện đang tạm khóa. Vui lòng kiểm tra thông tin trong ứng dụng."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - walletId
+            - personId
+            - walletStatus
+      CLOSED:
+        type: FINANCE
+        referenceType: WALLET
+        recipientStrategy: PERSON
+        title: "Ví đã được đóng"
+        body: "Ví của {{studentName}} đã được đóng."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - walletId
+            - personId
+            - walletStatus
+      ACTIVE:
+        type: FINANCE
+        referenceType: WALLET
+        recipientStrategy: PERSON
+        title: "Ví đã hoạt động trở lại"
+        body: "Ví của {{studentName}} đã được kích hoạt trở lại."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - walletId
+            - personId
+            - walletStatus

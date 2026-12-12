@@ -1,0 +1,206 @@
+# TaekLink – Định nghĩa Notification (đề xuất Final Proposal).
+# Ghi chú nghiệp vụ là comment, không phải thuộc tính YAML runtime.
+# USER/PERMISSION và Type/Reference mới cần được BE-Java đối chiếu và tích hợp.
+notifications:
+
+  # EN01 | P1 | Job: trước 1 ngày (đề xuất), PENDING_START hợp lệ. HV/PH. Không trùng EN06 cho cùng gói và mốc.
+  ENROLLMENT_STARTING_SOON:
+    type: TUITION
+    referenceType: STUDENT_ENROLLMENT
+    recipientStrategy: PERSON
+    title: "Gói học sắp bắt đầu"
+    body: "Gói tập {{planLabel}} của {{studentName}} sẽ bắt đầu vào ngày {{startDateLabel}}."
+    requiredVariables:
+      - planLabel
+      - studentName
+      - startDateLabel
+    payload:
+      required:
+        - event
+        - personId
+        - studentEnrollmentId
+      optional:
+        - courseId
+        - trainingPlanId
+
+  # EN02 | P0/P1 | Event thay đổi trạng thái đã commit; HV/PH. Không thông báo ACTIVE trùng FN06 nếu cùng giao dịch và cùng mục đích; không thông báo COMPLETED/EXPIRED sai trạng thái.
+  ENROLLMENT_STATUS_CHANGED:
+    variants:
+      ACTIVE:
+        type: TUITION
+        referenceType: STUDENT_ENROLLMENT
+        recipientStrategy: PERSON
+        title: "Gói học đã được kích hoạt"
+        body: "Gói tập {{planLabel}} của {{studentName}} đã có hiệu lực."
+        requiredVariables:
+          - planLabel
+          - studentName
+        payload:
+          required:
+            - event
+            - personId
+            - studentEnrollmentId
+            - enrollmentStatus
+          optional:
+            - courseId
+            - trainingPlanId
+      COMPLETED:
+        type: TUITION
+        referenceType: STUDENT_ENROLLMENT
+        recipientStrategy: PERSON
+        title: "Gói học đã hoàn thành"
+        body: "{{studentName}} đã hoàn thành gói tập {{planLabel}}."
+        requiredVariables:
+          - studentName
+          - planLabel
+        payload:
+          required:
+            - event
+            - personId
+            - studentEnrollmentId
+            - enrollmentStatus
+          optional:
+            - courseId
+            - trainingPlanId
+      EXPIRED:
+        type: TUITION
+        referenceType: STUDENT_ENROLLMENT
+        recipientStrategy: PERSON
+        title: "Gói học đã hết hạn"
+        body: "Gói tập {{planLabel}} của {{studentName}} đã hết thời hạn sử dụng."
+        requiredVariables:
+          - planLabel
+          - studentName
+        payload:
+          required:
+            - event
+            - personId
+            - studentEnrollmentId
+            - enrollmentStatus
+          optional:
+            - courseId
+            - trainingPlanId
+      CANCELLED:
+        type: TUITION
+        referenceType: STUDENT_ENROLLMENT
+        recipientStrategy: PERSON
+        title: "Gói học đã bị hủy"
+        body: "Gói tập {{planLabel}} của {{studentName}} đã bị hủy. Vui lòng xem chi tiết."
+        requiredVariables:
+          - planLabel
+          - studentName
+        payload:
+          required:
+            - event
+            - personId
+            - studentEnrollmentId
+            - enrollmentStatus
+          optional:
+            - courseId
+            - trainingPlanId
+
+  # EN03 | P0 | Job/Event: 7 và 1 ngày, còn 2 buổi; Tenant cấu hình. HV/PH. Tái sử dụng logic quyền sử dụng gói. Gộp khi hai mốc cùng đến hạn, đánh dấu cả hai mốc đã gửi nguyên tử. Dừng khi gói kế tiếp bảo đảm liên tục.
+  ENROLLMENT_RENEWAL_REMINDER:
+    variants:
+      DAYS:
+        type: TUITION
+        referenceType: STUDENT_ENROLLMENT
+        recipientStrategy: PERSON
+        title: "Gói học sắp hết hạn"
+        body: "Gói tập của {{studentName}} sẽ hết hạn sau {{remainingDays}} ngày. Vui lòng kiểm tra kế hoạch gia hạn."
+        requiredVariables:
+          - studentName
+          - remainingDays
+        payload:
+          required:
+            - event
+            - personId
+            - studentEnrollmentId
+          optional:
+            - remainingDays
+            - remainingSessions
+      SESSIONS:
+        type: TUITION
+        referenceType: STUDENT_ENROLLMENT
+        recipientStrategy: PERSON
+        title: "Gói học sắp hết số buổi"
+        body: "Gói tập của {{studentName}} còn {{remainingSessions}} buổi. Vui lòng kiểm tra kế hoạch gia hạn."
+        requiredVariables:
+          - studentName
+          - remainingSessions
+        payload:
+          required:
+            - event
+            - personId
+            - studentEnrollmentId
+          optional:
+            - remainingDays
+            - remainingSessions
+      COMBINED:
+        type: TUITION
+        referenceType: STUDENT_ENROLLMENT
+        recipientStrategy: PERSON
+        title: "Gói học sắp kết thúc"
+        body: "Gói tập của {{studentName}} còn {{remainingSessions}} buổi và sẽ hết hạn sau {{remainingDays}} ngày. Vui lòng\
+          \ kiểm tra kế hoạch gia hạn."
+        requiredVariables:
+          - studentName
+          - remainingSessions
+          - remainingDays
+        payload:
+          required:
+            - event
+            - personId
+            - studentEnrollmentId
+          optional:
+            - remainingDays
+            - remainingSessions
+
+  # EN04 | P1 | Job: sau hết hạn 3 ngày, chỉ một lần. HV/PH. Dừng khi gia hạn; không dùng nhắc vô hạn.
+  ENROLLMENT_RENEWAL_OVERDUE:
+    type: TUITION
+    referenceType: STUDENT_ENROLLMENT
+    recipientStrategy: PERSON
+    title: "Nhắc gia hạn gói học"
+    body: "Gói tập của {{studentName}} đã hết hạn {{overdueDays}} ngày và chưa có gói tiếp theo phù hợp."
+    requiredVariables:
+      - studentName
+      - overdueDays
+    payload:
+      required:
+        - event
+        - personId
+        - studentEnrollmentId
+
+  # EN05 | P1 | Job: nhân sự chăm sóc được xác định đúng phạm vi. Đề xuất nhắc mỗi 24 giờ, chỉ lặp nếu có nghiệp vụ xác nhận đã chăm sóc/kết thúc; dừng khi gia hạn hoặc đóng công việc. Chưa có nguồn trạng thái chăm sóc trong Entity cung cấp.
+  ENROLLMENT_RETENTION_REQUIRED:
+    type: TUITION
+    referenceType: STUDENT_ENROLLMENT
+    recipientStrategy: USER
+    title: "Học viên cần được chăm sóc"
+    body: "Gói tập của {{studentName}} đã hết hạn. Vui lòng liên hệ tư vấn gia hạn."
+    requiredVariables:
+      - studentName
+    payload:
+      required:
+        - event
+        - personId
+        - studentEnrollmentId
+
+  # EN06 | P1 | Job/Event: trước 1 ngày (đề xuất) khi có gói tiếp theo bảo đảm liên tục; ưu tiên EN06 thay EN01 nếu cùng mốc; không nhắc gia hạn gói cũ.
+  NEXT_ENROLLMENT_STARTING:
+    type: TUITION
+    referenceType: STUDENT_ENROLLMENT
+    recipientStrategy: PERSON
+    title: "Sắp chuyển sang gói học mới"
+    body: "Gói tập tiếp theo của {{studentName}} sẽ có hiệu lực từ ngày {{startDateLabel}}."
+    requiredVariables:
+      - studentName
+      - startDateLabel
+    payload:
+      required:
+        - event
+        - personId
+        - studentEnrollmentId
+      optional:
+        - previousEnrollmentId

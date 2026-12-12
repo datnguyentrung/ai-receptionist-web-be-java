@@ -1,0 +1,93 @@
+# TaekLink – Định nghĩa Notification (đề xuất Final Proposal).
+# Ghi chú nghiệp vụ là comment, không phải thuộc tính YAML runtime.
+# USER/PERMISSION và Type/Reference mới cần được BE-Java đối chiếu và tích hợp.
+notifications:
+
+  # SC01 | P0 | Event PENDING; người có quyền duyệt đúng phạm vi, tra Permission thực tế.
+  ENROLLMENT_SCHEDULE_CHANGE_SUBMITTED:
+    type: CLASS_SCHEDULE
+    referenceType: ENROLLMENT_SCHEDULE_CHANGE_REQUEST
+    recipientStrategy: PERMISSION
+    title: "Có yêu cầu đổi lịch học"
+    body: "{{studentName}} có yêu cầu thay đổi lịch tập dài hạn. Vui lòng kiểm tra và xử lý."
+    requiredVariables:
+      - studentName
+    payload:
+      required:
+        - event
+        - enrollmentScheduleChangeRequestId
+        - personId
+      optional:
+        - studentEnrollmentId
+
+  # SC02 | P0 | Event kết quả APPROVED/REJECTED đã commit; HV/PH.
+  ENROLLMENT_SCHEDULE_CHANGE_REVIEWED:
+    variants:
+      APPROVED:
+        type: CLASS_SCHEDULE
+        referenceType: ENROLLMENT_SCHEDULE_CHANGE_REQUEST
+        recipientStrategy: PERSON
+        title: "Yêu cầu đổi lịch học đã được duyệt"
+        body: "Lịch tập mới của {{studentName}} có hiệu lực từ ngày {{effectiveFromLabel}}."
+        requiredVariables:
+          - studentName
+          - effectiveFromLabel
+        payload:
+          required:
+            - event
+            - enrollmentScheduleChangeRequestId
+            - personId
+            - status
+          optional:
+            - studentEnrollmentId
+      REJECTED_WITH_NOTE:
+        type: CLASS_SCHEDULE
+        referenceType: ENROLLMENT_SCHEDULE_CHANGE_REQUEST
+        recipientStrategy: PERSON
+        title: "Yêu cầu đổi lịch học chưa được duyệt"
+        body: "Yêu cầu đổi lịch của {{studentName}} chưa được duyệt. Phản hồi: {{reviewNote}}"
+        requiredVariables:
+          - studentName
+          - reviewNote
+        payload:
+          required:
+            - event
+            - enrollmentScheduleChangeRequestId
+            - personId
+            - status
+          optional:
+            - studentEnrollmentId
+      REJECTED_WITHOUT_NOTE:
+        type: CLASS_SCHEDULE
+        referenceType: ENROLLMENT_SCHEDULE_CHANGE_REQUEST
+        recipientStrategy: PERSON
+        title: "Yêu cầu đổi lịch học chưa được duyệt"
+        body: "Yêu cầu đổi lịch của {{studentName}} chưa được duyệt. Vui lòng kiểm tra lịch tập hiện tại."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - enrollmentScheduleChangeRequestId
+            - personId
+            - status
+          optional:
+            - studentEnrollmentId
+
+  # SC03 | P1 | Job: trước 1 ngày (đề xuất), yêu cầu APPROVED và lịch vẫn hợp lệ; HV/PH; một lần/request/mốc hiệu lực.
+  ENROLLMENT_SCHEDULE_CHANGE_EFFECTIVE_SOON:
+    type: CLASS_SCHEDULE
+    referenceType: ENROLLMENT_SCHEDULE_CHANGE_REQUEST
+    recipientStrategy: PERSON
+    title: "Lịch học mới sắp có hiệu lực"
+    body: "Lịch tập mới của {{studentName}} sẽ có hiệu lực từ ngày {{effectiveFromLabel}}. Vui lòng kiểm tra lịch mới."
+    requiredVariables:
+      - studentName
+      - effectiveFromLabel
+    payload:
+      required:
+        - event
+        - enrollmentScheduleChangeRequestId
+        - personId
+      optional:
+        - studentEnrollmentId

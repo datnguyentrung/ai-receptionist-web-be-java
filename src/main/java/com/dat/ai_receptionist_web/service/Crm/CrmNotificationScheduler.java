@@ -48,6 +48,7 @@ public class CrmNotificationScheduler {
                 tenantId, LeadStatus.NEW, now.minusMinutes(firstContactOverdueMin));
         for (Lead lead : uncontactedLeads) {
             long overdueMin = Math.max(firstContactOverdueMin, Duration.between(lead.getCreatedAt(), now).toMinutes());
+            String variant = lead.getAssignedUser() != null ? null : "QUEUE";
             NotificationRecipients recipients = lead.getAssignedUser() != null
                     ? NotificationRecipients.user(lead.getAssignedUser().getUserId())
                     : NotificationRecipients.permissions("LEAD_READ");
@@ -57,7 +58,7 @@ public class CrmNotificationScheduler {
                     Duration.ofMinutes(firstContactRepeatMin),
                     () -> new GenericNotificationCommand(
                             NotificationEventCode.LEAD_FIRST_CONTACT_OVERDUE,
-                            null,
+                            variant,
                             lead.getLeadId().toString(),
                             null,
                             recipients,

@@ -1,0 +1,1037 @@
+{
+  "version": "6.0.0",
+  "maxDeckSize": 12,
+  "minAttackCards": 3,
+  "minDefenseOrHealCards": 2,
+  "roundEnergy": 3,
+  "maxCardLevel": 5,
+  "cards": [
+    {
+      "id": "C01",
+      "name": "Đá trước",
+      "rarity": "WHITE",
+      "category": "T",
+      "costNl": 1,
+      "cooldown": 0,
+      "actionType": "ATTACK",
+      "targetType": "ENEMY",
+      "unlockStage": 0,
+      "costG": 0,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "HIT",
+          "mult": 1.2
+        }
+      ],
+      "clipAlias": "H_FRONT_KICK",
+      "vfxId": "IMPACT",
+      "sfxId": "HIT_LIGHT",
+      "artPath": "/cards/C01_da_truoc.png"
+    },
+    {
+      "id": "C02",
+      "name": "Đá vòng cầu",
+      "rarity": "WHITE",
+      "category": "T",
+      "costNl": 1,
+      "cooldown": 0,
+      "actionType": "ATTACK",
+      "targetType": "ENEMY",
+      "unlockStage": 0,
+      "costG": 0,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "HIT",
+          "mult": 1.3
+        }
+      ],
+      "clipAlias": "H_ROUND_KICK",
+      "vfxId": "SLASH",
+      "sfxId": "HIT_LIGHT",
+      "artPath": "/cards/C02_da_vong_cau.png"
+    },
+    {
+      "id": "C03",
+      "name": "Đấm thẳng",
+      "rarity": "WHITE",
+      "category": "T",
+      "costNl": 1,
+      "cooldown": 0,
+      "actionType": "ATTACK",
+      "targetType": "ENEMY",
+      "unlockStage": 0,
+      "costG": 0,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "HIT",
+          "mult": 1.15,
+          "pen": 0.1
+        }
+      ],
+      "clipAlias": "H_STRAIGHT_PUNCH",
+      "vfxId": "IMPACT",
+      "sfxId": "HIT_LIGHT",
+      "artPath": "/cards/C03_dam_thang.png"
+    },
+    {
+      "id": "C04",
+      "name": "Thủ thế",
+      "rarity": "WHITE",
+      "category": "P",
+      "costNl": 1,
+      "cooldown": 0,
+      "actionType": "REPLACE",
+      "targetType": "SELF",
+      "unlockStage": 0,
+      "costG": 0,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "SHIELD",
+          "ratio": 0.15
+        }
+      ],
+      "clipAlias": "H_GUARD",
+      "vfxId": "SHIELD",
+      "sfxId": "BLOCK",
+      "artPath": "/cards/C04_thu_the.png"
+    },
+    {
+      "id": "C05",
+      "name": "Hồi sức",
+      "rarity": "WHITE",
+      "category": "H",
+      "costNl": 2,
+      "cooldown": 0,
+      "actionType": "REPLACE",
+      "targetType": "SELF",
+      "unlockStage": 0,
+      "costG": 0,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "HEAL",
+          "ratio": 0.2
+        }
+      ],
+      "clipAlias": "H_CAST_HEAL",
+      "vfxId": "HEAL",
+      "sfxId": "HEAL",
+      "artPath": "/cards/C05_hoi_suc.png"
+    },
+    {
+      "id": "C06",
+      "name": "Bước lướt",
+      "rarity": "WHITE",
+      "category": "S",
+      "costNl": 1,
+      "cooldown": 0,
+      "actionType": "TACTICAL",
+      "targetType": "SELF",
+      "unlockStage": 0,
+      "costG": 0,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "EVADE",
+          "magnitude": 0.05,
+          "duration": 0
+        },
+        {
+          "op": "SPD_UP",
+          "magnitude": 0.1,
+          "duration": 1
+        }
+      ],
+      "clipAlias": "H_DASH",
+      "vfxId": "AURA",
+      "sfxId": "BUFF",
+      "artPath": "/cards/C06_buoc_luot.png"
+    },
+    {
+      "id": "C07",
+      "name": "Đá ngang",
+      "rarity": "GREEN",
+      "category": "T",
+      "costNl": 2,
+      "cooldown": 0,
+      "actionType": "ATTACK",
+      "targetType": "ENEMY",
+      "unlockStage": 0,
+      "costG": 0,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "HIT",
+          "mult": 1.8
+        }
+      ],
+      "clipAlias": "H_SIDE_KICK",
+      "vfxId": "IMPACT",
+      "sfxId": "HIT_HEAVY",
+      "artPath": "/cards/C07_da_ngang.png"
+    },
+    {
+      "id": "C08",
+      "name": "Phản đòn",
+      "rarity": "GREEN",
+      "category": "P",
+      "costNl": 1,
+      "cooldown": 1,
+      "actionType": "REPLACE",
+      "targetType": "SELF",
+      "unlockStage": 0,
+      "costG": 0,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "SHIELD",
+          "ratio": 0.1
+        },
+        {
+          "op": "COUNTER",
+          "mult": 0.5,
+          "duration": 0
+        }
+      ],
+      "clipAlias": "H_GUARD",
+      "vfxId": "COUNTER",
+      "sfxId": "BLOCK",
+      "artPath": "/cards/C08_phan_don.png"
+    },
+    {
+      "id": "C09",
+      "name": "Tập trung",
+      "rarity": "GREEN",
+      "category": "S",
+      "costNl": 1,
+      "cooldown": 0,
+      "actionType": "TACTICAL",
+      "targetType": "ALLY",
+      "unlockStage": 0,
+      "costG": 0,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "ATK_UP",
+          "magnitude": 0.2,
+          "duration": 0
+        }
+      ],
+      "clipAlias": "H_CAST_BUFF",
+      "vfxId": "AURA",
+      "sfxId": "BUFF",
+      "artPath": "/cards/C09_tap_trung.png"
+    },
+    {
+      "id": "C10",
+      "name": "Tiếp sức",
+      "rarity": "GREEN",
+      "category": "H",
+      "costNl": 1,
+      "cooldown": 0,
+      "actionType": "REPLACE",
+      "targetType": "ALLY",
+      "unlockStage": 0,
+      "costG": 0,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "HEAL",
+          "ratio": 0.1
+        }
+      ],
+      "clipAlias": "H_CAST_HEAL",
+      "vfxId": "HEAL",
+      "sfxId": "HEAL",
+      "artPath": "/cards/C10_tiep_suc.png"
+    },
+    {
+      "id": "C11",
+      "name": "Đỡ thấp",
+      "rarity": "WHITE",
+      "category": "P",
+      "costNl": 1,
+      "cooldown": 0,
+      "actionType": "REPLACE",
+      "targetType": "SELF",
+      "unlockStage": 0,
+      "costG": 0,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "DR",
+          "magnitude": 0.25,
+          "duration": 0
+        },
+        {
+          "op": "TAUNT",
+          "duration": 0
+        }
+      ],
+      "clipAlias": "H_GUARD",
+      "vfxId": "TAUNT",
+      "sfxId": "BLOCK",
+      "artPath": "/cards/C11_do_thap.png"
+    },
+    {
+      "id": "C12",
+      "name": "Khích lệ",
+      "rarity": "GREEN",
+      "category": "S",
+      "costNl": 2,
+      "cooldown": 1,
+      "actionType": "TACTICAL",
+      "targetType": "TEAM",
+      "unlockStage": 0,
+      "costG": 0,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "ATK_UP",
+          "magnitude": 0.1,
+          "duration": 0
+        }
+      ],
+      "clipAlias": "H_CAST_BUFF",
+      "vfxId": "AURA",
+      "sfxId": "BUFF",
+      "artPath": "/cards/C12_khich_le.png"
+    },
+    {
+      "id": "C13",
+      "name": "Liên hoàn cước",
+      "rarity": "BLUE",
+      "category": "T",
+      "costNl": 2,
+      "cooldown": 1,
+      "actionType": "ATTACK",
+      "targetType": "ENEMY",
+      "unlockStage": 3,
+      "costG": 950,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "HIT",
+          "mult": 1.0
+        },
+        {
+          "op": "HIT",
+          "mult": 1.0
+        }
+      ],
+      "clipAlias": "H_DOUBLE_KICK",
+      "vfxId": "SLASH",
+      "sfxId": "HIT_LIGHT",
+      "artPath": "/cards/C13_lien_hoan_cuoc.png"
+    },
+    {
+      "id": "C14",
+      "name": "Xuyên giáp",
+      "rarity": "BLUE",
+      "category": "T",
+      "costNl": 2,
+      "cooldown": 1,
+      "actionType": "ATTACK",
+      "targetType": "ENEMY",
+      "unlockStage": 3,
+      "costG": 950,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "HIT",
+          "mult": 1.7,
+          "pen": 0.4
+        }
+      ],
+      "clipAlias": "H_PIERCE_KICK",
+      "vfxId": "PIERCE",
+      "sfxId": "HIT_HEAVY",
+      "artPath": "/cards/C14_xuyen_giap.png"
+    },
+    {
+      "id": "C15",
+      "name": "Hộ thể",
+      "rarity": "BLUE",
+      "category": "P",
+      "costNl": 2,
+      "cooldown": 1,
+      "actionType": "REPLACE",
+      "targetType": "SELF",
+      "unlockStage": 3,
+      "costG": 950,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "SHIELD",
+          "ratio": 0.3
+        }
+      ],
+      "clipAlias": "H_CAST_SHIELD",
+      "vfxId": "SHIELD",
+      "sfxId": "BLOCK",
+      "artPath": "/cards/C15_ho_the.png"
+    },
+    {
+      "id": "C16",
+      "name": "Thanh tâm",
+      "rarity": "BLUE",
+      "category": "H",
+      "costNl": 1,
+      "cooldown": 1,
+      "actionType": "REPLACE",
+      "targetType": "ALLY",
+      "unlockStage": 3,
+      "costG": 950,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "HEAL",
+          "ratio": 0.08
+        },
+        {
+          "op": "CLEANSE",
+          "count": 1
+        }
+      ],
+      "clipAlias": "H_CAST_HEAL",
+      "vfxId": "CLEANSE",
+      "sfxId": "HEAL",
+      "artPath": "/cards/C16_thanh_tam.png"
+    },
+    {
+      "id": "C17",
+      "name": "Bẻ nhịp",
+      "rarity": "BLUE",
+      "category": "K",
+      "costNl": 1,
+      "cooldown": 1,
+      "actionType": "TACTICAL",
+      "targetType": "ENEMY",
+      "unlockStage": 3,
+      "costG": 950,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "ATK_DOWN",
+          "magnitude": 0.15,
+          "duration": 0
+        }
+      ],
+      "clipAlias": "H_CAST_DEBUFF",
+      "vfxId": "DEBUFF",
+      "sfxId": "DEBUFF",
+      "artPath": "/cards/C17_be_nhip.png"
+    },
+    {
+      "id": "C18",
+      "name": "Vân bộ",
+      "rarity": "BLUE",
+      "category": "S",
+      "costNl": 1,
+      "cooldown": 1,
+      "actionType": "TACTICAL",
+      "targetType": "SELF",
+      "unlockStage": 3,
+      "costG": 950,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "EVADE",
+          "magnitude": 0.15,
+          "duration": 0
+        }
+      ],
+      "clipAlias": "H_DASH",
+      "vfxId": "AURA",
+      "sfxId": "BUFF",
+      "artPath": "/cards/C18_van_bo.png"
+    },
+    {
+      "id": "C19",
+      "name": "Lôi cước",
+      "rarity": "PURPLE",
+      "category": "T",
+      "costNl": 2,
+      "cooldown": 2,
+      "actionType": "ATTACK",
+      "targetType": "ENEMY",
+      "unlockStage": 10,
+      "costG": 1800,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "HIT",
+          "mult": 2.1,
+          "onHit": {
+            "key": "DEF_DOWN",
+            "magnitude": 0.15,
+            "duration": 0
+          }
+        }
+      ],
+      "clipAlias": "H_LIGHTNING_KICK",
+      "vfxId": "LIGHTNING",
+      "sfxId": "HIT_HEAVY",
+      "artPath": "/cards/C19_loi_cuoc.png"
+    },
+    {
+      "id": "C20",
+      "name": "Thiết bích",
+      "rarity": "PURPLE",
+      "category": "P",
+      "costNl": 2,
+      "cooldown": 2,
+      "actionType": "REPLACE",
+      "targetType": "TEAM",
+      "unlockStage": 10,
+      "costG": 1800,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "SHIELD",
+          "ratio": 0.12
+        }
+      ],
+      "clipAlias": "H_CAST_SHIELD",
+      "vfxId": "SHIELD",
+      "sfxId": "BLOCK",
+      "artPath": "/cards/C20_thiet_bich.png"
+    },
+    {
+      "id": "C21",
+      "name": "Mộc hồi",
+      "rarity": "PURPLE",
+      "category": "H",
+      "costNl": 2,
+      "cooldown": 2,
+      "actionType": "REPLACE",
+      "targetType": "TEAM",
+      "unlockStage": 10,
+      "costG": 1800,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "HEAL",
+          "ratio": 0.12
+        }
+      ],
+      "clipAlias": "H_CAST_HEAL",
+      "vfxId": "HEAL",
+      "sfxId": "HEAL",
+      "artPath": "/cards/C21_moc_hoi.png"
+    },
+    {
+      "id": "C22",
+      "name": "Tĩnh tâm",
+      "rarity": "PURPLE",
+      "category": "S",
+      "costNl": 1,
+      "cooldown": 1,
+      "actionType": "TACTICAL",
+      "targetType": "ALLY",
+      "unlockStage": 10,
+      "costG": 1800,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "CRIT_UP",
+          "magnitude": 0.15,
+          "duration": 0
+        }
+      ],
+      "clipAlias": "H_CAST_BUFF",
+      "vfxId": "AURA",
+      "sfxId": "BUFF",
+      "artPath": "/cards/C22_tinh_tam.png"
+    },
+    {
+      "id": "C23",
+      "name": "Khóa nhịp",
+      "rarity": "PURPLE",
+      "category": "K",
+      "costNl": 2,
+      "cooldown": 3,
+      "actionType": "REPLACE",
+      "targetType": "ENEMY",
+      "unlockStage": 10,
+      "costG": 1800,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "STUN",
+          "duration": 0
+        }
+      ],
+      "clipAlias": "H_CAST_DEBUFF",
+      "vfxId": "STUN",
+      "sfxId": "DEBUFF",
+      "artPath": "/cards/C23_khoa_nhip.png"
+    },
+    {
+      "id": "C24",
+      "name": "Phá khiên",
+      "rarity": "PURPLE",
+      "category": "T",
+      "costNl": 2,
+      "cooldown": 2,
+      "actionType": "ATTACK",
+      "targetType": "ENEMY",
+      "unlockStage": 10,
+      "costG": 1800,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "BREAK"
+        },
+        {
+          "op": "HIT",
+          "mult": 1.4
+        }
+      ],
+      "clipAlias": "H_BREAK_STRIKE",
+      "vfxId": "BREAK",
+      "sfxId": "SHIELD_BREAK",
+      "artPath": "/cards/C24_pha_khien.png"
+    },
+    {
+      "id": "C25",
+      "name": "Hỏa luân",
+      "rarity": "ORANGE",
+      "category": "T",
+      "costNl": 3,
+      "cooldown": 2,
+      "actionType": "ATTACK",
+      "targetType": "ENEMY",
+      "unlockStage": 20,
+      "costG": 3400,
+      "costJ": 0,
+      "commanderOnly": true,
+      "program": [
+        {
+          "op": "HIT",
+          "mult": 0.9
+        },
+        {
+          "op": "HIT",
+          "mult": 0.9
+        },
+        {
+          "op": "HIT",
+          "mult": 0.9
+        }
+      ],
+      "clipAlias": "H_TRIPLE_KICK",
+      "vfxId": "FIRE",
+      "sfxId": "HIT_HEAVY",
+      "artPath": "/cards/C25_hoa_luan.png"
+    },
+    {
+      "id": "C26",
+      "name": "Long hộ",
+      "rarity": "ORANGE",
+      "category": "P",
+      "costNl": 3,
+      "cooldown": 3,
+      "actionType": "REPLACE",
+      "targetType": "TEAM",
+      "unlockStage": 20,
+      "costG": 3400,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "SHIELD",
+          "ratio": 0.2
+        }
+      ],
+      "clipAlias": "H_CAST_SHIELD",
+      "vfxId": "SHIELD",
+      "sfxId": "BLOCK",
+      "artPath": "/cards/C26_long_ho.png"
+    },
+    {
+      "id": "C27",
+      "name": "Hồi xuân",
+      "rarity": "ORANGE",
+      "category": "H",
+      "costNl": 3,
+      "cooldown": 3,
+      "actionType": "REPLACE",
+      "targetType": "TEAM",
+      "unlockStage": 20,
+      "costG": 3400,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "HEAL",
+          "ratio": 0.2
+        }
+      ],
+      "clipAlias": "H_CAST_HEAL",
+      "vfxId": "HEAL",
+      "sfxId": "HEAL",
+      "artPath": "/cards/C27_hoi_xuan.png"
+    },
+    {
+      "id": "C28",
+      "name": "Lôi trận",
+      "rarity": "ORANGE",
+      "category": "K",
+      "costNl": 3,
+      "cooldown": 2,
+      "actionType": "ATTACK",
+      "targetType": "ENEMY",
+      "unlockStage": 20,
+      "costG": 3400,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "HIT",
+          "mult": 1.5,
+          "onHit": {
+            "key": "ATK_DOWN",
+            "magnitude": 0.25,
+            "duration": 0
+          }
+        }
+      ],
+      "clipAlias": "H_POWER_CAST",
+      "vfxId": "LIGHTNING",
+      "sfxId": "HIT_HEAVY",
+      "artPath": "/cards/C28_loi_tran.png"
+    },
+    {
+      "id": "C29",
+      "name": "Nguyệt ảnh",
+      "rarity": "PINK",
+      "category": "S",
+      "costNl": 2,
+      "cooldown": 2,
+      "actionType": "TACTICAL",
+      "targetType": "SELF",
+      "unlockStage": 20,
+      "costG": 4800,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "CRIT_UP",
+          "magnitude": 0.2,
+          "duration": 0
+        },
+        {
+          "op": "EVADE",
+          "magnitude": 0.1,
+          "duration": 0
+        }
+      ],
+      "clipAlias": "H_CAST_BUFF",
+      "vfxId": "AURA",
+      "sfxId": "BUFF",
+      "artPath": "/cards/C29_nguyet_anh.png"
+    },
+    {
+      "id": "C30",
+      "name": "Băng tâm",
+      "rarity": "PINK",
+      "category": "P",
+      "costNl": 3,
+      "cooldown": 3,
+      "actionType": "REPLACE",
+      "targetType": "TEAM",
+      "unlockStage": 20,
+      "costG": 4800,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "DR",
+          "magnitude": 0.35,
+          "duration": 0
+        }
+      ],
+      "clipAlias": "H_CAST_SHIELD",
+      "vfxId": "DR",
+      "sfxId": "BLOCK",
+      "artPath": "/cards/C30_bang_tam.png"
+    },
+    {
+      "id": "C31",
+      "name": "Phượng vũ",
+      "rarity": "PINK",
+      "category": "T",
+      "costNl": 3,
+      "cooldown": 3,
+      "actionType": "ATTACK",
+      "targetType": "ENEMY",
+      "unlockStage": 20,
+      "costG": 4800,
+      "costJ": 0,
+      "commanderOnly": true,
+      "program": [
+        {
+          "op": "HIT",
+          "mult": 2.7,
+          "pen": 0.25
+        }
+      ],
+      "clipAlias": "H_PHOENIX_KICK",
+      "vfxId": "FIRE",
+      "sfxId": "CRITICAL",
+      "artPath": "/cards/C31_phuong_vu.png"
+    },
+    {
+      "id": "C32",
+      "name": "Tinh quang",
+      "rarity": "PINK",
+      "category": "H",
+      "costNl": 3,
+      "cooldown": 3,
+      "actionType": "REPLACE",
+      "targetType": "TEAM",
+      "unlockStage": 20,
+      "costG": 4800,
+      "costJ": 0,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "HEAL",
+          "ratio": 0.15
+        },
+        {
+          "op": "CLEANSE",
+          "count": 1
+        }
+      ],
+      "clipAlias": "H_CAST_HEAL",
+      "vfxId": "CLEANSE",
+      "sfxId": "HEAL",
+      "artPath": "/cards/C32_tinh_quang.png"
+    },
+    {
+      "id": "C33",
+      "name": "Long quyền",
+      "rarity": "RED",
+      "category": "T",
+      "costNl": 3,
+      "cooldown": 3,
+      "actionType": "ATTACK",
+      "targetType": "ENEMY",
+      "unlockStage": 30,
+      "costG": 7000,
+      "costJ": 8,
+      "commanderOnly": true,
+      "program": [
+        {
+          "op": "HIT",
+          "mult": 3.0,
+          "penIfShield": 0.15
+        }
+      ],
+      "clipAlias": "H_DRAGON_PUNCH",
+      "vfxId": "PIERCE",
+      "sfxId": "CRITICAL",
+      "artPath": "/cards/C33_long_quyen.png"
+    },
+    {
+      "id": "C34",
+      "name": "Thiên hộ",
+      "rarity": "RED",
+      "category": "P",
+      "costNl": 3,
+      "cooldown": 3,
+      "actionType": "REPLACE",
+      "targetType": "TEAM",
+      "unlockStage": 30,
+      "costG": 7000,
+      "costJ": 8,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "SHIELD",
+          "ratio": 0.25
+        }
+      ],
+      "clipAlias": "H_CAST_SHIELD",
+      "vfxId": "SHIELD",
+      "sfxId": "BLOCK",
+      "artPath": "/cards/C34_thien_ho.png"
+    },
+    {
+      "id": "C35",
+      "name": "Hợp nhất",
+      "rarity": "RED",
+      "category": "S",
+      "costNl": 3,
+      "cooldown": 3,
+      "actionType": "TACTICAL",
+      "targetType": "TEAM",
+      "unlockStage": 30,
+      "costG": 7000,
+      "costJ": 8,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "ATK_UP",
+          "magnitude": 0.25,
+          "duration": 0
+        }
+      ],
+      "clipAlias": "H_CAST_BUFF",
+      "vfxId": "AURA",
+      "sfxId": "BUFF",
+      "artPath": "/cards/C35_hop_nhat.png"
+    },
+    {
+      "id": "C36",
+      "name": "Bình minh",
+      "rarity": "RED",
+      "category": "H",
+      "costNl": 3,
+      "cooldown": 3,
+      "actionType": "REPLACE",
+      "targetType": "TEAM",
+      "unlockStage": 30,
+      "costG": 7000,
+      "costJ": 8,
+      "commanderOnly": false,
+      "program": [
+        {
+          "op": "HEAL",
+          "ratio": 0.25
+        }
+      ],
+      "clipAlias": "H_CAST_HEAL",
+      "vfxId": "HEAL",
+      "sfxId": "HEAL",
+      "artPath": "/cards/C36_binh_minh.png"
+    }
+  ],
+  "archetypeDecks": [
+    {
+      "id": "STARTER",
+      "name": "Tân thủ",
+      "cardIds": [
+        "C01",
+        "C02",
+        "C03",
+        "C04",
+        "C05",
+        "C06",
+        "C07",
+        "C08",
+        "C09",
+        "C10",
+        "C11",
+        "C12"
+      ],
+      "unlockStage": 0
+    },
+    {
+      "id": "FAST_ATK",
+      "name": "Tấn công nhanh",
+      "cardIds": [
+        "C01",
+        "C02",
+        "C03",
+        "C04",
+        "C05",
+        "C07",
+        "C09",
+        "C10",
+        "C12",
+        "C13",
+        "C14",
+        "C17"
+      ],
+      "unlockStage": 3
+    },
+    {
+      "id": "GUARDIAN",
+      "name": "Hộ vệ",
+      "cardIds": [
+        "C01",
+        "C02",
+        "C07",
+        "C04",
+        "C05",
+        "C08",
+        "C10",
+        "C11",
+        "C15",
+        "C17",
+        "C20",
+        "C21"
+      ],
+      "unlockStage": 10
+    },
+    {
+      "id": "HEALER",
+      "name": "Hồi phục",
+      "cardIds": [
+        "C01",
+        "C02",
+        "C07",
+        "C04",
+        "C05",
+        "C09",
+        "C10",
+        "C13",
+        "C16",
+        "C17",
+        "C20",
+        "C21"
+      ],
+      "unlockStage": 10
+    },
+    {
+      "id": "BREAKER",
+      "name": "Phá giáp",
+      "cardIds": [
+        "C01",
+        "C02",
+        "C03",
+        "C04",
+        "C05",
+        "C09",
+        "C12",
+        "C13",
+        "C14",
+        "C19",
+        "C20",
+        "C24"
+      ],
+      "unlockStage": 10
+    }
+  ]
+}

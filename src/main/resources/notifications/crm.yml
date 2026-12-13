@@ -29,17 +29,31 @@ notifications:
 
   # CR03 | P1 | Job: sau 30 phút theo thời gian thực cả ngoài giờ; lặp 60 phút (đề xuất). Người phụ trách hoặc hàng chờ; dừng khi có liên hệ hợp lệ hoặc Lead kết thúc.
   LEAD_FIRST_CONTACT_OVERDUE:
-    type: CRM
-    referenceType: LEAD
-    recipientStrategy: USER
-    title: "Khách hàng chưa được liên hệ"
-    body: "Lead mới đã chờ {{overdueMinutes}} phút nhưng chưa được ghi nhận liên hệ. Vui lòng xử lý."
-    requiredVariables:
-      - overdueMinutes
-    payload:
-      required:
-        - event
-        - leadId
+    variants:
+      DEFAULT:
+        type: CRM
+        referenceType: LEAD
+        recipientStrategy: USER
+        title: "Khách hàng chưa được liên hệ"
+        body: "Lead mới đã chờ {{overdueMinutes}} phút nhưng chưa được ghi nhận liên hệ. Vui lòng xử lý."
+        requiredVariables:
+          - overdueMinutes
+        payload:
+          required:
+            - event
+            - leadId
+      QUEUE:
+        type: CRM
+        referenceType: LEAD
+        recipientStrategy: PERMISSION
+        title: "Khách hàng chưa được liên hệ"
+        body: "Lead mới đã chờ {{overdueMinutes}} phút nhưng chưa được ghi nhận liên hệ. Vui lòng xử lý."
+        requiredVariables:
+          - overdueMinutes
+        payload:
+          required:
+            - event
+            - leadId
 
   # CR04 | P0 | Job đúng nextFollowUpAt; assignedUser; một lần/mốc. Chỉ Lead còn cần chăm sóc.
   LEAD_FOLLOW_UP_DUE:

@@ -1,0 +1,114 @@
+{
+  "version": "6.0.0",
+  "skus": [
+    {
+      "sku": "S01",
+      "name": "Rương đồng",
+      "desc": "10 mảnh thẻ",
+      "costG": 1000,
+      "costJ": 10,
+      "limit": "1/DAY",
+      "unlockStage": 3
+    },
+    {
+      "sku": "S02",
+      "name": "Rương bạc",
+      "desc": "20 mảnh thẻ + 1 bình ST nhỏ",
+      "costG": 1800,
+      "costJ": 18,
+      "limit": "1/WEEK",
+      "unlockStage": 3
+    },
+    {
+      "sku": "S03",
+      "name": "Bình ST vừa (+30 ST)",
+      "desc": "+30 Thể lực",
+      "costG": 300,
+      "costJ": 0,
+      "limit": "1/WEEK",
+      "unlockStage": 3
+    },
+    {
+      "sku": "S04",
+      "name": "Bình ST lớn (+50 ST)",
+      "desc": "Chỉ nhận từ thành tựu",
+      "costG": 0,
+      "costJ": 0,
+      "limit": "ACHIEVEMENT_ONLY",
+      "unlockStage": 0
+    },
+    {
+      "sku": "S05",
+      "name": "Đổi 1 thẻ C13–24",
+      "desc": "10 mảnh thẻ",
+      "costG": 0,
+      "costJ": 0,
+      "costFragments": 10,
+      "limit": "UNOWNED_UNLOCKED",
+      "unlockStage": 3
+    },
+    {
+      "sku": "S06",
+      "name": "Khung avatar Gió",
+      "desc": "Trang trí hồ sơ",
+      "costG": 500,
+      "costJ": 0,
+      "limit": "ONCE",
+      "unlockStage": 3
+    },
+    {
+      "sku": "S07",
+      "name": "Khung Chuyên cần",
+      "desc": "Trang trí hồ sơ",
+      "costG": 0,
+      "costJ": 20,
+      "limit": "ONCE",
+      "unlockStage": 3
+    },
+    {
+      "sku": "S11_STONE",
+      "name": "Khung Đá",
+      "desc": "Trang trí hồ sơ",
+      "costG": 700,
+      "costJ": 0,
+      "limit": "ONCE",
+      "unlockStage": 20
+    },
+    {
+      "sku": "S11_FIRE",
+      "name": "Khung Lửa",
+      "desc": "Trang trí hồ sơ",
+      "costG": 900,
+      "costJ": 0,
+      "limit": "ONCE",
+      "unlockStage": 30
+    },
+    {
+      "sku": "S12_WIND",
+      "name": "Hiệu ứng thắng Gió",
+      "desc": "Thẩm mỹ kết trận",
+      "costG": 1200,
+      "costJ": 0,
+      "limit": "ONCE",
+      "unlockStage": 10
+    },
+    {
+      "sku": "S12_STONE",
+      "name": "Hiệu ứng thắng Đá",
+      "desc": "Thẩm mỹ kết trận",
+      "costG": 1200,
+      "costJ": 0,
+      "limit": "ONCE",
+      "unlockStage": 20
+    },
+    {
+      "sku": "S12_FIRE",
+      "name": "Hiệu ứng thắng Lửa",
+      "desc": "Thẩm mỹ kết trận",
+      "costG": 1200,
+      "costJ": 0,
+      "limit": "ONCE",
+      "unlockStage": 30
+    }
+  ]
+}

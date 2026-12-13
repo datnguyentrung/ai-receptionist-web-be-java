@@ -252,6 +252,20 @@ public class GameProfileEconomyService {
     }
 
     @Transactional
+    public GameProfile grantAccountXp(UUID studentId, int deltaXp) {
+        UUID tenantId = TenantContext.requireTenantId();
+        GameProfile profile = profileRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseThrow();
+        if (deltaXp <= 0) {
+            return profile;
+        }
+        int nextXp = profile.getAccountXp() + deltaXp;
+        profile.setAccountXp(nextXp);
+        profile.setAccountLevel(GameAccountProgression.levelForTotalXp(nextXp));
+        profile.setUpdatedAt(Instant.now());
+        return profileRepo.save(profile);
+    }
+
+    @Transactional
     public GameOwnedHero upgradeHero(UUID studentId, String heroId, String idempotencyKey) {
         UUID tenantId = TenantContext.requireTenantId();
         GameProfile profile = profileRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseThrow();

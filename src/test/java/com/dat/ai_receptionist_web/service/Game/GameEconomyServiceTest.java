@@ -51,4 +51,19 @@ class GameEconomyServiceTest {
         // Score s=60 -> ATK 300.00
         assertEquals(30000, GameFormulaMath.commanderBaseAtkCenti(60));
     }
+
+    @Test
+    void accountProgressionLevelAndCapMath() {
+        assertEquals(100, GameAccountProgression.xpRequiredForNextLevel(1));
+        assertEquals(125, GameAccountProgression.xpRequiredForNextLevel(2));
+        assertEquals(1300, GameAccountProgression.xpRequiredForNextLevel(49));
+        assertEquals(0, GameAccountProgression.xpRequiredForNextLevel(50));
+
+        assertEquals(1, GameAccountProgression.levelForTotalXp(0));
+        assertEquals(1, GameAccountProgression.levelForTotalXp(99));
+        assertEquals(2, GameAccountProgression.levelForTotalXp(100));
+        assertEquals(2, GameAccountProgression.levelForTotalXp(224));
+        assertEquals(3, GameAccountProgression.levelForTotalXp(225));
+        assertEquals(50, GameAccountProgression.levelForTotalXp(1_000_000));
+    }
 }

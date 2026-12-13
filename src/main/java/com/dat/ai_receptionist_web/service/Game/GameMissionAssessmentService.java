@@ -48,6 +48,7 @@ public class GameMissionAssessmentService {
         }
         // Grant LOGIN reward idempotently
         economyService.applyLedgerMutation(studentId, "G", 20, "DAILY_LOGIN", today.toString());
+        economyService.grantAccountXp(studentId, 10);
         return created;
     }
 
@@ -94,9 +95,26 @@ public class GameMissionAssessmentService {
                 default -> 30;
             };
             economyService.applyLedgerMutation(studentId, "G", rewardG, "DAILY_MISSION_" + group, today + "_" + group);
+            economyService.grantAccountXp(studentId, resolveMissionRewardXp(group));
         }
         assignmentRepo.save(assign);
         return Map.of("passed", passed, "correct", correct, "required", required, "explanations", explanations);
+    }
+
+    private int resolveMissionRewardXp(String group) {
+        JsonNode groups = catalog.getMissionsCatalog().get("groups");
+        if (groups != null && groups.isArray()) {
+            for (JsonNode g : groups) {
+                if (group.equals(g.path("group").asText()) && g.has("rewardXp")) {
+                    return g.get("rewardXp").asInt();
+                }
+            }
+        }
+        return switch (group) {
+            case "MOVE_M", "QUIZ_ADV" -> 20;
+            case "MOVE_H" -> 30;
+            default -> 10;
+        };
     }
 
     @Transactional

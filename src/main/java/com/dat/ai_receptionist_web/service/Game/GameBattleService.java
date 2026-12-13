@@ -208,7 +208,8 @@ public class GameBattleService {
                 firstClearRepo.save(newFc);
 
                 economyService.applyLedgerMutation(studentId, "G", stage.get("firstClearG").asInt(), "STAGE_FIRST_CLEAR", "S" + stageNum);
-                GameProfile prof = profileRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseThrow();
+                int firstClearXp = stage != null && stage.has("firstClearXp") ? stage.get("firstClearXp").asInt(10) : 10;
+                GameProfile prof = economyService.grantAccountXp(studentId, firstClearXp);
                 prof.setHighestStageCleared(Math.max(prof.getHighestStageCleared(), stageNum));
                 profileRepo.save(prof);
                 battle.setRewardStatus("GRANTED");

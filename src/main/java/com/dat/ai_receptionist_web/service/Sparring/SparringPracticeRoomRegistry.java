@@ -475,13 +475,21 @@ public class SparringPracticeRoomRegistry {
         }
 
         /**
-         * Ghi nhận metadata video; không cho upload lần thứ hai khi cờ videoUploaded đã bật.
+         * Ghi nhận metadata video; cho phép đổi video khi phòng ở trạng thái WAITING, PAUSED hoặc FINISHED.
          */
         synchronized Snapshot videoUploaded(
                 String objectPath,
                 String signedUrl) {
             lastTouched = clock.getAsLong();
-            if (state.videoUploaded) throw invalid();
+            if ("RUNNING".equals(state.status)
+                    || "COUNTDOWN".equals(state.status)
+                    || "CLOSED".equals(state.status)) {
+                throw invalid();
+            }
+            if (state.videoUploaded) {
+                pendingVotes.clear();
+                state.reset();
+            }
             state.videoUploaded = true;
             state.objectPath = objectPath;
             state.videoUrl = signedUrl;

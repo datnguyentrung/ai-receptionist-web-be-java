@@ -85,7 +85,14 @@ public class SecurityConfiguration {
                         ).permitAll()
                         .requestMatchers(
                                 HttpMethod.GET,
-                                "/api/v1/activity-features"
+                                "/api/v1/activity-features",
+                                "/api/v1/sparring/practice-rooms/*/video",
+                                "/api/v1/sparring/practice-rooms/*/video.mp4"
+                        ).permitAll()
+                        .requestMatchers(
+                                HttpMethod.HEAD,
+                                "/api/v1/sparring/practice-rooms/*/video",
+                                "/api/v1/sparring/practice-rooms/*/video.mp4"
                         ).permitAll()
                         .requestMatchers(
                                 "/api/v1/internal/fog/**",

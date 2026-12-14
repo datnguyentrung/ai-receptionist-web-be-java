@@ -181,4 +181,38 @@ class SparringPracticeRoomRegistryTest {
         assertEquals("PAUSED", back.status());
         assertEquals(2_000L, back.mediaOffsetMs());
     }
+
+    @Test
+    void allowsReplacingVideoWhenNotRunningAndResetsTimeline() {
+        SparringPracticeRoomRegistry registry = new SparringPracticeRoomRegistry();
+        String code = registry.create(new SparringPracticeCreateRequest(1, 1)).roomCode();
+        UUID judge = UUID.randomUUID(), host = UUID.randomUUID();
+        registry.connected(code, judge, false);
+
+        registry.videoUploaded(code, "practice/" + code + "/video.mp4", "/api/v1/sparring/practice-rooms/" + code + "/video?token=first");
+        registry.command(code, judge, false, "ready", null, null);
+        registry.command(code, host, true, "seek", null, null, 5_000L);
+
+        long beforeVersion = registry.get(code).snapshot().timelineVersion();
+        SparringPracticeRoomResponse.Snapshot replaced = registry.videoUploaded(
+                code,
+                "practice/" + code + "/video.mp4",
+                "/api/v1/sparring/practice-rooms/" + code + "/video?token=second"
+        ).snapshot();
+
+        assertEquals("WAITING", replaced.status());
+        assertEquals(0L, replaced.mediaOffsetMs());
+        assertEquals(0, replaced.redScore());
+        assertEquals(0, replaced.blueScore());
+        assertTrue(replaced.timelineVersion() > beforeVersion);
+        assertEquals("/api/v1/sparring/practice-rooms/" + code + "/video?token=second", replaced.videoUrl());
+
+        // Đang COUNTDOWN thì không cho đổi video.
+        registry.command(code, host, true, "start", null, null);
+        assertThrows(RuntimeException.class, () -> registry.videoUploaded(
+                code,
+                "practice/" + code + "/video.mp4",
+                "/api/v1/sparring/practice-rooms/" + code + "/video?token=third"
+        ));
+    }
 }

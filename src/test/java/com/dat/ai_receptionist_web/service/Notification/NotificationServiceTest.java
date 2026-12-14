@@ -6,8 +6,8 @@ import com.dat.ai_receptionist_web.domain.Notification.Notification;
 import com.dat.ai_receptionist_web.domain.Notification.NotificationRecipient;
 import com.dat.ai_receptionist_web.domain.Security.User;
 import com.dat.ai_receptionist_web.dto.Notification.NotificationDTO;
+import com.dat.ai_receptionist_web.enums.Notification.NotificationType;
 import com.dat.ai_receptionist_web.enums.Security.RelationshipType;
-import com.dat.ai_receptionist_web.enums.Training.NotificationType;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.NotificationErrorCode;
 import com.dat.ai_receptionist_web.mapper.Notification.NotificationMapper;
@@ -48,22 +48,38 @@ class NotificationServiceTest {
                 mock(NotificationRecipientEligibilityPolicy.class),
                 mock(NotificationDeliveryService.class),
                 Mappers.getMapper(NotificationMapper.class),
-                afterCommitExecutor);
+                afterCommitExecutor
+        );
 
         UUID userId = UUID.randomUUID();
         User user = User.builder().userId(userId).build();
         when(userRepository.findAllById(Set.of(userId))).thenReturn(List.of(user));
         when(notificationRepository.save(any(Notification.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(recipientService.createRecipient(any(), eq(user), isNull(), any(), isNull(), eq(ALLOW)))
+        when(recipientService.createRecipient(
+                any(),
+                eq(user),
+                isNull(),
+                any(),
+                isNull(),
+                eq(ALLOW)
+        ))
                 .thenAnswer(invocation -> NotificationRecipient.builder()
                         .notification(invocation.getArgument(0))
                         .recipientUser(user)
                         .build());
 
         NotificationDTO.Response response = service.create(new NotificationDTO.CreateRequest(
-                "title", "body", NotificationType.CLASS_SCHEDULE, "COURSE_SCHEDULE_CHANGE",
-                UUID.randomUUID().toString(), "{}", Set.of(userId), null, null));
+                "title",
+                "body",
+                NotificationType.CLASS_SCHEDULE,
+                "COURSE_SCHEDULE_CHANGE",
+                UUID.randomUUID().toString(),
+                "{}",
+                Set.of(userId),
+                null,
+                null
+        ));
 
         assertThat(response.recipientCount()).isEqualTo(1);
         @SuppressWarnings("unchecked")
@@ -89,23 +105,49 @@ class NotificationServiceTest {
                 mock(NotificationRecipientEligibilityPolicy.class),
                 mock(NotificationDeliveryService.class),
                 Mappers.getMapper(NotificationMapper.class),
-                mock(TransactionAfterCommitExecutor.class));
+                mock(TransactionAfterCommitExecutor.class)
+        );
 
         UUID userId = UUID.randomUUID();
         User user = User.builder().userId(userId).build();
-        when(userRepository.findUserIdsByRoleCode(any(), eq("SYSTEM_ADMIN"))).thenReturn(List.of(userId));
+        when(userRepository.findUserIdsByRoleCode(
+                any(),
+                eq("SYSTEM_ADMIN")
+        )).thenReturn(List.of(userId));
         when(userRepository.findAllById(Set.of(userId))).thenReturn(List.of(user));
         when(notificationRepository.save(any(Notification.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(recipientService.createRecipient(any(), eq(user), isNull(), any(), isNull(), eq(ALLOW)))
+        when(recipientService.createRecipient(
+                any(),
+                eq(user),
+                isNull(),
+                any(),
+                isNull(),
+                eq(ALLOW)
+        ))
                 .thenReturn(NotificationRecipient.builder().recipientUser(user).build());
 
         NotificationDTO.Response response = service.create(new NotificationDTO.CreateRequest(
-                "schedule changed", "body", NotificationType.CLASS_SCHEDULE, "COURSE_SCHEDULE_CHANGE",
-                UUID.randomUUID().toString(), "{}", null, null, Set.of("system_admin")));
+                "schedule changed",
+                "body",
+                NotificationType.CLASS_SCHEDULE,
+                "COURSE_SCHEDULE_CHANGE",
+                UUID.randomUUID().toString(),
+                "{}",
+                null,
+                null,
+                Set.of("system_admin")
+        ));
 
         assertThat(response.recipientCount()).isEqualTo(1);
-        verify(recipientService).createRecipient(any(), eq(user), isNull(), any(), isNull(), eq(ALLOW));
+        verify(recipientService).createRecipient(
+                any(),
+                eq(user),
+                isNull(),
+                any(),
+                isNull(),
+                eq(ALLOW)
+        );
     }
 
     @Test
@@ -122,7 +164,8 @@ class NotificationServiceTest {
                 eligibilityPolicy,
                 mock(NotificationDeliveryService.class),
                 mock(NotificationMapper.class),
-                mock(TransactionAfterCommitExecutor.class));
+                mock(TransactionAfterCommitExecutor.class)
+        );
 
         UUID personId = UUID.randomUUID();
         UserPerson candidate = UserPerson.builder()
@@ -135,16 +178,33 @@ class NotificationServiceTest {
         when(eligibilityPolicy.decide(any())).thenReturn(UNSUPPORTED);
 
         assertThatThrownBy(() -> service.create(new NotificationDTO.CreateRequest(
-                "title", "body", NotificationType.ATTENDANCE, "STUDENT_CHECK_IN",
-                UUID.randomUUID().toString(), "{}", null, Set.of(personId), null)))
-                .isInstanceOfSatisfying(ApiException.class, exception ->
-                        assertThat(exception.getErrorCode())
-                                .isEqualTo(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_ELIGIBLE))
-                .isInstanceOfSatisfying(ApiException.class, exception ->
-                        assertThat(exception.responseDetail())
-                                .isEqualTo(NotificationRecipientService.UNSUPPORTED_DETAIL));
+                "title",
+                "body",
+                NotificationType.ATTENDANCE,
+                "STUDENT_CHECK_IN",
+                UUID.randomUUID().toString(),
+                "{}",
+                null,
+                Set.of(personId),
+                null
+        )))
+                .isInstanceOfSatisfying(
+                        ApiException.class,
+                        exception ->
+                                assertThat(exception.getErrorCode())
+                                        .isEqualTo(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_ELIGIBLE)
+                )
+                .isInstanceOfSatisfying(
+                        ApiException.class,
+                        exception ->
+                                assertThat(exception.responseDetail())
+                                        .isEqualTo(NotificationRecipientService.UNSUPPORTED_DETAIL)
+                );
 
-        verify(notificationRepository, never()).save(any());
+        verify(
+                notificationRepository,
+                never()
+        ).save(any());
     }
 
     @Test
@@ -160,7 +220,8 @@ class NotificationServiceTest {
                 new NotificationRecipientEligibilityPolicy(),
                 mock(NotificationDeliveryService.class),
                 mock(NotificationMapper.class),
-                mock(TransactionAfterCommitExecutor.class));
+                mock(TransactionAfterCommitExecutor.class)
+        );
 
         when(userPersonRepository.findActiveByPersonIds(anySet())).thenReturn(List.of(UserPerson.builder()
                 .user(User.builder().userId(UUID.randomUUID()).build())
@@ -170,10 +231,21 @@ class NotificationServiceTest {
                 .build()));
 
         assertThatThrownBy(() -> service.create(new NotificationDTO.CreateRequest(
-                "title", "body", NotificationType.SYSTEM, "SYSTEM", "1", "{}",
-                Set.of(UUID.randomUUID()), Set.of(UUID.randomUUID()), null)))
+                "title",
+                "body",
+                NotificationType.SYSTEM,
+                "SYSTEM",
+                "1",
+                "{}",
+                Set.of(UUID.randomUUID()),
+                Set.of(UUID.randomUUID()),
+                null
+        )))
                 .isInstanceOf(ApiException.class);
 
-        verify(notificationRepository, never()).save(any());
+        verify(
+                notificationRepository,
+                never()
+        ).save(any());
     }
 }

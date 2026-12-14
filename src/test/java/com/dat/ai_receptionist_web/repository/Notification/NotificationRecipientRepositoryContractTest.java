@@ -1,6 +1,6 @@
 package com.dat.ai_receptionist_web.repository.Notification;
 
-import com.dat.ai_receptionist_web.enums.Training.NotificationType;
+import com.dat.ai_receptionist_web.enums.Notification.NotificationType;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.jpa.repository.Query;
 
@@ -16,11 +16,23 @@ class NotificationRecipientRepositoryContractTest {
     @Test
     void mineQueriesUseCurrentUserAndActivePersonScope() throws Exception {
         Query findMine = NotificationRecipientRepository.class
-                .getMethod("findMine", UUID.class, UUID.class, Boolean.class, NotificationType.class,
-                        String.class, org.springframework.data.domain.Pageable.class)
+                .getMethod(
+                        "findMine",
+                        UUID.class,
+                        UUID.class,
+                        Boolean.class,
+                        NotificationType.class,
+                        String.class,
+                        org.springframework.data.domain.Pageable.class
+                )
                 .getAnnotation(Query.class);
         Query findMineById = NotificationRecipientRepository.class
-                .getMethod("findMineById", UUID.class, UUID.class, UUID.class)
+                .getMethod(
+                        "findMineById",
+                        UUID.class,
+                        UUID.class,
+                        UUID.class
+                )
                 .getAnnotation(Query.class);
 
         assertVisibleScope(findMine.value());
@@ -31,8 +43,15 @@ class NotificationRecipientRepositoryContractTest {
     @Test
     void mineListFiltersAreOptionalAndScopedInsideTheSameQuery() throws Exception {
         Query findMine = NotificationRecipientRepository.class
-                .getMethod("findMine", UUID.class, UUID.class, Boolean.class, NotificationType.class,
-                        String.class, org.springframework.data.domain.Pageable.class)
+                .getMethod(
+                        "findMine",
+                        UUID.class,
+                        UUID.class,
+                        Boolean.class,
+                        NotificationType.class,
+                        String.class,
+                        org.springframework.data.domain.Pageable.class
+                )
                 .getAnnotation(Query.class);
 
         assertThat(findMine.value())
@@ -46,17 +65,30 @@ class NotificationRecipientRepositoryContractTest {
     @Test
     void unreadAndReadAllQueriesUseSameCurrentScope() throws Exception {
         Query countUnread = NotificationRecipientRepository.class
-                .getMethod("countUnreadMine", UUID.class, UUID.class)
+                .getMethod(
+                        "countUnreadMine",
+                        UUID.class,
+                        UUID.class
+                )
                 .getAnnotation(Query.class);
         Query markAllRead = NotificationRecipientRepository.class
-                .getMethod("markAllRead", UUID.class, UUID.class, LocalDateTime.class)
+                .getMethod(
+                        "markAllRead",
+                        UUID.class,
+                        UUID.class,
+                        LocalDateTime.class
+                )
                 .getAnnotation(Query.class);
 
         assertVisibleScope(countUnread.value());
         assertVisibleScope(markAllRead.value());
         assertThat(countUnread.value()).contains("nr.read = false");
         assertThat(markAllRead.value())
-                .contains("set nr.read = true", "nr.readAt = :readAt", "nr.read = false");
+                .contains(
+                        "set nr.read = true",
+                        "nr.readAt = :readAt",
+                        "nr.read = false"
+                );
     }
 
     @Test
@@ -71,7 +103,8 @@ class NotificationRecipientRepositoryContractTest {
                 .contains("ON notification.notification_recipient(notification_id, recipient_user_id)")
                 .contains("WHERE context_person_id IS NULL")
                 .contains("CREATE UNIQUE INDEX uk_notification_recipient_context")
-                .contains("ON notification.notification_recipient(notification_id, recipient_user_id, context_person_id)")
+                .contains("ON notification.notification_recipient(notification_id, recipient_user_id, " +
+                        "context_person_id)")
                 .contains("WHERE context_person_id IS NOT NULL")
                 .doesNotContain("NULLS NOT DISTINCT");
     }
@@ -82,6 +115,9 @@ class NotificationRecipientRepositoryContractTest {
                 .contains(":activePersonId is null and nr.contextPerson is null")
                 .contains(":activePersonId is not null")
                 .contains("nr.contextPerson is null or nr.contextPerson.personId = :activePersonId")
-                .doesNotContain("UserPerson up", "findActiveUserIdsByPersonId");
+                .doesNotContain(
+                        "UserPerson up",
+                        "findActiveUserIdsByPersonId"
+                );
     }
 }

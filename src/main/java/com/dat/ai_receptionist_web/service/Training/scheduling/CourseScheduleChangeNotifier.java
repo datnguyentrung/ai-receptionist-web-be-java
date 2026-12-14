@@ -1,8 +1,8 @@
 package com.dat.ai_receptionist_web.service.Training.scheduling;
 
 import com.dat.ai_receptionist_web.dto.Notification.NotificationDTO;
+import com.dat.ai_receptionist_web.enums.Notification.NotificationType;
 import com.dat.ai_receptionist_web.enums.Training.LeaveRequestStatus;
-import com.dat.ai_receptionist_web.enums.Training.NotificationType;
 import com.dat.ai_receptionist_web.enums.Training.ScheduleImpactType;
 import com.dat.ai_receptionist_web.service.Notification.NotificationService;
 import com.dat.ai_receptionist_web.service.Notification.TransactionAfterCommitExecutor;
@@ -11,11 +11,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Nhận danh sách LeaveRequest bị ảnh hưởng (phát hiện trong transaction) và
@@ -31,7 +27,9 @@ public class CourseScheduleChangeNotifier {
     private final NotificationService notificationService;
     private final ObjectMapper objectMapper;
 
-    public void notifyAfterCommit(UUID courseId, List<AffectedLeaveRequest> affected) {
+    public void notifyAfterCommit(
+            UUID courseId,
+            List<AffectedLeaveRequest> affected) {
         if (affected == null || affected.isEmpty()) {
             return;
         }
@@ -40,7 +38,10 @@ public class CourseScheduleChangeNotifier {
             payloadJson = objectMapper.writeValueAsString(
                     affected.stream().map(this::toPayload).toList());
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Cannot serialize schedule impact payload", e);
+            throw new IllegalStateException(
+                    "Cannot serialize schedule impact payload",
+                    e
+            );
         }
 
         afterCommitExecutor.afterCommit(() -> notificationService.create(
@@ -60,12 +61,30 @@ public class CourseScheduleChangeNotifier {
 
     private Map<String, Object> toPayload(AffectedLeaveRequest affected) {
         Map<String, Object> values = new LinkedHashMap<>();
-        values.put("leaveRequestId", affected.leaveRequestId());
-        values.put("personId", affected.personId());
-        values.put("courseId", affected.courseId());
-        values.put("classSessionId", affected.classSessionId());
-        values.put("impactType", affected.impactType().name());
-        values.put("requestStatus", affected.requestStatus().name());
+        values.put(
+                "leaveRequestId",
+                affected.leaveRequestId()
+        );
+        values.put(
+                "personId",
+                affected.personId()
+        );
+        values.put(
+                "courseId",
+                affected.courseId()
+        );
+        values.put(
+                "classSessionId",
+                affected.classSessionId()
+        );
+        values.put(
+                "impactType",
+                affected.impactType().name()
+        );
+        values.put(
+                "requestStatus",
+                affected.requestStatus().name()
+        );
         return values;
     }
 
@@ -75,6 +94,7 @@ public class CourseScheduleChangeNotifier {
             UUID courseId,
             UUID classSessionId,
             ScheduleImpactType impactType,
-            LeaveRequestStatus requestStatus) {
+            LeaveRequestStatus requestStatus
+    ) {
     }
 }

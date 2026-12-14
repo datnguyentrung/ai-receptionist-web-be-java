@@ -3,8 +3,8 @@ package com.dat.ai_receptionist_web.service.Training;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Training.SessionAttendance;
 import com.dat.ai_receptionist_web.dto.Notification.NotificationDTO;
+import com.dat.ai_receptionist_web.enums.Notification.NotificationType;
 import com.dat.ai_receptionist_web.enums.Training.AttendanceStatus;
-import com.dat.ai_receptionist_web.enums.Training.NotificationType;
 import com.dat.ai_receptionist_web.repository.Core.UserPersonRepository;
 import com.dat.ai_receptionist_web.service.Notification.NotificationService;
 import com.dat.ai_receptionist_web.service.Notification.TransactionAfterCommitExecutor;
@@ -13,11 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Creates account-level notifications for people affected by attendance actions.
@@ -74,7 +70,10 @@ public class AttendanceNotificationService {
         );
     }
 
-    public void notifyFaceCheckIn(Person person, UUID classSessionId, UUID coachTimesheetId) {
+    public void notifyFaceCheckIn(
+            Person person,
+            UUID classSessionId,
+            UUID coachTimesheetId) {
         notifyPerson(
                 person,
                 "Điểm danh khuôn mặt thành công",
@@ -102,7 +101,12 @@ public class AttendanceNotificationService {
             return;
         }
 
-        String payload = payload(event, person.getPersonId(), classSessionId, attendanceStatus);
+        String payload = payload(
+                event,
+                person.getPersonId(),
+                classSessionId,
+                attendanceStatus
+        );
         Set<UUID> recipients = Set.copyOf(recipientIds);
         afterCommitExecutor.afterCommit(() -> notificationService.create(new NotificationDTO.CreateRequest(
                 title,
@@ -128,16 +132,31 @@ public class AttendanceNotificationService {
             AttendanceStatus attendanceStatus
     ) {
         Map<String, Object> value = new LinkedHashMap<>();
-        value.put("event", event);
-        value.put("personId", personId);
-        value.put("classSessionId", classSessionId);
+        value.put(
+                "event",
+                event
+        );
+        value.put(
+                "personId",
+                personId
+        );
+        value.put(
+                "classSessionId",
+                classSessionId
+        );
         if (attendanceStatus != null) {
-            value.put("attendanceStatus", attendanceStatus.name());
+            value.put(
+                    "attendanceStatus",
+                    attendanceStatus.name()
+            );
         }
         try {
             return objectMapper.writeValueAsString(value);
         } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Cannot serialize attendance notification payload", exception);
+            throw new IllegalStateException(
+                    "Cannot serialize attendance notification payload",
+                    exception
+            );
         }
     }
 

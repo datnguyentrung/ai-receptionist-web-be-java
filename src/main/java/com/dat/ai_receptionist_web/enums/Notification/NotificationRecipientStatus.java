@@ -1,4 +1,4 @@
-package com.dat.ai_receptionist_web.enums.Training;
+package com.dat.ai_receptionist_web.enums.Notification;
 
 public enum NotificationRecipientStatus {
     PENDING,   // Chờ xử lý

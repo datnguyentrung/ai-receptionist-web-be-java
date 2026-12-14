@@ -4,7 +4,7 @@ import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Training.ClassSession;
 import com.dat.ai_receptionist_web.domain.Training.LeaveRequest;
 import com.dat.ai_receptionist_web.dto.Notification.NotificationDTO;
-import com.dat.ai_receptionist_web.enums.Training.NotificationType;
+import com.dat.ai_receptionist_web.enums.Notification.NotificationType;
 import com.dat.ai_receptionist_web.repository.Core.UserPersonRepository;
 import com.dat.ai_receptionist_web.service.Notification.NotificationService;
 import com.dat.ai_receptionist_web.service.Notification.TransactionAfterCommitExecutor;
@@ -14,11 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Sends account-level notifications when an administrator approves or rejects a leave request.
@@ -89,7 +85,10 @@ public class LeaveRequestNotificationService {
             return;
         }
 
-        String payload = buildPayload(request, event);
+        String payload = buildPayload(
+                request,
+                event
+        );
         Set<UUID> recipients = Set.copyOf(recipientIds);
         afterCommitExecutor.afterCommit(() -> notificationService.create(new NotificationDTO.CreateRequest(
                 title,
@@ -104,20 +103,43 @@ public class LeaveRequestNotificationService {
         )));
     }
 
-    private String buildPayload(LeaveRequest request, String event) {
+    private String buildPayload(
+            LeaveRequest request,
+            String event) {
         Map<String, Object> value = new LinkedHashMap<>();
-        value.put("event", event);
-        value.put("leaveRequestId", request.getLeaveRequestId());
-        value.put("personId", request.getPerson().getPersonId());
-        value.put("classSessionId", request.getClassSession().getClassSessionId());
+        value.put(
+                "event",
+                event
+        );
+        value.put(
+                "leaveRequestId",
+                request.getLeaveRequestId()
+        );
+        value.put(
+                "personId",
+                request.getPerson().getPersonId()
+        );
+        value.put(
+                "classSessionId",
+                request.getClassSession().getClassSessionId()
+        );
         if (request.getMakeupClassSession() != null) {
-            value.put("makeupClassSessionId", request.getMakeupClassSession().getClassSessionId());
+            value.put(
+                    "makeupClassSessionId",
+                    request.getMakeupClassSession().getClassSessionId()
+            );
         }
-        value.put("status", request.getStatus().name());
+        value.put(
+                "status",
+                request.getStatus().name()
+        );
         try {
             return objectMapper.writeValueAsString(value);
         } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Cannot serialize leave request notification payload", exception);
+            throw new IllegalStateException(
+                    "Cannot serialize leave request notification payload",
+                    exception
+            );
         }
     }
 

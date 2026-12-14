@@ -1,8 +1,8 @@
 package com.dat.ai_receptionist_web.service.Notification;
 
 import com.dat.ai_receptionist_web.domain.Core.UserPerson;
+import com.dat.ai_receptionist_web.enums.Notification.NotificationType;
 import com.dat.ai_receptionist_web.enums.Security.RelationshipType;
-import com.dat.ai_receptionist_web.enums.Training.NotificationType;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
@@ -33,12 +33,22 @@ public class NotificationRecipientEligibilityPolicy {
         PERSON
     }
 
-    public record Request(NotificationType notificationType, String referenceType, String referenceId,
-                          TargetSource targetSource, RelationshipType relationshipType,
-                          UserPerson candidateUserPerson, AudienceContext audienceContext) {
+    public record Request(
+            NotificationType notificationType,
+            String referenceType,
+            String referenceId,
+            TargetSource targetSource,
+            RelationshipType relationshipType,
+            UserPerson candidateUserPerson,
+            AudienceContext audienceContext
+    ) {
     }
 
-    public record ResolvedRecipientTarget(UUID recipientUserId, UUID contextPersonId,
-                                          TargetSource source, AudienceContext audienceContext) {
+    public record ResolvedRecipientTarget(
+            UUID recipientUserId,
+            UUID contextPersonId,
+            TargetSource source,
+            AudienceContext audienceContext
+    ) {
     }
 }

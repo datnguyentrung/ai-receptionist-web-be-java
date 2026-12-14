@@ -5,8 +5,8 @@ import com.dat.ai_receptionist_web.domain.Training.ClassSession;
 import com.dat.ai_receptionist_web.domain.Training.SessionAttendance;
 import com.dat.ai_receptionist_web.domain.Training.StudentEnrollment;
 import com.dat.ai_receptionist_web.dto.Notification.NotificationDTO;
+import com.dat.ai_receptionist_web.enums.Notification.NotificationType;
 import com.dat.ai_receptionist_web.enums.Training.AttendanceStatus;
-import com.dat.ai_receptionist_web.enums.Training.NotificationType;
 import com.dat.ai_receptionist_web.repository.Core.UserPersonRepository;
 import com.dat.ai_receptionist_web.service.Notification.NotificationService;
 import com.dat.ai_receptionist_web.service.Notification.TransactionAfterCommitExecutor;
@@ -19,10 +19,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 class AttendanceNotificationServiceTest {
     private final UserPersonRepository userPersonRepository = mock(UserPersonRepository.class);
@@ -42,20 +39,30 @@ class AttendanceNotificationServiceTest {
         UUID secondUserId = UUID.randomUUID();
         SessionAttendance attendance = attendance(personId);
         when(userPersonRepository.findActiveUserIdsByPersonId(personId))
-                .thenReturn(List.of(firstUserId, secondUserId));
+                .thenReturn(List.of(
+                        firstUserId,
+                        secondUserId
+                ));
 
         service.notifyAttendanceRecorded(attendance);
 
         ArgumentCaptor<Runnable> action = ArgumentCaptor.forClass(Runnable.class);
         verify(afterCommitExecutor).afterCommit(action.capture());
-        verify(notificationService, never()).create(any());
+        verify(
+                notificationService,
+                never()
+        ).create(any());
 
         action.getValue().run();
 
-        ArgumentCaptor<NotificationDTO.CreateRequest> request = ArgumentCaptor.forClass(NotificationDTO.CreateRequest.class);
+        ArgumentCaptor<NotificationDTO.CreateRequest> request =
+                ArgumentCaptor.forClass(NotificationDTO.CreateRequest.class);
         verify(notificationService).create(request.capture());
         assertThat(request.getValue().notificationType()).isEqualTo(NotificationType.ATTENDANCE);
-        assertThat(request.getValue().recipientUserIds()).containsExactlyInAnyOrder(firstUserId, secondUserId);
+        assertThat(request.getValue().recipientUserIds()).containsExactlyInAnyOrder(
+                firstUserId,
+                secondUserId
+        );
         assertThat(request.getValue().referenceType()).isEqualTo("SESSION_ATTENDANCE");
         assertThat(request.getValue().payload()).contains("ATTENDANCE_RECORDED");
     }
@@ -67,8 +74,14 @@ class AttendanceNotificationServiceTest {
 
         service.notifyEvaluationUpdated(attendance(personId));
 
-        verify(afterCommitExecutor, never()).afterCommit(any());
-        verify(notificationService, never()).create(any());
+        verify(
+                afterCommitExecutor,
+                never()
+        ).afterCommit(any());
+        verify(
+                notificationService,
+                never()
+        ).create(any());
     }
 
     private SessionAttendance attendance(UUID personId) {

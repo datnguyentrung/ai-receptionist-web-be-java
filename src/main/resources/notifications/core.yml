@@ -1,0 +1,46 @@
+# TaekLink – Định nghĩa Notification (đề xuất Final Proposal).
+# Ghi chú nghiệp vụ là comment, không phải thuộc tính YAML runtime.
+# USER/PERMISSION và Type/Reference mới cần được BE-Java đối chiếu và tích hợp.
+notifications:
+
+  # CO02 | P2 | Job vào ngày sinh, 08:00 (đề xuất), HV đang hoạt động và PH; tùy chọn. Một lần/person/năm; quy ước 29/2 cần thống nhất theo nghiệp vụ; không lộ ngày sinh đầy đủ trên Push.
+  STUDENT_BIRTHDAY:
+    type: ANNOUNCEMENT
+    referenceType: PERSON_PROFILE
+    recipientStrategy: PERSON
+    title: "Chúc mừng sinh nhật!"
+    body: "Chúc {{studentName}} một tuổi mới mạnh khỏe, vui vẻ và nhiều tiến bộ trong tập luyện!"
+    requiredVariables:
+      - studentName
+    payload:
+      required:
+        - event
+        - personId
+
+  # CO03 | P0 | Event liên kết/kích hoạt hoặc thu hồi UserPerson thực tế; User bị tác động. Không sử dụng contextPerson đã thu hồi để cấp quyền mở dữ liệu; thông tin tối thiểu.
+  PERSON_LINKAGE_CHANGED:
+    variants:
+      LINKED:
+        type: SECURITY
+        referenceType: ACCOUNT_SECURITY
+        recipientStrategy: USER
+        title: "Liên kết hồ sơ đã thay đổi"
+        body: "Tài khoản của bạn vừa được cấp quyền truy cập một hồ sơ. Vui lòng kiểm tra cài đặt tài khoản."
+        payload:
+          required:
+            - event
+            - userPersonId
+          optional:
+            - personId
+      REVOKED:
+        type: SECURITY
+        referenceType: ACCOUNT_SECURITY
+        recipientStrategy: USER
+        title: "Quyền truy cập hồ sơ đã thay đổi"
+        body: "Tài khoản của bạn vừa có thay đổi về quyền truy cập hồ sơ. Vui lòng kiểm tra cài đặt tài khoản."
+        payload:
+          required:
+            - event
+            - userPersonId
+          optional:
+            - personId

@@ -1,0 +1,20 @@
+# TaekLink – Định nghĩa Notification (đề xuất Final Proposal).
+# Ghi chú nghiệp vụ là comment, không phải thuộc tính YAML runtime.
+# USER/PERMISSION và Type/Reference mới cần được BE-Java đối chiếu và tích hợp.
+notifications:
+
+  # CO01 | P1 | Event/Job chạm ngưỡng, mặc định đề xuất 90%; QL và CRM có quyền đúng phạm vi. Course.capacity cấp khóa học, dùng logic đếm hiện hữu. Một lần mỗi đợt vượt ngưỡng, reset khi dưới ngưỡng.
+  COURSE_CAPACITY_WARNING:
+    type: SYSTEM
+    referenceType: COURSE
+    recipientStrategy: PERMISSION
+    title: "Khóa học sắp đầy"
+    body: "Khóa học {{courseName}} hiện có {{occupiedCount}}/{{capacity}} suất, đã đạt ngưỡng sức chứa được cấu hình."
+    requiredVariables:
+      - courseName
+      - occupiedCount
+      - capacity
+    payload:
+      required:
+        - event
+        - courseId

@@ -72,30 +72,61 @@ public class SecurityConfiguration {
             CustomAuthenticationEntryPoint entryPoint,
             AccessTokenStateValidationFilter accessStateFilter,
             ActivityFeatureFilter activityFeatureFilter,
-            RateLimitFilter rateLimitFilter) throws Exception {
+            RateLimitFilter rateLimitFilter
+    ) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .authorizeHttpRequests(auth -> auth
                         // WebSocket Đối kháng dùng ticket riêng ở handshake nên endpoint cần được mở ở security layer.
-                        .requestMatchers("/actuator/health", "/actuator/info", "/ws/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/activity-features").permitAll()
-                        .requestMatchers("/api/v1/internal/fog/**", "/api/v1/device-provisioning/**", "/api/v1/device-runtime/**").permitAll()
-                        .requestMatchers("/api/v1/auth/login", "/api/v1/auth/refresh",
-                                "/api/v1/auth/logout", "/api/v1/auth/mobile/login",
-                                "/api/v1/auth/mobile/refresh", "/api/v1/auth/mobile/logout",
-                                "/api/v1/auth/password-reset/**").permitAll()
-                        .requestMatchers("/api/v1/public/tenants/*/marketing/referrals/journeys", "/api/v1/public/tenants/*/marketing/referrals/visits", "/api/v1/public/tenants/*/marketing/referrals/chat-started").permitAll()
+                        .requestMatchers(
+                                "/actuator/health",
+                                "/actuator/info",
+                                "/ws/**"
+                        ).permitAll()
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/activity-features"
+                        ).permitAll()
+                        .requestMatchers(
+                                "/api/v1/internal/fog/**",
+                                "/api/v1/device-provisioning/**",
+                                "/api/v1/device-runtime/**"
+                        ).permitAll()
+                        .requestMatchers(
+                                "/api/v1/auth/login",
+                                "/api/v1/auth/refresh",
+                                "/api/v1/auth/logout",
+                                "/api/v1/auth/mobile/login",
+                                "/api/v1/auth/mobile/refresh",
+                                "/api/v1/auth/mobile/logout",
+                                "/api/v1/auth/password-reset/**"
+                        ).permitAll()
+                        .requestMatchers(
+                                "/api/v1/public/tenants/*/marketing/referrals/journeys",
+                                "/api/v1/public/tenants/*/marketing/referrals/visits",
+                                "/api/v1/public/tenants/*/marketing/referrals/chat-started",
+                                "/api/v1/public/tenants/*/chat/guest-session"
+                        ).permitAll()
                         .requestMatchers("/api/v1/public/tenants/by-path/*").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
                         .authenticationEntryPoint(entryPoint))
-                .addFilterAfter(rateLimitFilter, BearerTokenAuthenticationFilter.class)
-                .addFilterAfter(accessStateFilter, RateLimitFilter.class)
-                .addFilterAfter(activityFeatureFilter, AccessTokenStateValidationFilter.class)
+                .addFilterAfter(
+                        rateLimitFilter,
+                        BearerTokenAuthenticationFilter.class
+                )
+                .addFilterAfter(
+                        accessStateFilter,
+                        RateLimitFilter.class
+                )
+                .addFilterAfter(
+                        activityFeatureFilter,
+                        AccessTokenStateValidationFilter.class
+                )
                 .formLogin(AbstractHttpConfigurer::disable)
                 .sessionManagement(session ->
-                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+                                           session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         return http.build();
     }
 
@@ -106,7 +137,8 @@ public class SecurityConfiguration {
 
     @Bean
     FilterRegistrationBean<AccessTokenStateValidationFilter> accessStateFilterRegistration(
-            AccessTokenStateValidationFilter filter) {
+            AccessTokenStateValidationFilter filter
+    ) {
         return disabledRegistration(filter);
     }
 
@@ -123,6 +155,9 @@ public class SecurityConfiguration {
 
     private SecretKey secretKey() {
         byte[] bytes = Base64.from(jwtKey).decode();
-        return new SecretKeySpec(bytes, SecurityUtil.JWT_ALGORITHM.getName());
+        return new SecretKeySpec(
+                bytes,
+                SecurityUtil.JWT_ALGORITHM.getName()
+        );
     }
 }

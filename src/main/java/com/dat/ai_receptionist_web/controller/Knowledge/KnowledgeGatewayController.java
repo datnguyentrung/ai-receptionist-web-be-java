@@ -1,6 +1,8 @@
 package com.dat.ai_receptionist_web.controller.Knowledge;
 
 import com.dat.ai_receptionist_web.client.PythonAiGatewayClient;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -10,6 +12,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -21,6 +25,7 @@ import java.util.Map;
 public class KnowledgeGatewayController {
 
     private final PythonAiGatewayClient gatewayClient;
+    private final ObjectMapper objectMapper;
 
     @PostMapping("/forms/{formType}")
     @PreAuthorize("hasAnyRole('SYSTEM_ADMIN','ADMIN','OWNER') or hasAuthority('KNOWLEDGE_WRITE')")
@@ -66,6 +71,47 @@ public class KnowledgeGatewayController {
                 ? "/api/v1/knowledge/items"
                 : "/api/v1/knowledge/items?status=" + status;
         return gatewayClient.forwardJson(HttpMethod.GET, path, null);
+    }
+
+    @GetMapping("/items/search")
+    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN','ADMIN','OWNER') or hasAnyAuthority('KNOWLEDGE_READ','KNOWLEDGE_REVIEW','KNOWLEDGE_PUBLISH')")
+    public ResponseEntity<String> searchItems(
+            @RequestParam(value = "q", required = false) String q,
+            @RequestParam(value = "status", required = false) String status
+    ) throws IOException {
+        String path = status == null || status.isBlank()
+                ? "/api/v1/knowledge/items"
+                : "/api/v1/knowledge/items?status=" + status;
+        ResponseEntity<String> response = gatewayClient.forwardJson(HttpMethod.GET, path, null);
+        if (!response.getStatusCode().is2xxSuccessful() || q == null || q.isBlank() || response.getBody() == null) {
+            return response;
+        }
+
+        String keyword = q.trim().toLowerCase(Locale.ROOT);
+        List<Map<String, Object>> items = objectMapper.readValue(
+                response.getBody(),
+                new TypeReference<List<Map<String, Object>>>() {}
+        );
+        List<Map<String, Object>> filtered = items.stream()
+                .filter(item -> matchesKeyword(item, keyword))
+                .toList();
+
+        return ResponseEntity.status(response.getStatusCode())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(objectMapper.writeValueAsString(filtered));
+    }
+
+    private boolean matchesKeyword(Map<String, Object> item, String keyword) {
+        return containsIgnoreCase(item.get("title"), keyword)
+                || containsIgnoreCase(item.get("content"), keyword)
+                || containsIgnoreCase(item.get("scope_key"), keyword)
+                || containsIgnoreCase(item.get("form_type"), keyword)
+                || containsIgnoreCase(item.get("source_type"), keyword)
+                || containsIgnoreCase(item.get("status"), keyword);
+    }
+
+    private boolean containsIgnoreCase(Object value, String keyword) {
+        return value != null && value.toString().toLowerCase(Locale.ROOT).contains(keyword);
     }
 
     @GetMapping("/items/{itemId}")

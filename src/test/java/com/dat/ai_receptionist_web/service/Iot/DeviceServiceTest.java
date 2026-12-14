@@ -7,7 +7,7 @@ import com.dat.ai_receptionist_web.repository.Iot.DeviceEventRepository;
 import com.dat.ai_receptionist_web.repository.Iot.ManagedDeviceRepository;
 import com.dat.ai_receptionist_web.repository.Notification.NotificationRecipientRepository;
 import com.dat.ai_receptionist_web.repository.Notification.NotificationRepository;
-import com.dat.ai_receptionist_web.service.Notification.NotificationService;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,7 +30,7 @@ class DeviceServiceTest {
     @Mock ManagedDeviceRepository devices;
     @Mock DeviceEventRepository events;
     @Mock PasswordEncoder encoder;
-    @Mock NotificationService notifications;
+    @Mock NotificationEngine notificationEngine;
     @Mock NotificationRepository notificationRepository;
     @Mock NotificationRecipientRepository notificationRecipientRepository;
     @Mock ObjectMapper objectMapper;

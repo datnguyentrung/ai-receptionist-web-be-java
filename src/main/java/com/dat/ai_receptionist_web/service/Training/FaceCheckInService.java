@@ -13,6 +13,8 @@ import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
 import com.dat.ai_receptionist_web.repository.Training.CoachTimesheetRepository;
 import com.dat.ai_receptionist_web.repository.Training.SessionAttendanceRepository;
 import com.dat.ai_receptionist_web.service.Core.PersonFaceImageUrlResolver;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
+import com.dat.ai_receptionist_web.service.Notification.engine.command.FaceCheckInSucceededCommand;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -65,7 +67,7 @@ public class FaceCheckInService {
     /**
      * Gửi thông báo khi thao tác điểm danh hoặc chấm công thành công.
      */
-    private final AttendanceNotificationService attendanceNotificationService;
+    private final NotificationEngine notificationEngine;
 
     /**
      * Tiếp nhận ảnh và thực hiện luồng điểm danh bằng khuôn mặt trong một giao dịch.
@@ -200,7 +202,9 @@ public class FaceCheckInService {
                 );
             }
             // Chỉ gọi gửi thông báo khi bản ghi chưa tồn tại trước thao tác và service xử lý thành công.
-            attendanceNotificationService.notifyFaceCheckIn(attendance);
+            if (attendance.getPerson() != null && attendance.getPerson().getPersonId() != null) {
+                notificationEngine.publish(FaceCheckInSucceededCommand.forStudent(attendance));
+            }
             return attendanceResponse(
                     summary,
                     attendance,
@@ -243,11 +247,11 @@ public class FaceCheckInService {
         if (status == FaceCheckInResponse.Status.SUCCESS) {
             Person person = personRepository.findById(identifiedPerson.personId())
                     .orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND));
-            attendanceNotificationService.notifyFaceCheckIn(
+            notificationEngine.publish(FaceCheckInSucceededCommand.forCoach(
                     person,
                     candidate.classSessionId(),
                     timesheet.getCoachTimesheetId()
-            );
+            ));
         }
         // Tạo phản hồi chấm công và đính kèm lỗi nghiệp vụ nếu thao tác bị từ chối.
         return coachResponse(

@@ -74,7 +74,8 @@ class ClassSessionServiceTest {
                 session.getStartTime(),
                 session.getEndTime(),
                 null,
-                new ClassSessionDTO.LearningProgress(24, 0, 12, 0, 0, 0, 36)
+                new ClassSessionDTO.LearningProgress(24, 0, 12, 0, 0, 0, 36),
+                null
         );
 
         when(accessContextResolver.current()).thenReturn(context);

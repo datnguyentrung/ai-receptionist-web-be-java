@@ -1,8 +1,7 @@
 package com.dat.ai_receptionist_web.domain.Notification;
 
 
-import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;
-import com.dat.ai_receptionist_web.enums.Notification.NotificationType;
+import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;import com.dat.ai_receptionist_web.enums.Notification.NotificationType;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.UuidGenerator;
@@ -24,55 +23,47 @@ import java.util.UUID;
 @EntityListeners(AuditingEntityListener.class)
 @Table(name = "notification", schema = "notification")
 public class Notification extends TenantScopedEntity {
-    /**
-     * Mã định danh duy nhất của thông báo.
-     */
+    /** Mã định danh duy nhất của thông báo. */
     @Id
     @GeneratedValue
     @UuidGenerator
     @Column(name = "notification_id", nullable = false, updatable = false)
     private UUID notificationId;
 
-    /**
-     * Tiêu đề của thông báo.
-     */
+    /** Tiêu đề của thông báo. */
     @Column(name = "title", nullable = false, length = 150)
     private String title;
 
-    /**
-     * Nội dung chính của thông báo.
-     */
+    /** Nội dung chính của thông báo. */
     @Column(name = "body", nullable = false, length = 1000)
     private String body;
 
-    /**
-     * Loại nghiệp vụ của thông báo.
-     */
+    /** Loại nghiệp vụ của thông báo. */
     @Enumerated(EnumType.STRING)
     @Column(name = "notification_type", nullable = false, length = 40)
     private NotificationType notificationType;
 
-    /**
-     * Loại đối tượng nghiệp vụ được thông báo tham chiếu đến.
-     */
+    /** Loại đối tượng nghiệp vụ được thông báo tham chiếu đến. */
     @Column(name = "reference_type", length = 100)
     private String referenceType;
 
-    /**
-     * Mã định danh của đối tượng nghiệp vụ được thông báo tham chiếu đến.
-     */
+    /** Mã định danh của đối tượng nghiệp vụ được thông báo tham chiếu đến. */
     @Column(name = "reference_id", length = 100)
     private String referenceId;
 
-    /**
-     * Dữ liệu bổ sung của thông báo, thường được lưu dưới dạng JSON.
-     */
+    /** Dữ liệu bổ sung của thông báo, thường được lưu dưới dạng JSON. */
     @Column(name = "payload", columnDefinition = "text")
     private String payload;
 
-    /**
-     * Thời điểm thông báo được tạo.
-     */
+    /** Mã định danh mẫu thông báo (82 Key) nếu phát sinh từ NotificationEngine. */
+    @Column(name = "notification_key", length = 80)
+    private String notificationKey;
+
+    /** Khóa chống trùng nguyên tử theo tenant + sự kiện nghiệp vụ. */
+    @Column(name = "occurrence_key", length = 200)
+    private String occurrenceKey;
+
+    /** Thời điểm thông báo được tạo. */
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

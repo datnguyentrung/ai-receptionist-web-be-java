@@ -16,9 +16,15 @@ import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleRepository;
 import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import com.dat.ai_receptionist_web.repository.Training.EnrollmentScheduleChangeRequestRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentScheduleRepository;
+import com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationFormatters;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients;
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
 import com.dat.ai_receptionist_web.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +41,9 @@ public class EnrollmentScheduleChangeRequestService {
     private final CourseScheduleRepository courseScheduleRepository;
     private final UserRepository userRepository;
     private final CurrentAccessContextResolver accessContextResolver;
+
+    @Autowired(required = false)
+    private NotificationEngine notificationEngine;
 
     @Transactional(readOnly = true)
     public List<EnrollmentScheduleChangeRequestDTO.ScheduleOption> options(UUID currentScheduleId, LocalDate effectiveFrom) {
@@ -71,6 +80,7 @@ public class EnrollmentScheduleChangeRequestService {
                 .currentSchedule(current).targetCourseSchedule(target).effectiveFrom(request.effectiveFrom())
                 .note(request.note()).status(EnrollmentScheduleChangeRequestStatus.PENDING)
                 .requestedByUser(currentUser()).build());
+        publishScheduleChangeSubmitted(entity);
         return response(entity);
     }
 
@@ -89,6 +99,7 @@ public class EnrollmentScheduleChangeRequestService {
         entity.setReviewedByUser(currentUser());
         entity.setReviewedAt(LocalDateTime.now());
         entity.setReviewNote(request == null ? null : request.note());
+        publishScheduleChangeReviewed(entity, "APPROVED");
         return response(entity);
     }
 
@@ -100,7 +111,64 @@ public class EnrollmentScheduleChangeRequestService {
         entity.setReviewedByUser(currentUser());
         entity.setReviewedAt(LocalDateTime.now());
         entity.setReviewNote(request == null ? null : request.note());
+        String note = entity.getReviewNote() != null ? entity.getReviewNote().trim() : "";
+        publishScheduleChangeReviewed(entity, note.isEmpty() ? "REJECTED_WITHOUT_NOTE" : "REJECTED_WITH_NOTE");
         return response(entity);
+    }
+
+    private void publishScheduleChangeSubmitted(EnrollmentScheduleChangeRequest entity) {
+        if (notificationEngine == null || entity.getCurrentSchedule() == null) {
+            return;
+        }
+        var enrollment = entity.getCurrentSchedule().getStudentEnrollment();
+        if (enrollment == null || enrollment.getStudentPerson() == null) {
+            return;
+        }
+        notificationEngine.publish(new GenericNotificationCommand(
+                NotificationEventCode.ENROLLMENT_SCHEDULE_CHANGE_SUBMITTED,
+                null,
+                entity.getEnrollmentScheduleChangeRequestId().toString(),
+                "SC01:" + entity.getEnrollmentScheduleChangeRequestId(),
+                NotificationRecipients.permissions("LEAVE_REQUEST_REVIEW"),
+                java.util.Map.of(
+                        "studentName", enrollment.getStudentPerson().getFullName(),
+                        "effectiveFromLabel", NotificationFormatters.formatDate(entity.getEffectiveFrom())),
+                java.util.Map.of(
+                        "enrollmentScheduleChangeRequestId", entity.getEnrollmentScheduleChangeRequestId(),
+                        "studentEnrollmentId", enrollment.getStudentEnrollmentId(),
+                        "personId", enrollment.getStudentPerson().getPersonId()),
+                null
+        ));
+    }
+
+    private void publishScheduleChangeReviewed(EnrollmentScheduleChangeRequest entity, String variant) {
+        if (notificationEngine == null || entity.getCurrentSchedule() == null) {
+            return;
+        }
+        var enrollment = entity.getCurrentSchedule().getStudentEnrollment();
+        if (enrollment == null || enrollment.getStudentPerson() == null) {
+            return;
+        }
+        java.util.Map<String, Object> vars = new java.util.LinkedHashMap<>();
+        vars.put("studentName", enrollment.getStudentPerson().getFullName());
+        vars.put("effectiveFromLabel", NotificationFormatters.formatDate(entity.getEffectiveFrom()));
+        if (entity.getReviewNote() != null && !entity.getReviewNote().isBlank()) {
+            vars.put("reviewNote", entity.getReviewNote().trim());
+        }
+        notificationEngine.publish(new GenericNotificationCommand(
+                NotificationEventCode.ENROLLMENT_SCHEDULE_CHANGE_REVIEWED,
+                variant,
+                entity.getEnrollmentScheduleChangeRequestId().toString(),
+                "SC02:" + entity.getEnrollmentScheduleChangeRequestId() + ":" + variant,
+                NotificationRecipients.person(enrollment.getStudentPerson().getPersonId()),
+                vars,
+                java.util.Map.of(
+                        "enrollmentScheduleChangeRequestId", entity.getEnrollmentScheduleChangeRequestId(),
+                        "studentEnrollmentId", enrollment.getStudentEnrollmentId(),
+                        "personId", enrollment.getStudentPerson().getPersonId(),
+                        "status", entity.getStatus().name()),
+                null
+        ));
     }
 
     private void validateChange(StudentEnrollmentSchedule current, CourseSchedule target, LocalDate effectiveFrom) {

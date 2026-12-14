@@ -50,6 +50,8 @@ public class AuthSessionService {
 
     @Autowired(required = false)
     private AuthAccessStateCacheService authAccessStateCacheService;
+    @Autowired(required = false)
+    private com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine notificationEngine;
 
     @Transactional(readOnly = true)
     public PageResponse<AuthSessionDTO.SimpleResponse> list(Pageable pageable) {
@@ -117,17 +119,42 @@ public class AuthSessionService {
                     .findByUserPersonIdAndTenantIdAndUser_UserIdAndActiveTrue(activeUserPersonId, tenantId, userId)
                     .orElseThrow(() -> new ApiException(SecurityErrorCode.PERSON_CONTEXT_NOT_OWNED));
         }
-        return sessionRepository.save(AuthSession.builder()
+        String fingerprint = computeDeviceFingerprint(platform, deviceInfo);
+        boolean isNewDevice = fingerprint != null
+                && sessionRepository.countByUser_UserId(userId) > 0
+                && !sessionRepository.existsByUser_UserIdAndDeviceFingerprint(userId, fingerprint);
+        AuthSession saved = sessionRepository.save(AuthSession.builder()
                 .user(user)
                 .tenantId(tenantId)
                 .refreshTokenHash(RefreshTokenUtil.sha256(rawRefreshToken))
                 .deviceInfo(deviceInfo)
+                .deviceFingerprint(fingerprint)
                 .platform(platform)
                 .fcmToken(fcmToken)
                 .activeUserPerson(active)
                 .expiresAt(LocalDateTime.now().plusSeconds(refreshTokenValidity))
                 .revoked(false)
                 .build());
+        if (isNewDevice && notificationEngine != null && tenantId != null) {
+            TenantContext.runWithTenant(tenantId, () -> notificationEngine.publish(
+                    new com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand(
+                            com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode.NEW_DEVICE_LOGIN,
+                            null,
+                            saved.getAuthSessionId().toString(),
+                            "SE01:" + userId + ":" + fingerprint,
+                            com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients.user(userId),
+                            Map.of(),
+                            Map.of("authSessionId", saved.getAuthSessionId()),
+                            null)));
+        }
+        return saved;
+    }
+
+    private String computeDeviceFingerprint(String platform, String deviceInfo) {
+        if ((platform == null || platform.isBlank()) && (deviceInfo == null || deviceInfo.isBlank())) {
+            return null;
+        }
+        return RefreshTokenUtil.sha256((platform == null ? "" : platform.trim()) + "|" + (deviceInfo == null ? "" : deviceInfo.trim()));
     }
 
     @Transactional

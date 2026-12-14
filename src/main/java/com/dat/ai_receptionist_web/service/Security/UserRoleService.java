@@ -30,6 +30,8 @@ public class UserRoleService {
 
     @Autowired(required = false)
     private AuthAccessStateCacheService authAccessStateCacheService;
+    @Autowired(required = false)
+    private com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine notificationEngine;
     private final UserRoleMapper userRoleMapper;
     private final PlatformOwnerService platformOwnerService;
 
@@ -64,6 +66,22 @@ public class UserRoleService {
         userRoleRepository.delete(find(userId, roleCode));
         userRepository.incrementAuthorizationVersion(userId);
         evictUserAfterCommit(userId);
+        publishAccessChanged(userId, "REVOKED:" + roleCode);
+    }
+
+    private void publishAccessChanged(UUID userId, String actionKey) {
+        if (notificationEngine == null || userId == null) {
+            return;
+        }
+        notificationEngine.publish(new com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand(
+                com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode.USER_ACCESS_CHANGED,
+                null,
+                userId.toString(),
+                "SE03:" + userId + ":" + actionKey + ":" + System.currentTimeMillis(),
+                com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients.user(userId),
+                Map.of(),
+                Map.of(),
+                null));
     }
 
     @Transactional
@@ -83,7 +101,11 @@ public class UserRoleService {
 
     @Transactional
     public boolean assignRoleIfMissing(UUID userId, String requestedRoleCode) {
-        return assignRolesIfMissing(Map.of(userId, Set.of(requestedRoleCode))) > 0;
+        boolean added = assignRolesIfMissing(Map.of(userId, Set.of(requestedRoleCode))) > 0;
+        if (added) {
+            publishAccessChanged(userId, "ASSIGNED:" + requestedRoleCode);
+        }
+        return added;
     }
 
     @Transactional

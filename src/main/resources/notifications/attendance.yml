@@ -1,0 +1,214 @@
+# TaekLink – Định nghĩa Notification (đề xuất Final Proposal).
+# Ghi chú nghiệp vụ là comment, không phải thuộc tính YAML runtime.
+# USER/PERMISSION và Type/Reference mới cần được BE-Java đối chiếu và tích hợp.
+notifications:
+
+  # AT01 | P0 | Event sau commit; HV/PH. DEFAULT giữ contract cũ, cần adapter cho caller không truyền variant. ABSENT chỉ sau chốt; EXCUSED không phát cảnh báo vắng; CORRECTED khi đính chính có ý nghĩa. Một thông báo/check-in dù từ face hay thủ công; LATE hoặc PRESENT đến sau AT02 vẫn gửi kết quả thực tế.
+  ATTENDANCE_RECORDED:
+    variants:
+      DEFAULT:
+        type: ATTENDANCE
+        referenceType: SESSION_ATTENDANCE
+        recipientStrategy: PERSON
+        title: Điểm danh đã được cập nhật
+        body: '{{studentName}} đã được ghi nhận: {{statusLabel}}.'
+        requiredVariables:
+          - studentName
+          - statusLabel
+        payload:
+          required:
+            - event
+            - personId
+            - classSessionId
+            - attendanceStatus
+      PRESENT:
+        type: ATTENDANCE
+        referenceType: SESSION_ATTENDANCE
+        recipientStrategy: PERSON
+        title: "Học viên đã đến lớp"
+        body: "{{studentName}} đã điểm danh thành công trong buổi tập hôm nay."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - personId
+            - classSessionId
+            - attendanceStatus
+          optional:
+            - sessionAttendanceId
+      LATE:
+        type: ATTENDANCE
+        referenceType: SESSION_ATTENDANCE
+        recipientStrategy: PERSON
+        title: "Học viên đã đến lớp muộn"
+        body: "{{studentName}} đã được ghi nhận đến lớp muộn."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - personId
+            - classSessionId
+            - attendanceStatus
+          optional:
+            - sessionAttendanceId
+      MAKEUP:
+        type: ATTENDANCE
+        referenceType: SESSION_ATTENDANCE
+        recipientStrategy: PERSON
+        title: "Đã tham gia buổi tập bù"
+        body: "{{studentName}} đã điểm danh tại buổi tập bù."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - personId
+            - classSessionId
+            - attendanceStatus
+          optional:
+            - sessionAttendanceId
+      ABSENT:
+        type: ATTENDANCE
+        referenceType: SESSION_ATTENDANCE
+        recipientStrategy: PERSON
+        title: "Học viên vắng mặt"
+        body: "{{studentName}} được ghi nhận vắng không phép trong buổi tập ngày {{sessionDate}}."
+        requiredVariables:
+          - studentName
+          - sessionDate
+        payload:
+          required:
+            - event
+            - personId
+            - classSessionId
+            - attendanceStatus
+          optional:
+            - sessionAttendanceId
+      CORRECTED:
+        type: ATTENDANCE
+        referenceType: SESSION_ATTENDANCE
+        recipientStrategy: PERSON
+        title: "Kết quả điểm danh được cập nhật"
+        body: "Kết quả điểm danh của {{studentName}} đã được điều chỉnh thành {{statusLabel}}."
+        requiredVariables:
+          - studentName
+          - statusLabel
+        payload:
+          required:
+            - event
+            - personId
+            - classSessionId
+            - attendanceStatus
+          optional:
+            - sessionAttendanceId
+
+  # AT02 | P1 | Job: sau 10 phút; chỉ Guardian, học viên dự kiến tham gia, không có nghỉ đã duyệt, chưa check-in, buổi còn hiệu lực. Không kết luận ABSENT. Một lần/session/person.
+  STUDENT_CHECK_IN_OVERDUE:
+    type: ATTENDANCE
+    referenceType: STUDENT_ATTENDANCE_HISTORY
+    recipientStrategy: PERSON
+    title: "Chưa ghi nhận học viên đến lớp"
+    body: "Buổi tập của {{studentName}} đã bắt đầu {{overdueMinutes}} phút nhưng chưa ghi nhận điểm danh. Phụ huynh vui lòng\
+      \ kiểm tra."
+    requiredVariables:
+      - studentName
+      - overdueMinutes
+    payload:
+      required:
+        - event
+        - personId
+        - classSessionId
+      optional:
+        - courseId
+        - studentEnrollmentId
+
+  # AT03 | P1 | Event chốt/đính chính điểm danh. PH và HLV phụ trách (resolver bổ sung tập Person). Ngưỡng 3, Tenant cấu hình. ABSENT tăng, EXCUSED giữ nguyên, tham gia hợp lệ reset; bỏ buổi hủy/không phải học/chưa chốt. Một lần khi chạm ngưỡng trong mỗi chuỗi.
+  STUDENT_CONSECUTIVE_ABSENCE:
+    type: ATTENDANCE
+    referenceType: STUDENT_ATTENDANCE_HISTORY
+    recipientStrategy: PERSON
+    title: "Học viên vắng nhiều buổi liên tiếp"
+    body: "{{studentName}} đã vắng không phép {{absenceCount}} buổi liên tiếp. Vui lòng kiểm tra lịch tập và trao đổi với HLV."
+    requiredVariables:
+      - studentName
+      - absenceCount
+    payload:
+      required:
+        - event
+        - personId
+        - classSessionId
+      optional:
+        - studentEnrollmentId
+        - sessionAttendanceId
+
+  # AT04 | P1 | Event chỉ khi chuyển sang WEAK; HV/PH. Giữ required variables/payload cũ; không gửi ngay cho GOOD/AVERAGE/PENDING; dedup theo phiên bản đánh giá.
+  ATTENDANCE_EVALUATION_UPDATED:
+    type: ATTENDANCE
+    referenceType: SESSION_ATTENDANCE
+    recipientStrategy: PERSON
+    title: "Kết quả buổi học cần chú ý"
+    body: "HLV đã cập nhật đánh giá cần cải thiện trong buổi tập của {{studentName}}."
+    requiredVariables:
+      - studentName
+    payload:
+      required:
+        - event
+        - personId
+        - classSessionId
+      optional:
+        - attendanceStatus
+        - evaluationStatus
+        - sessionAttendanceId
+
+  # AT05 | P1 | Job tuần/tháng, mặc định tuần; HV/PH, chỉ khi có đánh giá hợp lệ trong kỳ. Đề xuất gửi sau kỳ, Chủ nhật 20:00 nếu kỳ tuần đã chốt; không gửi báo cáo rỗng. Một lần/person/kỳ.
+  PERIODIC_TRAINING_EVALUATION:
+    type: CLASS_SESSION_REPORT
+    referenceType: CLASS_SESSION_REPORT
+    recipientStrategy: PERSON
+    title: "Tổng hợp kết quả tập luyện"
+    body: "Xem tổng hợp đánh giá {{evaluatedSessionCount}} buổi tập của {{studentName}} từ {{periodStartLabel}} đến {{periodEndLabel}}."
+    requiredVariables:
+      - evaluatedSessionCount
+      - studentName
+      - periodStartLabel
+      - periodEndLabel
+    payload:
+      required:
+        - event
+        - personId
+        - periodStart
+        - periodEnd
+
+  # ST10 | Hiện có | Giữ STUDENT để tương thích nhưng không phát cùng lần check-in với AT01; COACH giữ hành vi chấm công. Chưa xác minh producer cũ.
+  FACE_CHECK_IN_SUCCEEDED:
+    variants:
+      STUDENT:
+        type: ATTENDANCE
+        referenceType: SESSION_ATTENDANCE
+        recipientStrategy: PERSON
+        title: Điểm danh khuôn mặt thành công
+        body: '{{personName}} đã điểm danh bằng khuôn mặt.'
+        requiredVariables:
+          - personName
+        payload:
+          required:
+            - event
+            - personId
+            - classSessionId
+          optional:
+            - attendanceStatus
+      COACH:
+        type: COACH_TIMESHEET
+        referenceType: COACH_TIMESHEET
+        recipientStrategy: PERSON
+        title: Điểm danh khuôn mặt thành công
+        body: '{{personName}} đã điểm danh bằng khuôn mặt.'
+        requiredVariables:
+          - personName
+        payload:
+          required:
+            - event
+            - personId
+            - classSessionId

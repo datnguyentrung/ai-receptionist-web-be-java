@@ -48,7 +48,8 @@ class UserPersonServiceTest {
                 repository,
                 mock(UserPersonMapper.class),
                 mock(UserRepository.class),
-                mock(PersonRepository.class)
+                mock(PersonRepository.class),
+                mock(com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine.class)
         );
     }
 }

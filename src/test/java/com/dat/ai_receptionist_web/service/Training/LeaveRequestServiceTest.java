@@ -33,6 +33,9 @@ import com.dat.ai_receptionist_web.repository.Training.SessionAttendanceReposito
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentSessionBookingRepository;
 import com.dat.ai_receptionist_web.service.Security.access.AccessContext;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
+import com.dat.ai_receptionist_web.service.Notification.engine.command.LeaveRequestApprovedCommand;
+import com.dat.ai_receptionist_web.service.Notification.engine.command.LeaveRequestRejectedCommand;
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,7 +70,7 @@ class LeaveRequestServiceTest {
     private SessionAttendanceRepository attendanceRepository;
     private UserRepository userRepository;
     private CurrentAccessContextResolver accessContextResolver;
-    private LeaveRequestNotificationService notificationService;
+    private NotificationEngine notificationEngine;
     private LeaveRequestService service;
 
     private UUID userId;
@@ -86,7 +89,7 @@ class LeaveRequestServiceTest {
         attendanceRepository = mock(SessionAttendanceRepository.class);
         userRepository = mock(UserRepository.class);
         accessContextResolver = mock(CurrentAccessContextResolver.class);
-        notificationService = mock(LeaveRequestNotificationService.class);
+        notificationEngine = mock(NotificationEngine.class);
 
         service = new LeaveRequestService(
                 repository,
@@ -98,7 +101,7 @@ class LeaveRequestServiceTest {
                 attendanceRepository,
                 userRepository,
                 accessContextResolver,
-                notificationService
+                notificationEngine
         );
 
         userId = UUID.randomUUID();
@@ -371,7 +374,7 @@ class LeaveRequestServiceTest {
         assertThat(sourceBooking.getStatus()).isEqualTo(BookingStatus.SETTLED);
         verify(bookingRepository, never()).save(any());
         verify(attendanceRepository).save(any(SessionAttendance.class));
-        verify(notificationService).notifyApproved(request);
+        verify(notificationEngine).publish(any(LeaveRequestApprovedCommand.class));
     }
 
     @Test
@@ -439,7 +442,7 @@ class LeaveRequestServiceTest {
         service.approve(request.getLeaveRequestId(), null);
 
         assertThat(request.getStatus()).isEqualTo(LeaveRequestStatus.APPROVED);
-        verify(notificationService).notifyApproved(request);
+        verify(notificationEngine).publish(any(LeaveRequestApprovedCommand.class));
     }
 
     private LeaveRequest pendingForfeit() {
@@ -473,7 +476,7 @@ class LeaveRequestServiceTest {
         var target = makeupSession(1); request.setMakeupClassSession(target);
         when(bookingRepository.countUnmaterializedRecurringParticipants(target.getClassSessionId())).thenReturn(20L);
         assertThatThrownBy(() -> service.approve(request.getLeaveRequestId(), null)).isInstanceOf(ApiException.class);
-        verify(bookingRepository, never()).save(any()); verifyNoInteractions(notificationService);
+        verify(bookingRepository, never()).save(any()); verifyNoInteractions(notificationEngine);
     }
 
     @Test void unmaterializedRecurringScheduleConflictRejectsApproval() {
@@ -510,7 +513,7 @@ class LeaveRequestServiceTest {
         service.approve(request.getLeaveRequestId(), null);
         assertThatThrownBy(() -> service.approve(request.getLeaveRequestId(), null))
                 .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(TrainingErrorCode.LEAVE_REQUEST_ALREADY_PROCESSED));
-        verify(notificationService, times(1)).notifyApproved(request);
+        verify(notificationEngine, times(1)).publish(any(LeaveRequestApprovedCommand.class));
         verify(attendanceRepository, times(1)).save(any());
     }
 
@@ -521,7 +524,7 @@ class LeaveRequestServiceTest {
                 StudentSessionBooking.builder().status(BookingStatus.CANCELLED).build()));
         assertThatThrownBy(() -> service.approve(request.getLeaveRequestId(), null)).isInstanceOf(ApiException.class);
         assertThat(request.getStatus()).isEqualTo(LeaveRequestStatus.PENDING);
-        verify(bookingRepository, never()).save(any()); verifyNoInteractions(notificationService);
+        verify(bookingRepository, never()).save(any()); verifyNoInteractions(notificationEngine);
     }
 
     @Test void existingRealAttendanceBlocksApprovalWithoutSideEffects() {
@@ -529,7 +532,7 @@ class LeaveRequestServiceTest {
         when(attendanceRepository.existsByClassSession_ClassSessionIdAndPerson_PersonIdAndAttendanceStatusNot(
                 leaveSession.getClassSessionId(), personId, AttendanceStatus.EXCUSED)).thenReturn(true);
         assertThatThrownBy(() -> service.approve(request.getLeaveRequestId(), null)).isInstanceOf(ApiException.class);
-        verify(bookingRepository, never()).save(any()); verifyNoInteractions(notificationService);
+        verify(bookingRepository, never()).save(any()); verifyNoInteractions(notificationEngine);
     }
 
     @Test
@@ -548,6 +551,6 @@ class LeaveRequestServiceTest {
         assertThat(request.getStatus()).isEqualTo(LeaveRequestStatus.REJECTED);
         assertThat(request.getReviewNote()).isEqualTo("Lịch tập bù đã đủ sĩ số");
         verify(bookingRepository, never()).save(any());
-        verify(notificationService).notifyRejected(request);
+        verify(notificationEngine).publish(any(LeaveRequestRejectedCommand.class));
     }
 }

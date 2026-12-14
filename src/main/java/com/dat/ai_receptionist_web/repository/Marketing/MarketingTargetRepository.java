@@ -9,4 +9,6 @@ public interface MarketingTargetRepository extends JpaRepository<MarketingTarget
 
     @Query(value = "SELECT pg_advisory_xact_lock(hashtextextended(:lockKey, 0))", nativeQuery = true)
     void acquireAdvisoryLock(@Param("lockKey") String lockKey);
+
+    List<MarketingTarget> findByTenantId(UUID tenantId);
 }

@@ -1,0 +1,288 @@
+{
+  "version": "6.0.0",
+  "groups": [
+    {
+      "group": "LOGIN",
+      "name": "Điểm danh hàng ngày",
+      "points": 10,
+      "rewardG": 20,
+      "rewardXp": 10
+    },
+    {
+      "group": "MOVE_L",
+      "name": "Vận động nhẹ",
+      "points": 10,
+      "rewardG": 30,
+      "rewardXp": 10
+    },
+    {
+      "group": "MOVE_M",
+      "name": "Vận động vừa",
+      "points": 20,
+      "rewardG": 60,
+      "rewardXp": 20
+    },
+    {
+      "group": "MOVE_H",
+      "name": "Vận động nâng cao",
+      "points": 30,
+      "rewardG": 90,
+      "rewardXp": 30
+    },
+    {
+      "group": "QUIZ_BASIC",
+      "name": "Kiến thức phổ thông",
+      "points": 10,
+      "rewardG": 30,
+      "rewardXp": 10
+    },
+    {
+      "group": "QUIZ_ADV",
+      "name": "Kiến thức nâng cao",
+      "points": 20,
+      "rewardG": 60,
+      "rewardXp": 20
+    }
+  ],
+  "milestones": [
+    {
+      "points": 20,
+      "rewardG": 20,
+      "item": null
+    },
+    {
+      "points": 40,
+      "rewardG": 40,
+      "item": null
+    },
+    {
+      "points": 60,
+      "rewardG": 60,
+      "item": "ST_POTION_SMALL"
+    },
+    {
+      "points": 100,
+      "rewardG": 40,
+      "item": "CARD_FRAGMENT",
+      "qty": 2
+    }
+  ],
+  "movementTemplates": [
+    {
+      "id": "V01",
+      "group": "MOVE_L",
+      "mode": "ALTERNATING",
+      "name": "Luân phiên",
+      "targetReps": 6,
+      "durationSec": 60,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V02",
+      "group": "MOVE_L",
+      "mode": "RHYTHM",
+      "name": "Nhịp đều",
+      "targetReps": 6,
+      "durationSec": 60,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V03",
+      "group": "MOVE_L",
+      "mode": "STEP_KNEE",
+      "name": "Bước nâng gối",
+      "targetReps": 6,
+      "durationSec": 60,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V04",
+      "group": "MOVE_L",
+      "mode": "TWO_SETS",
+      "name": "Hai cụm",
+      "targetReps": 6,
+      "durationSec": 60,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V05",
+      "group": "MOVE_L",
+      "mode": "RED_GREEN",
+      "name": "Đèn xanh – đỏ",
+      "targetReps": 6,
+      "durationSec": 60,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V06",
+      "group": "MOVE_L",
+      "mode": "LEFT_RIGHT",
+      "name": "Trái hay phải",
+      "targetReps": 6,
+      "durationSec": 60,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V07",
+      "group": "MOVE_L",
+      "mode": "HOLD_UP",
+      "name": "Kiểm soát",
+      "targetReps": 6,
+      "durationSec": 60,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V08",
+      "group": "MOVE_L",
+      "mode": "CHANGE_PACE",
+      "name": "Đổi nhịp",
+      "targetReps": 6,
+      "durationSec": 60,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V09",
+      "group": "MOVE_M",
+      "mode": "ALTERNATING",
+      "name": "Luân phiên",
+      "targetReps": 10,
+      "durationSec": 75,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V10",
+      "group": "MOVE_M",
+      "mode": "RHYTHM",
+      "name": "Nhịp đều",
+      "targetReps": 10,
+      "durationSec": 75,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V11",
+      "group": "MOVE_M",
+      "mode": "STEP_KNEE",
+      "name": "Bước nâng gối",
+      "targetReps": 10,
+      "durationSec": 75,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V12",
+      "group": "MOVE_M",
+      "mode": "TWO_SETS",
+      "name": "Hai cụm",
+      "targetReps": 10,
+      "durationSec": 75,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V13",
+      "group": "MOVE_M",
+      "mode": "RED_GREEN",
+      "name": "Đèn xanh – đỏ",
+      "targetReps": 10,
+      "durationSec": 75,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V14",
+      "group": "MOVE_M",
+      "mode": "LEFT_RIGHT",
+      "name": "Trái hay phải",
+      "targetReps": 10,
+      "durationSec": 75,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V15",
+      "group": "MOVE_M",
+      "mode": "HOLD_UP",
+      "name": "Kiểm soát",
+      "targetReps": 10,
+      "durationSec": 75,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V16",
+      "group": "MOVE_M",
+      "mode": "CHANGE_PACE",
+      "name": "Đổi nhịp",
+      "targetReps": 10,
+      "durationSec": 75,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V17",
+      "group": "MOVE_H",
+      "mode": "ALTERNATING",
+      "name": "Luân phiên",
+      "targetReps": 14,
+      "durationSec": 90,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V18",
+      "group": "MOVE_H",
+      "mode": "RHYTHM",
+      "name": "Nhịp đều",
+      "targetReps": 14,
+      "durationSec": 90,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V19",
+      "group": "MOVE_H",
+      "mode": "STEP_KNEE",
+      "name": "Bước nâng gối",
+      "targetReps": 14,
+      "durationSec": 90,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V20",
+      "group": "MOVE_H",
+      "mode": "TWO_SETS",
+      "name": "Hai cụm",
+      "targetReps": 14,
+      "durationSec": 90,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V21",
+      "group": "MOVE_H",
+      "mode": "RED_GREEN",
+      "name": "Đèn xanh – đỏ",
+      "targetReps": 14,
+      "durationSec": 90,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V22",
+      "group": "MOVE_H",
+      "mode": "LEFT_RIGHT",
+      "name": "Trái hay phải",
+      "targetReps": 14,
+      "durationSec": 90,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V23",
+      "group": "MOVE_H",
+      "mode": "HOLD_UP",
+      "name": "Kiểm soát",
+      "targetReps": 14,
+      "durationSec": 90,
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "V24",
+      "group": "MOVE_H",
+      "mode": "CHANGE_PACE",
+      "name": "Đổi nhịp",
+      "targetReps": 14,
+      "durationSec": 90,
+      "reviewStatus": "PENDING_REVIEW"
+    }
+  ]
+}

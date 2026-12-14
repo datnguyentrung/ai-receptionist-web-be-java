@@ -6,13 +6,16 @@ import com.dat.ai_receptionist_web.domain.Notification.Notification;
 import com.dat.ai_receptionist_web.domain.Notification.NotificationRecipient;
 import com.dat.ai_receptionist_web.domain.Security.User;
 import com.dat.ai_receptionist_web.dto.Notification.NotificationRecipientDTO;
+import com.dat.ai_receptionist_web.enums.Core.TenantMembershipStatus;
+import com.dat.ai_receptionist_web.enums.Security.RelationshipType;
+import com.dat.ai_receptionist_web.enums.Security.UserStatus;
 import com.dat.ai_receptionist_web.enums.Notification.NotificationRecipientStatus;
 import com.dat.ai_receptionist_web.enums.Notification.NotificationType;
-import com.dat.ai_receptionist_web.enums.Security.RelationshipType;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.NotificationErrorCode;
 import com.dat.ai_receptionist_web.mapper.Notification.NotificationRecipientMapper;
 import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
+import com.dat.ai_receptionist_web.repository.Core.TenantMembershipRepository;
 import com.dat.ai_receptionist_web.repository.Core.UserPersonRepository;
 import com.dat.ai_receptionist_web.repository.Notification.NotificationRecipientRepository;
 import com.dat.ai_receptionist_web.repository.Notification.NotificationRepository;
@@ -34,10 +37,10 @@ import static com.dat.ai_receptionist_web.service.Notification.NotificationRecip
 import static com.dat.ai_receptionist_web.service.Notification.NotificationRecipientEligibilityPolicy.EligibilityResult.UNSUPPORTED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(com.dat.ai_receptionist_web.testing.TenantTestExtension.class)
 class NotificationRecipientServiceTest {
 
     private NotificationRecipientRepository repository;
@@ -45,6 +48,7 @@ class NotificationRecipientServiceTest {
     private UserRepository userRepository;
     private PersonRepository personRepository;
     private UserPersonRepository userPersonRepository;
+    private TenantMembershipRepository tenantMembershipRepository;
     private NotificationRecipientEligibilityPolicy eligibilityPolicy;
     private CurrentAccessContextResolver currentAccessContextResolver;
     private NotificationRecipientMapper mapper;
@@ -57,12 +61,10 @@ class NotificationRecipientServiceTest {
         userRepository = mock(UserRepository.class);
         personRepository = mock(PersonRepository.class);
         userPersonRepository = mock(UserPersonRepository.class);
+        tenantMembershipRepository = mock(TenantMembershipRepository.class);
         eligibilityPolicy = mock(NotificationRecipientEligibilityPolicy.class);
         currentAccessContextResolver = mock(CurrentAccessContextResolver.class);
-        mapper = mock(
-                NotificationRecipientMapper.class,
-                CALLS_REAL_METHODS
-        );
+        mapper = mock(NotificationRecipientMapper.class, CALLS_REAL_METHODS);
         service = new NotificationRecipientService(
                 repository,
                 mapper,
@@ -70,9 +72,9 @@ class NotificationRecipientServiceTest {
                 userRepository,
                 personRepository,
                 userPersonRepository,
+                tenantMembershipRepository,
                 eligibilityPolicy,
-                currentAccessContextResolver
-        );
+                currentAccessContextResolver);
     }
 
     @Test
@@ -80,16 +82,14 @@ class NotificationRecipientServiceTest {
         UUID notificationId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
         Notification notification = notification(notificationId);
-        User user = User.builder().userId(userId).build();
+        User user = User.builder().userId(userId).status(UserStatus.ACTIVE).build();
         when(notificationRepository.findById(notificationId)).thenReturn(Optional.of(notification));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(tenantMembershipRepository.existsByTenantIdAndUser_UserIdAndStatus(
+                any(), eq(userId), eq(TenantMembershipStatus.ACTIVE))).thenReturn(true);
         when(repository.save(any(NotificationRecipient.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        service.create(new NotificationRecipientDTO.CreateRequest(
-                notificationId,
-                userId,
-                null
-        ));
+        service.create(new NotificationRecipientDTO.CreateRequest(notificationId, userId, null));
 
         var captor = org.mockito.ArgumentCaptor.forClass(NotificationRecipient.class);
         verify(repository).save(captor.capture());
@@ -109,7 +109,7 @@ class NotificationRecipientServiceTest {
         UUID userId = UUID.randomUUID();
         UUID personId = UUID.randomUUID();
         Notification notification = notification(notificationId);
-        User user = User.builder().userId(userId).build();
+        User user = User.builder().userId(userId).status(UserStatus.ACTIVE).build();
         Person person = Person.builder().personId(personId).build();
         UserPerson userPerson = UserPerson.builder()
                 .user(user)
@@ -119,36 +119,22 @@ class NotificationRecipientServiceTest {
                 .build();
         when(notificationRepository.findById(notificationId)).thenReturn(Optional.of(notification));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(tenantMembershipRepository.existsByTenantIdAndUser_UserIdAndStatus(
+                any(), eq(userId), eq(TenantMembershipStatus.ACTIVE))).thenReturn(true);
         when(personRepository.findById(personId)).thenReturn(Optional.of(person));
-        when(userPersonRepository.findByUser_UserIdAndPerson_PersonIdAndActiveTrue(
-                userId,
-                personId
-        ))
+        when(userPersonRepository.findByUser_UserIdAndPerson_PersonIdAndActiveTrue(userId, personId))
                 .thenReturn(Optional.of(userPerson));
         when(eligibilityPolicy.decide(any())).thenReturn(UNSUPPORTED);
 
-        assertThatThrownBy(() -> service.create(new NotificationRecipientDTO.CreateRequest(
-                notificationId,
-                userId,
-                personId
-        )))
-                .isInstanceOfSatisfying(
-                        ApiException.class,
-                        exception ->
-                                assertThat(exception.getErrorCode())
-                                        .isEqualTo(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_ELIGIBLE)
-                )
-                .isInstanceOfSatisfying(
-                        ApiException.class,
-                        exception ->
-                                assertThat(exception.responseDetail())
-                                        .isEqualTo(NotificationRecipientService.UNSUPPORTED_DETAIL)
-                );
+        assertThatThrownBy(() -> service.create(new NotificationRecipientDTO.CreateRequest(notificationId, userId, personId)))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getErrorCode())
+                                .isEqualTo(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_ELIGIBLE))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.responseDetail())
+                                .isEqualTo(NotificationRecipientService.UNSUPPORTED_DETAIL));
 
-        verify(
-                repository,
-                never()
-        ).save(any());
+        verify(repository, never()).save(any());
     }
 
     @Test
@@ -159,20 +145,13 @@ class NotificationRecipientServiceTest {
                 Person.builder().personId(UUID.randomUUID()).build(),
                 NotificationRecipientEligibilityPolicy.TargetSource.PERSON,
                 null,
-                DENY
-        ))
-                .isInstanceOfSatisfying(
-                        ApiException.class,
-                        exception ->
-                                assertThat(exception.getErrorCode())
-                                        .isEqualTo(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_ELIGIBLE)
-                )
-                .isInstanceOfSatisfying(
-                        ApiException.class,
-                        exception ->
-                                assertThat(exception.responseDetail())
-                                        .isEqualTo(NotificationRecipientService.DENIED_DETAIL)
-                );
+                DENY))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getErrorCode())
+                                .isEqualTo(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_ELIGIBLE))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.responseDetail())
+                                .isEqualTo(NotificationRecipientService.DENIED_DETAIL));
     }
 
     @Test
@@ -181,30 +160,12 @@ class NotificationRecipientServiceTest {
         UUID activePersonId = UUID.randomUUID();
         UUID recipientId = UUID.randomUUID();
         when(currentAccessContextResolver.current()).thenReturn(new AccessContext(
-                userId,
-                UUID.randomUUID(),
-                activePersonId,
-                RelationshipType.OWNER,
-                Set.of(),
-                Set.of()
-        ));
-        when(repository.markRead(
-                eq(recipientId),
-                eq(userId),
-                eq(activePersonId),
-                any(LocalDateTime.class)
-        ))
+                userId, UUID.randomUUID(), activePersonId, RelationshipType.OWNER, Set.of(), Set.of()));
+        when(repository.markRead(eq(recipientId), eq(userId), eq(activePersonId), any(LocalDateTime.class)))
                 .thenReturn(1);
-        when(repository.findMineById(
-                recipientId,
-                userId,
-                activePersonId
-        ))
+        when(repository.findMineById(recipientId, userId, activePersonId))
                 .thenReturn(Optional.of(NotificationRecipient.builder().build()));
-        when(repository.countUnreadMine(
-                userId,
-                activePersonId
-        )).thenReturn(2L);
+        when(repository.countUnreadMine(userId, activePersonId)).thenReturn(2L);
 
         NotificationRecipientDTO.UnreadCountResponse response = service.markRead(recipientId);
 
@@ -215,66 +176,19 @@ class NotificationRecipientServiceTest {
     void listMineForwardsFiltersAndNormalizesSearch() {
         UUID userId = UUID.randomUUID();
         UUID activePersonId = UUID.randomUUID();
-        Pageable pageable = PageRequest.of(
-                0,
-                30
-        );
+        Pageable pageable = PageRequest.of(0, 30);
         when(currentAccessContextResolver.current()).thenReturn(new AccessContext(
-                userId,
-                UUID.randomUUID(),
-                activePersonId,
-                RelationshipType.OWNER,
-                Set.of(),
-                Set.of()
-        ));
-        when(repository.findMine(
-                userId,
-                activePersonId,
-                true,
-                NotificationType.TUITION,
-                "%abc%",
-                pageable
-        ))
+                userId, UUID.randomUUID(), activePersonId, RelationshipType.OWNER, Set.of(), Set.of()));
+        when(repository.findMine(userId, activePersonId, true, NotificationType.TUITION, "%abc%", pageable))
                 .thenReturn(Page.<NotificationRecipient>empty(pageable));
-        when(repository.findMine(
-                userId,
-                activePersonId,
-                null,
-                null,
-                null,
-                pageable
-        ))
+        when(repository.findMine(userId, activePersonId, null, null, null, pageable))
                 .thenReturn(Page.<NotificationRecipient>empty(pageable));
 
-        service.listMine(
-                true,
-                NotificationType.TUITION,
-                "  abc  ",
-                pageable
-        );
-        service.listMine(
-                null,
-                null,
-                "   ",
-                pageable
-        );
+        service.listMine(true, NotificationType.TUITION, "  abc  ", pageable);
+        service.listMine(null, null, "   ", pageable);
 
-        verify(repository).findMine(
-                userId,
-                activePersonId,
-                true,
-                NotificationType.TUITION,
-                "%abc%",
-                pageable
-        );
-        verify(repository).findMine(
-                userId,
-                activePersonId,
-                null,
-                null,
-                null,
-                pageable
-        );
+        verify(repository).findMine(userId, activePersonId, true, NotificationType.TUITION, "%abc%", pageable);
+        verify(repository).findMine(userId, activePersonId, null, null, null, pageable);
     }
 
     @Test
@@ -286,18 +200,8 @@ class NotificationRecipientServiceTest {
                 .notificationRecipientId(recipientId)
                 .build();
         when(currentAccessContextResolver.current()).thenReturn(new AccessContext(
-                userId,
-                UUID.randomUUID(),
-                activePersonId,
-                RelationshipType.OWNER,
-                Set.of(),
-                Set.of()
-        ));
-        when(repository.findMineById(
-                recipientId,
-                userId,
-                activePersonId
-        )).thenReturn(Optional.of(recipient));
+                userId, UUID.randomUUID(), activePersonId, RelationshipType.OWNER, Set.of(), Set.of()));
+        when(repository.findMineById(recipientId, userId, activePersonId)).thenReturn(Optional.of(recipient));
         when(mapper.toMineResponse(recipient)).thenReturn(new NotificationRecipientDTO.MineResponse(
                 recipientId,
                 UUID.randomUUID(),
@@ -312,8 +216,7 @@ class NotificationRecipientServiceTest {
                 null,
                 null,
                 NotificationRecipientStatus.SENT,
-                LocalDateTime.now()
-        ));
+                LocalDateTime.now()));
 
         NotificationRecipientDTO.MineResponse response = service.getMine(recipientId);
 
@@ -327,26 +230,13 @@ class NotificationRecipientServiceTest {
         UUID activePersonId = UUID.randomUUID();
         UUID recipientId = UUID.randomUUID();
         when(currentAccessContextResolver.current()).thenReturn(new AccessContext(
-                userId,
-                UUID.randomUUID(),
-                activePersonId,
-                RelationshipType.OWNER,
-                Set.of(),
-                Set.of()
-        ));
-        when(repository.findMineById(
-                recipientId,
-                userId,
-                activePersonId
-        )).thenReturn(Optional.empty());
+                userId, UUID.randomUUID(), activePersonId, RelationshipType.OWNER, Set.of(), Set.of()));
+        when(repository.findMineById(recipientId, userId, activePersonId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getMine(recipientId))
-                .isInstanceOfSatisfying(
-                        ApiException.class,
-                        exception ->
-                                assertThat(exception.getErrorCode())
-                                        .isEqualTo(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_FOUND)
-                );
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getErrorCode())
+                                .isEqualTo(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_FOUND));
     }
 
     @Test
@@ -355,33 +245,15 @@ class NotificationRecipientServiceTest {
         UUID activePersonId = UUID.randomUUID();
         UUID recipientId = UUID.randomUUID();
         when(currentAccessContextResolver.current()).thenReturn(new AccessContext(
-                userId,
-                UUID.randomUUID(),
-                activePersonId,
-                RelationshipType.OWNER,
-                Set.of(),
-                Set.of()
-        ));
-        when(repository.markRead(
-                eq(recipientId),
-                eq(userId),
-                eq(activePersonId),
-                any(LocalDateTime.class)
-        ))
+                userId, UUID.randomUUID(), activePersonId, RelationshipType.OWNER, Set.of(), Set.of()));
+        when(repository.markRead(eq(recipientId), eq(userId), eq(activePersonId), any(LocalDateTime.class)))
                 .thenReturn(0);
-        when(repository.findMineById(
-                recipientId,
-                userId,
-                activePersonId
-        )).thenReturn(Optional.empty());
+        when(repository.findMineById(recipientId, userId, activePersonId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.markRead(recipientId))
-                .isInstanceOfSatisfying(
-                        ApiException.class,
-                        exception ->
-                                assertThat(exception.getErrorCode())
-                                        .isEqualTo(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_FOUND)
-                );
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getErrorCode())
+                                .isEqualTo(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_FOUND));
     }
 
     @Test
@@ -395,26 +267,16 @@ class NotificationRecipientServiceTest {
                 .build();
         when(repository.findById(recipientId)).thenReturn(Optional.of(recipient));
 
-        assertThatThrownBy(() -> service.update(
-                recipientId,
-                new NotificationRecipientDTO.UpdateRequest(
-                        false,
-                        null,
-                        NotificationRecipientStatus.PENDING
-                )
-        ))
-                .isInstanceOfSatisfying(
-                        ApiException.class,
-                        exception ->
-                                assertThat(exception.responseDetail())
-                                        .isEqualTo(NotificationRecipientService.MARK_UNREAD_UNSUPPORTED_DETAIL)
-                );
+        assertThatThrownBy(() -> service.update(recipientId, new NotificationRecipientDTO.UpdateRequest(
+                false,
+                null,
+                NotificationRecipientStatus.PENDING)))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.responseDetail())
+                                .isEqualTo(NotificationRecipientService.MARK_UNREAD_UNSUPPORTED_DETAIL));
 
         assertThat(recipient.isRead()).isTrue();
-        verify(
-                repository,
-                never()
-        ).save(any());
+        verify(repository, never()).save(any());
     }
 
     @Test
@@ -428,14 +290,10 @@ class NotificationRecipientServiceTest {
         when(repository.findById(recipientId)).thenReturn(Optional.of(recipient));
         when(repository.save(recipient)).thenReturn(recipient);
 
-        service.update(
-                recipientId,
-                new NotificationRecipientDTO.UpdateRequest(
-                        true,
-                        null,
-                        NotificationRecipientStatus.PENDING
-                )
-        );
+        service.update(recipientId, new NotificationRecipientDTO.UpdateRequest(
+                true,
+                null,
+                NotificationRecipientStatus.PENDING));
 
         assertThat(recipient.isRead()).isTrue();
         assertThat(recipient.getReadAt()).isNotNull();
@@ -454,14 +312,10 @@ class NotificationRecipientServiceTest {
         when(repository.findById(recipientId)).thenReturn(Optional.of(recipient));
         when(repository.save(recipient)).thenReturn(recipient);
 
-        service.update(
-                recipientId,
-                new NotificationRecipientDTO.UpdateRequest(
-                        true,
-                        null,
-                        NotificationRecipientStatus.PENDING
-                )
-        );
+        service.update(recipientId, new NotificationRecipientDTO.UpdateRequest(
+                true,
+                null,
+                NotificationRecipientStatus.PENDING));
 
         assertThat(recipient.isRead()).isTrue();
         assertThat(recipient.getReadAt()).isEqualTo(originalReadAt);

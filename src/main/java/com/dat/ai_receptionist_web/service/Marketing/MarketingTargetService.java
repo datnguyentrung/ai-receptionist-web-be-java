@@ -23,6 +23,8 @@ public class MarketingTargetService {
     private final MarketingTargetMapper mapper;
     private final MarketingAnalyticsRepository analytics;
     private final MarketingAccessService access;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine notificationEngine;
     public PageResponse<MarketingTargetDTO.Response> list(Pageable page) {
         return PageResponse.of(repository.findAll(access.scoped(),access.page(page,Set.of("periodStart","periodEnd","targetType",
         "scope"))),mapper::toResponse);
@@ -38,15 +40,55 @@ public class MarketingTargetService {
         lock();
         var e=new MarketingTarget();
         apply(e,r);
-        return mapper.toResponse(repository.save(e));
+        MarketingTarget saved = repository.save(e);
+        publishTargetNotification(saved, com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode.MARKETING_TARGET_ASSIGNED, "MK01:" + saved.getMarketingTargetId());
+        return mapper.toResponse(saved);
     }
     @Transactional
     public MarketingTargetDTO.Response update(UUID id,MarketingTargetDTO.CreateRequest r) {
         lock();
         var e=find(id);
         if(!e.getPeriodStart().isAfter(LocalDate.now()))throw conflict("Started KPI is immutable");
+        int oldVal = e.getTargetValue();
+        MarketingTargetType oldType = e.getTargetType();
+        LocalDate oldStart = e.getPeriodStart();
+        LocalDate oldEnd = e.getPeriodEnd();
         apply(e,r);
+        if (oldVal != e.getTargetValue() || oldType != e.getTargetType() || !Objects.equals(oldStart, e.getPeriodStart()) || !Objects.equals(oldEnd, e.getPeriodEnd())) {
+            publishTargetNotification(e, com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode.MARKETING_TARGET_CHANGED, "MK02:" + e.getMarketingTargetId() + ":" + System.currentTimeMillis());
+        }
         return mapper.toResponse(e);
+    }
+
+    private void publishTargetNotification(
+            MarketingTarget target,
+            com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode eventCode,
+            String occKey) {
+        if (notificationEngine == null || target.getMarketingTargetId() == null) {
+            return;
+        }
+        com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients recipients = target.getUser() != null
+                ? com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients.user(target.getUser().getUserId())
+                : com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients.permissions("MARKETING_TARGET_READ");
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("marketingTargetId", target.getMarketingTargetId());
+        if (target.getMarketingTeam() != null) {
+            payload.put("marketingTeamId", target.getMarketingTeam().getMarketingTeamId());
+        }
+        String periodLabel = com.dat.ai_receptionist_web.service.Notification.engine.NotificationFormatters.formatDate(target.getPeriodStart())
+                + " - " + com.dat.ai_receptionist_web.service.Notification.engine.NotificationFormatters.formatDate(target.getPeriodEnd());
+        notificationEngine.publish(new com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand(
+                eventCode,
+                null,
+                target.getMarketingTargetId().toString(),
+                occKey,
+                recipients,
+                Map.of(
+                        "targetTypeLabel", target.getTargetType().name(),
+                        "periodLabel", periodLabel,
+                        "targetValue", target.getTargetValue()),
+                payload,
+                null));
     }
     @Transactional
     public void delete(UUID id) {

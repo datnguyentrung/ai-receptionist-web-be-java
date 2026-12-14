@@ -32,8 +32,10 @@ class WalletTopUpRequestServiceTest {
     private final CurrentAccessContextResolver contexts = mock(CurrentAccessContextResolver.class);
     private final SupabaseStorageService storage = mock(SupabaseStorageService.class);
     private final WalletAccessPolicy accessPolicy = new WalletAccessPolicy();
+    private final com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine notificationEngine =
+            mock(com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine.class);
     private final WalletTopUpRequestService service = new WalletTopUpRequestService(
-            requests, wallets, transactions, users, contexts, accessPolicy, storage);
+            requests, wallets, transactions, users, contexts, accessPolicy, storage, notificationEngine);
 
     @Test
     void guardianSubmitMovesToPendingWithoutChangingBalance() {

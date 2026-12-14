@@ -1,0 +1,32 @@
+# TaekLink – Định nghĩa Notification (đề xuất Final Proposal).
+# Ghi chú nghiệp vụ là comment, không phải thuộc tính YAML runtime.
+# USER/PERMISSION và Type/Reference mới cần được BE-Java đối chiếu và tích hợp.
+notifications:
+
+  # AN01 | P1 | Manual: người có quyền tạo/gửi xác nhận sau preview; tập User/Person theo toàn Tenant/cơ sở/khóa học/nhóm/vai trò/cá nhân. Backend resolve lại phạm vi và lưu actor; chống trùng submission. Không render đệ quy nội dung nhập.
+  MANUAL_ANNOUNCEMENT:
+    type: ANNOUNCEMENT
+    referenceType: ANNOUNCEMENT
+    recipientStrategy: USER
+    title: "{{announcementTitle}}"
+    body: "{{announcementBody}}"
+    requiredVariables:
+      - announcementTitle
+      - announcementBody
+    payload:
+      required:
+        - event
+
+  # AN02 | P0 | Manual: quyền gửi khẩn riêng; preview, xác nhận, kiểm tra phạm vi; lưu actor/audit. Inbox bắt buộc theo policy; không vượt quyền OS. Giới hạn chiều dài title sau prefix.
+  URGENT_ANNOUNCEMENT:
+    type: ANNOUNCEMENT
+    referenceType: ANNOUNCEMENT
+    recipientStrategy: USER
+    title: "Khẩn: {{announcementTitle}}"
+    body: "{{announcementBody}}"
+    requiredVariables:
+      - announcementTitle
+      - announcementBody
+    payload:
+      required:
+        - event

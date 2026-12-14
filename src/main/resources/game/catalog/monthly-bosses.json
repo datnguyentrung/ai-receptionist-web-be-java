@@ -1,0 +1,154 @@
+{
+  "version": "6.0.0",
+  "difficulties": {
+    "D1": {
+      "name": "Dễ",
+      "hp": 3000,
+      "atk": 150,
+      "def": 65,
+      "rewardG": 300,
+      "rewardFragments": 5,
+      "maxRounds": 20
+    },
+    "D2": {
+      "name": "Vừa",
+      "hp": 4500,
+      "atk": 200,
+      "def": 85,
+      "rewardG": 500,
+      "rewardFragments": 10,
+      "maxRounds": 20
+    },
+    "D3": {
+      "name": "Khó",
+      "hp": 6500,
+      "atk": 260,
+      "def": 105,
+      "rewardG": 800,
+      "rewardFragments": 15,
+      "maxRounds": 20
+    }
+  },
+  "bosses": [
+    {
+      "id": "B01",
+      "month": 1,
+      "name": "Hắc Long",
+      "bodyFamily": "N_DRAGON",
+      "hpMult": 1.1,
+      "atkMult": 1.0,
+      "counterHint": "Dồn damage ở lượt tích lực; C20/C17 trước AOE.",
+      "hardTitle": "Người chinh phục Hắc Long"
+    },
+    {
+      "id": "B02",
+      "month": 2,
+      "name": "Băng Long",
+      "bodyFamily": "N_DRAGON",
+      "hpMult": 1.05,
+      "atkMult": 0.95,
+      "counterHint": "C24 phá khiên, C16 xóa chậm.",
+      "hardTitle": "Người chinh phục Băng Long"
+    },
+    {
+      "id": "B03",
+      "month": 3,
+      "name": "Hỏa Phượng",
+      "bodyFamily": "N_BIRD",
+      "hpMult": 0.95,
+      "atkMult": 1.05,
+      "counterHint": "Giữ hồi/khiên cho phase 2.",
+      "hardTitle": "Người chinh phục Hỏa Phượng"
+    },
+    {
+      "id": "B04",
+      "month": 4,
+      "name": "Thần Hộ Vệ",
+      "bodyFamily": "N_GOLEM",
+      "hpMult": 1.2,
+      "atkMult": 0.9,
+      "counterHint": "C24/C14, damage sau lượt giáp.",
+      "hardTitle": "Người chinh phục Thần Hộ Vệ"
+    },
+    {
+      "id": "B05",
+      "month": 5,
+      "name": "Lôi Hổ",
+      "bodyFamily": "N_QUAD",
+      "hpMult": 0.95,
+      "atkMult": 1.1,
+      "counterHint": "Taunt/DR, tránh dồn thẻ hồi sai người.",
+      "hardTitle": "Người chinh phục Lôi Hổ"
+    },
+    {
+      "id": "B06",
+      "month": 6,
+      "name": "Vân Ưng",
+      "bodyFamily": "N_BIRD",
+      "hpMult": 0.9,
+      "atkMult": 1.05,
+      "counterHint": "Dùng buff/hồi khi né cao, tấn công lúc sơ hở.",
+      "hardTitle": "Người chinh phục Vân Ưng"
+    },
+    {
+      "id": "B07",
+      "month": 7,
+      "name": "Nguyệt Hồ",
+      "bodyFamily": "N_QUAD",
+      "hpMult": 1.0,
+      "atkMult": 1.0,
+      "counterHint": "C16/C32, đòn thường khi NL thấp.",
+      "hardTitle": "Người chinh phục Nguyệt Hồ"
+    },
+    {
+      "id": "B08",
+      "month": 8,
+      "name": "Thạch Quy",
+      "bodyFamily": "N_GOLEM",
+      "hpMult": 1.25,
+      "atkMult": 0.85,
+      "counterHint": "Phá khiên, tích cực đánh phase cuối.",
+      "hardTitle": "Người chinh phục Thạch Quy"
+    },
+    {
+      "id": "B09",
+      "month": 9,
+      "name": "Kim Sư",
+      "bodyFamily": "N_QUAD",
+      "hpMult": 0.95,
+      "atkMult": 1.05,
+      "counterHint": "Không kéo dài trận bằng hồi vô hạn.",
+      "hardTitle": "Người chinh phục Kim Sư"
+    },
+    {
+      "id": "B10",
+      "month": 10,
+      "name": "Mộc Linh",
+      "bodyFamily": "N_HUMANOID",
+      "hpMult": 1.1,
+      "atkMult": 0.9,
+      "counterHint": "Tập trung damage sau hồi.",
+      "hardTitle": "Người chinh phục Mộc Linh"
+    },
+    {
+      "id": "B11",
+      "month": 11,
+      "name": "Tinh Long",
+      "bodyFamily": "N_DRAGON",
+      "hpMult": 1.0,
+      "atkMult": 1.0,
+      "counterHint": "Đổi chiến thuật theo intent.",
+      "hardTitle": "Người chinh phục Tinh Long"
+    },
+    {
+      "id": "B12",
+      "month": 12,
+      "name": "Thiên Phượng",
+      "bodyFamily": "N_BIRD",
+      "hpMult": 1.1,
+      "atkMult": 1.05,
+      "counterHint": "Phá khiên, chuẩn bị đòn diện rộng, kết liễu.",
+      "hardTitle": "Người chinh phục Thiên Phượng"
+    }
+  ]
+}

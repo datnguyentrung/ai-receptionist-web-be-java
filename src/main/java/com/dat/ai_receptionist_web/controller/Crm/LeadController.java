@@ -47,8 +47,7 @@ public class LeadController {
      * Tìm kiếm người giới thiệu (user ACTIVE có membership ACTIVE trong tenant hiện tại).
      */
     @GetMapping("/referrers")
-    @PreAuthorize(
-            "hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).LEAD_CREATE.getCode())")
+    @PreAuthorize("isAuthenticated()")
     public PageResponse<LeadDTO.ReferrerOption> listReferrers(
             @org.springframework.web.bind.annotation.RequestParam(required = false) String search,
             Pageable pageable
@@ -71,8 +70,7 @@ public class LeadController {
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize(
-            "hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).LEAD_CREATE.getCode())")
+    @PreAuthorize("isAuthenticated()")
     public LeadDTO.Response create(@Valid @RequestBody LeadDTO.CreateRequest request) {
         return service.create(request);
     }

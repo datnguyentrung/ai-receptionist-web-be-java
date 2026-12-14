@@ -1,0 +1,4686 @@
+{
+  "version": "6.0.0",
+  "totalCount": 312,
+  "questions": [
+    {
+      "id": "Q001_A",
+      "conceptId": "Q001",
+      "category": "Chung",
+      "topic": "Nguồn gốc",
+      "variant": "A",
+      "prompt": "Taekwondo có nguồn gốc ở quốc gia nào?",
+      "correct": "Hàn Quốc",
+      "distractors": [
+        "Nhật Bản",
+        "Trung Quốc"
+      ],
+      "explanation": "Đáp án đúng là: Hàn Quốc (Chủ đề: Nguồn gốc).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q001_B",
+      "conceptId": "Q001",
+      "category": "Chung",
+      "topic": "Nguồn gốc",
+      "variant": "B",
+      "prompt": "Em giới thiệu Taekwondo trong buổi sinh hoạt. Em nên nhắc đến quốc gia nào?",
+      "correct": "Hàn Quốc",
+      "distractors": [
+        "Nhật Bản",
+        "Trung Quốc"
+      ],
+      "explanation": "Trong tình huống Nguồn gốc, lựa chọn đúng là: Hàn Quốc.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q001_C",
+      "conceptId": "Q001",
+      "category": "Chung",
+      "topic": "Nguồn gốc",
+      "variant": "C",
+      "prompt": "“Hàn Quốc” phù hợp nhất với chủ đề nào?",
+      "correct": "Nguồn gốc",
+      "distractors": [
+        "Võ phục",
+        "Khởi động"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Nguồn gốc.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q002_A",
+      "conceptId": "Q002",
+      "category": "Chung",
+      "topic": "Võ phục",
+      "variant": "A",
+      "prompt": "Tên gọi võ phục Taekwondo là gì?",
+      "correct": "Dobok",
+      "distractors": [
+        "Dojang",
+        "Poomsae"
+      ],
+      "explanation": "Đáp án đúng là: Dobok (Chủ đề: Võ phục).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q002_B",
+      "conceptId": "Q002",
+      "category": "Chung",
+      "topic": "Võ phục",
+      "variant": "B",
+      "prompt": "HLV yêu cầu mang võ phục đúng quy định. Thuật ngữ nào chỉ bộ võ phục?",
+      "correct": "Dobok",
+      "distractors": [
+        "Dojang",
+        "Poomsae"
+      ],
+      "explanation": "Trong tình huống Võ phục, lựa chọn đúng là: Dobok.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q002_C",
+      "conceptId": "Q002",
+      "category": "Chung",
+      "topic": "Võ phục",
+      "variant": "C",
+      "prompt": "“Dobok” phù hợp nhất với chủ đề nào?",
+      "correct": "Võ phục",
+      "distractors": [
+        "Võ đường",
+        "Đau bất thường"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Võ phục.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q003_A",
+      "conceptId": "Q003",
+      "category": "Chung",
+      "topic": "Võ đường",
+      "variant": "A",
+      "prompt": "Dojang thường chỉ nơi nào?",
+      "correct": "Nơi tập võ",
+      "distractors": [
+        "Khu vực thay đồ",
+        "Sân thi đấu riêng"
+      ],
+      "explanation": "Đáp án đúng là: Nơi tập võ (Chủ đề: Võ đường).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q003_B",
+      "conceptId": "Q003",
+      "category": "Chung",
+      "topic": "Võ đường",
+      "variant": "B",
+      "prompt": "Em đến một nơi tổ chức lớp Taekwondo. Thuật ngữ dojang chỉ điều gì?",
+      "correct": "Nơi tập võ",
+      "distractors": [
+        "Khu vực thay đồ",
+        "Sân thi đấu riêng"
+      ],
+      "explanation": "Trong tình huống Võ đường, lựa chọn đúng là: Nơi tập võ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q003_C",
+      "conceptId": "Q003",
+      "category": "Chung",
+      "topic": "Võ đường",
+      "variant": "C",
+      "prompt": "“Nơi tập võ” phù hợp nhất với chủ đề nào?",
+      "correct": "Võ đường",
+      "distractors": [
+        "Khởi động",
+        "Uống nước"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Võ đường.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q004_A",
+      "conceptId": "Q004",
+      "category": "Chung",
+      "topic": "Khởi động",
+      "variant": "A",
+      "prompt": "Mục đích chính của khởi động là gì?",
+      "correct": "Chuẩn bị cơ thể cho vận động",
+      "distractors": [
+        "Thay thế toàn bộ buổi tập",
+        "Kiểm tra sức mạnh tối đa"
+      ],
+      "explanation": "Đáp án đúng là: Chuẩn bị cơ thể cho vận động (Chủ đề: Khởi động).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q004_B",
+      "conceptId": "Q004",
+      "category": "Chung",
+      "topic": "Khởi động",
+      "variant": "B",
+      "prompt": "Trước bài tập chính, HLV cho cả lớp vận động nhẹ. Vì sao?",
+      "correct": "Chuẩn bị cơ thể cho vận động",
+      "distractors": [
+        "Thay thế toàn bộ buổi tập",
+        "Kiểm tra sức mạnh tối đa"
+      ],
+      "explanation": "Trong tình huống Khởi động, lựa chọn đúng là: Chuẩn bị cơ thể cho vận động.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q004_C",
+      "conceptId": "Q004",
+      "category": "Chung",
+      "topic": "Khởi động",
+      "variant": "C",
+      "prompt": "“Chuẩn bị cơ thể cho vận động” phù hợp nhất với chủ đề nào?",
+      "correct": "Khởi động",
+      "distractors": [
+        "Đau bất thường",
+        "Đai võ"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Khởi động.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q005_A",
+      "conceptId": "Q005",
+      "category": "Chung",
+      "topic": "Đau bất thường",
+      "variant": "A",
+      "prompt": "Khi đau bất thường trong lúc tập nên làm gì?",
+      "correct": "Dừng và báo người lớn/HLV",
+      "distractors": [
+        "Cố hoàn thành số lần",
+        "Tự đổi sang bài khó hơn"
+      ],
+      "explanation": "Đáp án đúng là: Dừng và báo người lớn/HLV (Chủ đề: Đau bất thường).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q005_B",
+      "conceptId": "Q005",
+      "category": "Chung",
+      "topic": "Đau bất thường",
+      "variant": "B",
+      "prompt": "Đầu gối em đau khi nâng chân. Em xử lý thế nào?",
+      "correct": "Dừng và báo người lớn/HLV",
+      "distractors": [
+        "Cố hoàn thành số lần",
+        "Tự đổi sang bài khó hơn"
+      ],
+      "explanation": "Trong tình huống Đau bất thường, lựa chọn đúng là: Dừng và báo người lớn/HLV.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q005_C",
+      "conceptId": "Q005",
+      "category": "Chung",
+      "topic": "Đau bất thường",
+      "variant": "C",
+      "prompt": "“Dừng và báo người lớn/HLV” phù hợp nhất với chủ đề nào?",
+      "correct": "Đau bất thường",
+      "distractors": [
+        "Uống nước",
+        "Chào hỏi"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Đau bất thường.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q006_A",
+      "conceptId": "Q006",
+      "category": "Chung",
+      "topic": "Uống nước",
+      "variant": "A",
+      "prompt": "Khi khát trong buổi tập, nên làm gì?",
+      "correct": "Uống nước phù hợp khi nghỉ",
+      "distractors": [
+        "Đợi đến hết buổi dù khó chịu",
+        "Chỉ uống nước ngọt"
+      ],
+      "explanation": "Đáp án đúng là: Uống nước phù hợp khi nghỉ (Chủ đề: Uống nước).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q006_B",
+      "conceptId": "Q006",
+      "category": "Chung",
+      "topic": "Uống nước",
+      "variant": "B",
+      "prompt": "Trong giờ nghỉ, em thấy khát. Lựa chọn phù hợp là gì?",
+      "correct": "Uống nước phù hợp khi nghỉ",
+      "distractors": [
+        "Đợi đến hết buổi dù khó chịu",
+        "Chỉ uống nước ngọt"
+      ],
+      "explanation": "Trong tình huống Uống nước, lựa chọn đúng là: Uống nước phù hợp khi nghỉ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q006_C",
+      "conceptId": "Q006",
+      "category": "Chung",
+      "topic": "Uống nước",
+      "variant": "C",
+      "prompt": "“Uống nước phù hợp khi nghỉ” phù hợp nhất với chủ đề nào?",
+      "correct": "Uống nước",
+      "distractors": [
+        "Đai võ",
+        "Bạn bị ngã"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Uống nước.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q007_A",
+      "conceptId": "Q007",
+      "category": "Chung",
+      "topic": "Đai võ",
+      "variant": "A",
+      "prompt": "Đai trong Taekwondo thường thể hiện điều gì?",
+      "correct": "Cấp bậc theo hệ thống của nơi tập",
+      "distractors": [
+        "Số trận thắng trong game",
+        "Chiều cao của võ sĩ"
+      ],
+      "explanation": "Đáp án đúng là: Cấp bậc theo hệ thống của nơi tập (Chủ đề: Đai võ).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q007_B",
+      "conceptId": "Q007",
+      "category": "Chung",
+      "topic": "Đai võ",
+      "variant": "B",
+      "prompt": "Bạn có màu đai khác em. Màu đai thường biểu thị điều gì?",
+      "correct": "Cấp bậc theo hệ thống của nơi tập",
+      "distractors": [
+        "Số trận thắng trong game",
+        "Chiều cao của võ sĩ"
+      ],
+      "explanation": "Trong tình huống Đai võ, lựa chọn đúng là: Cấp bậc theo hệ thống của nơi tập.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q007_C",
+      "conceptId": "Q007",
+      "category": "Chung",
+      "topic": "Đai võ",
+      "variant": "C",
+      "prompt": "“Cấp bậc theo hệ thống của nơi tập” phù hợp nhất với chủ đề nào?",
+      "correct": "Đai võ",
+      "distractors": [
+        "Chào hỏi",
+        "Không gian tập"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Đai võ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q008_A",
+      "conceptId": "Q008",
+      "category": "Chung",
+      "topic": "Chào hỏi",
+      "variant": "A",
+      "prompt": "Khi bắt đầu buổi tập nên làm gì?",
+      "correct": "Chào và nghe hướng dẫn",
+      "distractors": [
+        "Tự bắt đầu đối kháng",
+        "Chạy quanh sân không theo hiệu lệnh"
+      ],
+      "explanation": "Đáp án đúng là: Chào và nghe hướng dẫn (Chủ đề: Chào hỏi).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q008_B",
+      "conceptId": "Q008",
+      "category": "Chung",
+      "topic": "Chào hỏi",
+      "variant": "B",
+      "prompt": "Em vừa vào lớp, HLV chuẩn bị tập hợp. Em nên làm gì?",
+      "correct": "Chào và nghe hướng dẫn",
+      "distractors": [
+        "Tự bắt đầu đối kháng",
+        "Chạy quanh sân không theo hiệu lệnh"
+      ],
+      "explanation": "Trong tình huống Chào hỏi, lựa chọn đúng là: Chào và nghe hướng dẫn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q008_C",
+      "conceptId": "Q008",
+      "category": "Chung",
+      "topic": "Chào hỏi",
+      "variant": "C",
+      "prompt": "“Chào và nghe hướng dẫn” phù hợp nhất với chủ đề nào?",
+      "correct": "Chào hỏi",
+      "distractors": [
+        "Bạn bị ngã",
+        "Kỷ luật"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Chào hỏi.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q009_A",
+      "conceptId": "Q009",
+      "category": "Chung",
+      "topic": "Bạn bị ngã",
+      "variant": "A",
+      "prompt": "Khi bạn tập bị ngã và chưa đứng dậy, em nên làm gì?",
+      "correct": "Dừng, báo HLV và giữ khoảng trống",
+      "distractors": [
+        "Kéo bạn đứng ngay bằng mọi cách",
+        "Tiếp tục bài tập sát bạn"
+      ],
+      "explanation": "Đáp án đúng là: Dừng, báo HLV và giữ khoảng trống (Chủ đề: Bạn bị ngã).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q009_B",
+      "conceptId": "Q009",
+      "category": "Chung",
+      "topic": "Bạn bị ngã",
+      "variant": "B",
+      "prompt": "Bạn bên cạnh vấp ngã. Em nên hành động thế nào?",
+      "correct": "Dừng, báo HLV và giữ khoảng trống",
+      "distractors": [
+        "Kéo bạn đứng ngay bằng mọi cách",
+        "Tiếp tục bài tập sát bạn"
+      ],
+      "explanation": "Trong tình huống Bạn bị ngã, lựa chọn đúng là: Dừng, báo HLV và giữ khoảng trống.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q009_C",
+      "conceptId": "Q009",
+      "category": "Chung",
+      "topic": "Bạn bị ngã",
+      "variant": "C",
+      "prompt": "“Dừng, báo HLV và giữ khoảng trống” phù hợp nhất với chủ đề nào?",
+      "correct": "Bạn bị ngã",
+      "distractors": [
+        "Không gian tập",
+        "Thả lỏng"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Bạn bị ngã.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q010_A",
+      "conceptId": "Q010",
+      "category": "Chung",
+      "topic": "Không gian tập",
+      "variant": "A",
+      "prompt": "Khu vực tập ở nhà nên như thế nào?",
+      "correct": "Thoáng, không trơn, không vật cản",
+      "distractors": [
+        "Sát đồ nội thất",
+        "Trên mặt sàn trơn để dễ xoay"
+      ],
+      "explanation": "Đáp án đúng là: Thoáng, không trơn, không vật cản (Chủ đề: Không gian tập).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q010_B",
+      "conceptId": "Q010",
+      "category": "Chung",
+      "topic": "Không gian tập",
+      "variant": "B",
+      "prompt": "Em chuẩn bị nâng gối trước camera. Chọn chỗ nào?",
+      "correct": "Thoáng, không trơn, không vật cản",
+      "distractors": [
+        "Sát đồ nội thất",
+        "Trên mặt sàn trơn để dễ xoay"
+      ],
+      "explanation": "Trong tình huống Không gian tập, lựa chọn đúng là: Thoáng, không trơn, không vật cản.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q010_C",
+      "conceptId": "Q010",
+      "category": "Chung",
+      "topic": "Không gian tập",
+      "variant": "C",
+      "prompt": "“Thoáng, không trơn, không vật cản” phù hợp nhất với chủ đề nào?",
+      "correct": "Không gian tập",
+      "distractors": [
+        "Kỷ luật",
+        "Bạn tập"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Không gian tập.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q011_A",
+      "conceptId": "Q011",
+      "category": "Chung",
+      "topic": "Kỷ luật",
+      "variant": "A",
+      "prompt": "Hành vi nào thể hiện kỷ luật?",
+      "correct": "Tuân thủ quy tắc và hiệu lệnh",
+      "distractors": [
+        "Chỉ nghe khi có thưởng",
+        "Tập vượt giới hạn bất kể mệt"
+      ],
+      "explanation": "Đáp án đúng là: Tuân thủ quy tắc và hiệu lệnh (Chủ đề: Kỷ luật).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q011_B",
+      "conceptId": "Q011",
+      "category": "Chung",
+      "topic": "Kỷ luật",
+      "variant": "B",
+      "prompt": "HLV cho nghỉ giữa bài. Hành vi kỷ luật là gì?",
+      "correct": "Tuân thủ quy tắc và hiệu lệnh",
+      "distractors": [
+        "Chỉ nghe khi có thưởng",
+        "Tập vượt giới hạn bất kể mệt"
+      ],
+      "explanation": "Trong tình huống Kỷ luật, lựa chọn đúng là: Tuân thủ quy tắc và hiệu lệnh.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q011_C",
+      "conceptId": "Q011",
+      "category": "Chung",
+      "topic": "Kỷ luật",
+      "variant": "C",
+      "prompt": "“Tuân thủ quy tắc và hiệu lệnh” phù hợp nhất với chủ đề nào?",
+      "correct": "Kỷ luật",
+      "distractors": [
+        "Thả lỏng",
+        "Hiệu lệnh dừng"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Kỷ luật.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q012_A",
+      "conceptId": "Q012",
+      "category": "Chung",
+      "topic": "Thả lỏng",
+      "variant": "A",
+      "prompt": "Sau bài vận động, hoạt động nào phù hợp?",
+      "correct": "Giảm nhịp và thả lỏng theo hướng dẫn",
+      "distractors": [
+        "Tăng cường độ ngay",
+        "Bỏ qua tín hiệu cơ thể"
+      ],
+      "explanation": "Đáp án đúng là: Giảm nhịp và thả lỏng theo hướng dẫn (Chủ đề: Thả lỏng).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q012_B",
+      "conceptId": "Q012",
+      "category": "Chung",
+      "topic": "Thả lỏng",
+      "variant": "B",
+      "prompt": "Buổi tập chính kết thúc. Em nên làm gì tiếp?",
+      "correct": "Giảm nhịp và thả lỏng theo hướng dẫn",
+      "distractors": [
+        "Tăng cường độ ngay",
+        "Bỏ qua tín hiệu cơ thể"
+      ],
+      "explanation": "Trong tình huống Thả lỏng, lựa chọn đúng là: Giảm nhịp và thả lỏng theo hướng dẫn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q012_C",
+      "conceptId": "Q012",
+      "category": "Chung",
+      "topic": "Thả lỏng",
+      "variant": "C",
+      "prompt": "“Giảm nhịp và thả lỏng theo hướng dẫn” phù hợp nhất với chủ đề nào?",
+      "correct": "Thả lỏng",
+      "distractors": [
+        "Bạn tập",
+        "Tiến bộ"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Thả lỏng.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q013_A",
+      "conceptId": "Q013",
+      "category": "Chung",
+      "topic": "Bạn tập",
+      "variant": "A",
+      "prompt": "Nên nhìn nhận bạn tập đối kháng là ai?",
+      "correct": "Người cùng rèn luyện",
+      "distractors": [
+        "Người cần bị làm đau",
+        "Đối thủ phải thắng bằng mọi giá"
+      ],
+      "explanation": "Đáp án đúng là: Người cùng rèn luyện (Chủ đề: Bạn tập).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q013_B",
+      "conceptId": "Q013",
+      "category": "Chung",
+      "topic": "Bạn tập",
+      "variant": "B",
+      "prompt": "Em thua một lượt đối kháng. Nên nhìn bạn thế nào?",
+      "correct": "Người cùng rèn luyện",
+      "distractors": [
+        "Người cần bị làm đau",
+        "Đối thủ phải thắng bằng mọi giá"
+      ],
+      "explanation": "Trong tình huống Bạn tập, lựa chọn đúng là: Người cùng rèn luyện.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q013_C",
+      "conceptId": "Q013",
+      "category": "Chung",
+      "topic": "Bạn tập",
+      "variant": "C",
+      "prompt": "“Người cùng rèn luyện” phù hợp nhất với chủ đề nào?",
+      "correct": "Bạn tập",
+      "distractors": [
+        "Hiệu lệnh dừng",
+        "Camera"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Bạn tập.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q014_A",
+      "conceptId": "Q014",
+      "category": "Chung",
+      "topic": "Hiệu lệnh dừng",
+      "variant": "A",
+      "prompt": "Khi HLV ra hiệu dừng, em phải làm gì?",
+      "correct": "Dừng động tác an toàn ngay",
+      "distractors": [
+        "Thực hiện thêm một đòn",
+        "Chờ bạn kia dừng trước"
+      ],
+      "explanation": "Đáp án đúng là: Dừng động tác an toàn ngay (Chủ đề: Hiệu lệnh dừng).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q014_B",
+      "conceptId": "Q014",
+      "category": "Chung",
+      "topic": "Hiệu lệnh dừng",
+      "variant": "B",
+      "prompt": "Đang tập đôi, HLV hô dừng. Em xử lý thế nào?",
+      "correct": "Dừng động tác an toàn ngay",
+      "distractors": [
+        "Thực hiện thêm một đòn",
+        "Chờ bạn kia dừng trước"
+      ],
+      "explanation": "Trong tình huống Hiệu lệnh dừng, lựa chọn đúng là: Dừng động tác an toàn ngay.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q014_C",
+      "conceptId": "Q014",
+      "category": "Chung",
+      "topic": "Hiệu lệnh dừng",
+      "variant": "C",
+      "prompt": "“Dừng động tác an toàn ngay” phù hợp nhất với chủ đề nào?",
+      "correct": "Hiệu lệnh dừng",
+      "distractors": [
+        "Tiến bộ",
+        "Khi không khỏe"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Hiệu lệnh dừng.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q015_A",
+      "conceptId": "Q015",
+      "category": "Chung",
+      "topic": "Tiến bộ",
+      "variant": "A",
+      "prompt": "Thói quen nào hỗ trợ tiến bộ lâu dài?",
+      "correct": "Tập phù hợp, đều đặn và nghỉ đủ",
+      "distractors": [
+        "Tập hết sức mỗi ngày",
+        "Chỉ tập trước kỳ kiểm tra"
+      ],
+      "explanation": "Đáp án đúng là: Tập phù hợp, đều đặn và nghỉ đủ (Chủ đề: Tiến bộ).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q015_B",
+      "conceptId": "Q015",
+      "category": "Chung",
+      "topic": "Tiến bộ",
+      "variant": "B",
+      "prompt": "Em muốn cải thiện kỹ thuật trong một tháng. Cách nào phù hợp?",
+      "correct": "Tập phù hợp, đều đặn và nghỉ đủ",
+      "distractors": [
+        "Tập hết sức mỗi ngày",
+        "Chỉ tập trước kỳ kiểm tra"
+      ],
+      "explanation": "Trong tình huống Tiến bộ, lựa chọn đúng là: Tập phù hợp, đều đặn và nghỉ đủ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q015_C",
+      "conceptId": "Q015",
+      "category": "Chung",
+      "topic": "Tiến bộ",
+      "variant": "C",
+      "prompt": "“Tập phù hợp, đều đặn và nghỉ đủ” phù hợp nhất với chủ đề nào?",
+      "correct": "Tiến bộ",
+      "distractors": [
+        "Camera",
+        "Tôn trọng"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Tiến bộ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q016_A",
+      "conceptId": "Q016",
+      "category": "Chung",
+      "topic": "Camera",
+      "variant": "A",
+      "prompt": "Nếu camera không thấy chân thì nên làm gì?",
+      "correct": "Dừng, chỉnh vị trí máy an toàn",
+      "distractors": [
+        "Tăng tốc để máy nhận rõ hơn",
+        "Tiếp tục dù không thấy khung"
+      ],
+      "explanation": "Đáp án đúng là: Dừng, chỉnh vị trí máy an toàn (Chủ đề: Camera).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q016_B",
+      "conceptId": "Q016",
+      "category": "Chung",
+      "topic": "Camera",
+      "variant": "B",
+      "prompt": "Ứng dụng báo mất khung chân. Em xử lý thế nào?",
+      "correct": "Dừng, chỉnh vị trí máy an toàn",
+      "distractors": [
+        "Tăng tốc để máy nhận rõ hơn",
+        "Tiếp tục dù không thấy khung"
+      ],
+      "explanation": "Trong tình huống Camera, lựa chọn đúng là: Dừng, chỉnh vị trí máy an toàn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q016_C",
+      "conceptId": "Q016",
+      "category": "Chung",
+      "topic": "Camera",
+      "variant": "C",
+      "prompt": "“Dừng, chỉnh vị trí máy an toàn” phù hợp nhất với chủ đề nào?",
+      "correct": "Camera",
+      "distractors": [
+        "Khi không khỏe",
+        "Điểm game"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Camera.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q017_A",
+      "conceptId": "Q017",
+      "category": "Chung",
+      "topic": "Khi không khỏe",
+      "variant": "A",
+      "prompt": "Nếu đang sốt hoặc không khỏe, lựa chọn nào phù hợp?",
+      "correct": "Báo người lớn và nghỉ",
+      "distractors": [
+        "Tập đủ nhiệm vụ để nhận thưởng",
+        "Tăng vận động để ra mồ hôi"
+      ],
+      "explanation": "Đáp án đúng là: Báo người lớn và nghỉ (Chủ đề: Khi không khỏe).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q017_B",
+      "conceptId": "Q017",
+      "category": "Chung",
+      "topic": "Khi không khỏe",
+      "variant": "B",
+      "prompt": "Hôm nay em không khỏe nhưng còn nhiệm vụ. Em nên làm gì?",
+      "correct": "Báo người lớn và nghỉ",
+      "distractors": [
+        "Tập đủ nhiệm vụ để nhận thưởng",
+        "Tăng vận động để ra mồ hôi"
+      ],
+      "explanation": "Trong tình huống Khi không khỏe, lựa chọn đúng là: Báo người lớn và nghỉ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q017_C",
+      "conceptId": "Q017",
+      "category": "Chung",
+      "topic": "Khi không khỏe",
+      "variant": "C",
+      "prompt": "“Báo người lớn và nghỉ” phù hợp nhất với chủ đề nào?",
+      "correct": "Khi không khỏe",
+      "distractors": [
+        "Tôn trọng",
+        "Nghỉ nhiệm vụ"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Khi không khỏe.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q018_A",
+      "conceptId": "Q018",
+      "category": "Chung",
+      "topic": "Tôn trọng",
+      "variant": "A",
+      "prompt": "Hành vi nào thể hiện tôn trọng bạn tập?",
+      "correct": "Giữ an toàn và góp ý lịch sự",
+      "distractors": [
+        "Chê bạn vì làm chậm",
+        "Ép bạn thi đấu khi không muốn"
+      ],
+      "explanation": "Đáp án đúng là: Giữ an toàn và góp ý lịch sự (Chủ đề: Tôn trọng).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q018_B",
+      "conceptId": "Q018",
+      "category": "Chung",
+      "topic": "Tôn trọng",
+      "variant": "B",
+      "prompt": "Bạn mới chưa theo kịp động tác. Em nên làm gì?",
+      "correct": "Giữ an toàn và góp ý lịch sự",
+      "distractors": [
+        "Chê bạn vì làm chậm",
+        "Ép bạn thi đấu khi không muốn"
+      ],
+      "explanation": "Trong tình huống Tôn trọng, lựa chọn đúng là: Giữ an toàn và góp ý lịch sự.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q018_C",
+      "conceptId": "Q018",
+      "category": "Chung",
+      "topic": "Tôn trọng",
+      "variant": "C",
+      "prompt": "“Giữ an toàn và góp ý lịch sự” phù hợp nhất với chủ đề nào?",
+      "correct": "Tôn trọng",
+      "distractors": [
+        "Điểm game",
+        "Khoảng cách"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Tôn trọng.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q019_A",
+      "conceptId": "Q019",
+      "category": "Chung",
+      "topic": "Điểm game",
+      "variant": "A",
+      "prompt": "Chiến lực game có thay thế cấp đai thật không?",
+      "correct": "Không, cấp đai theo đánh giá của võ đường",
+      "distractors": [
+        "Có nếu thắng nhiều Boss",
+        "Có nếu mua đủ trang bị"
+      ],
+      "explanation": "Đáp án đúng là: Không, cấp đai theo đánh giá của võ đường (Chủ đề: Điểm game).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q019_B",
+      "conceptId": "Q019",
+      "category": "Chung",
+      "topic": "Điểm game",
+      "variant": "B",
+      "prompt": "Em đạt chiến lực cao nhưng chưa thi đai. Em có tự đổi đai không?",
+      "correct": "Không, cấp đai theo đánh giá của võ đường",
+      "distractors": [
+        "Có nếu thắng nhiều Boss",
+        "Có nếu mua đủ trang bị"
+      ],
+      "explanation": "Trong tình huống Điểm game, lựa chọn đúng là: Không, cấp đai theo đánh giá của võ đường.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q019_C",
+      "conceptId": "Q019",
+      "category": "Chung",
+      "topic": "Điểm game",
+      "variant": "C",
+      "prompt": "“Không, cấp đai theo đánh giá của võ đường” phù hợp nhất với chủ đề nào?",
+      "correct": "Điểm game",
+      "distractors": [
+        "Nghỉ nhiệm vụ",
+        "Giày và sàn"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Điểm game.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q020_A",
+      "conceptId": "Q020",
+      "category": "Chung",
+      "topic": "Nghỉ nhiệm vụ",
+      "variant": "A",
+      "prompt": "Nếu mệt, em có thể làm gì với nhiệm vụ game?",
+      "correct": "Bỏ qua hoặc chọn nội dung nhẹ phù hợp",
+      "distractors": [
+        "Bắt buộc đạt 100 điểm",
+        "Phải tập bù gấp đôi hôm sau"
+      ],
+      "explanation": "Đáp án đúng là: Bỏ qua hoặc chọn nội dung nhẹ phù hợp (Chủ đề: Nghỉ nhiệm vụ).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q020_B",
+      "conceptId": "Q020",
+      "category": "Chung",
+      "topic": "Nghỉ nhiệm vụ",
+      "variant": "B",
+      "prompt": "Em vừa tập ở lớp về. Còn ô vận động chưa làm. Em có thể làm gì?",
+      "correct": "Bỏ qua hoặc chọn nội dung nhẹ phù hợp",
+      "distractors": [
+        "Bắt buộc đạt 100 điểm",
+        "Phải tập bù gấp đôi hôm sau"
+      ],
+      "explanation": "Trong tình huống Nghỉ nhiệm vụ, lựa chọn đúng là: Bỏ qua hoặc chọn nội dung nhẹ phù hợp.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q020_C",
+      "conceptId": "Q020",
+      "category": "Chung",
+      "topic": "Nghỉ nhiệm vụ",
+      "variant": "C",
+      "prompt": "“Bỏ qua hoặc chọn nội dung nhẹ phù hợp” phù hợp nhất với chủ đề nào?",
+      "correct": "Nghỉ nhiệm vụ",
+      "distractors": [
+        "Khoảng cách",
+        "Vật dụng cá nhân"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Nghỉ nhiệm vụ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q021_A",
+      "conceptId": "Q021",
+      "category": "Chung",
+      "topic": "Khoảng cách",
+      "variant": "A",
+      "prompt": "Vì sao giữ khoảng cách khi tập nhóm?",
+      "correct": "Giảm va chạm ngoài ý muốn",
+      "distractors": [
+        "Để đòn đá mạnh hơn",
+        "Để không cần nghe HLV"
+      ],
+      "explanation": "Đáp án đúng là: Giảm va chạm ngoài ý muốn (Chủ đề: Khoảng cách).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q021_B",
+      "conceptId": "Q021",
+      "category": "Chung",
+      "topic": "Khoảng cách",
+      "variant": "B",
+      "prompt": "Hai hàng học viên đứng quá gần. Vì sao cần giãn cách?",
+      "correct": "Giảm va chạm ngoài ý muốn",
+      "distractors": [
+        "Để đòn đá mạnh hơn",
+        "Để không cần nghe HLV"
+      ],
+      "explanation": "Trong tình huống Khoảng cách, lựa chọn đúng là: Giảm va chạm ngoài ý muốn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q021_C",
+      "conceptId": "Q021",
+      "category": "Chung",
+      "topic": "Khoảng cách",
+      "variant": "C",
+      "prompt": "“Giảm va chạm ngoài ý muốn” phù hợp nhất với chủ đề nào?",
+      "correct": "Khoảng cách",
+      "distractors": [
+        "Giày và sàn",
+        "Lắng nghe"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Khoảng cách.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q022_A",
+      "conceptId": "Q022",
+      "category": "Chung",
+      "topic": "Giày và sàn",
+      "variant": "A",
+      "prompt": "Trước bài vận động nên kiểm tra điều gì?",
+      "correct": "Sàn, khoảng trống và trang phục phù hợp",
+      "distractors": [
+        "Chỉ kiểm tra điểm game",
+        "Chỉ kiểm tra tốc độ mạng"
+      ],
+      "explanation": "Đáp án đúng là: Sàn, khoảng trống và trang phục phù hợp (Chủ đề: Giày và sàn).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q022_B",
+      "conceptId": "Q022",
+      "category": "Chung",
+      "topic": "Giày và sàn",
+      "variant": "B",
+      "prompt": "Em thấy sàn có nước. Em cần kiểm tra điều gì trước bài tập?",
+      "correct": "Sàn, khoảng trống và trang phục phù hợp",
+      "distractors": [
+        "Chỉ kiểm tra điểm game",
+        "Chỉ kiểm tra tốc độ mạng"
+      ],
+      "explanation": "Trong tình huống Giày và sàn, lựa chọn đúng là: Sàn, khoảng trống và trang phục phù hợp.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q022_C",
+      "conceptId": "Q022",
+      "category": "Chung",
+      "topic": "Giày và sàn",
+      "variant": "C",
+      "prompt": "“Sàn, khoảng trống và trang phục phù hợp” phù hợp nhất với chủ đề nào?",
+      "correct": "Giày và sàn",
+      "distractors": [
+        "Vật dụng cá nhân",
+        "Hỏi lại"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Giày và sàn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q023_A",
+      "conceptId": "Q023",
+      "category": "Chung",
+      "topic": "Vật dụng cá nhân",
+      "variant": "A",
+      "prompt": "Để tránh vướng khi tập, nên làm gì?",
+      "correct": "Cất vật dụng dễ vướng theo hướng dẫn",
+      "distractors": [
+        "Giữ đồ cứng trong túi",
+        "Đeo phụ kiện dài để tập"
+      ],
+      "explanation": "Đáp án đúng là: Cất vật dụng dễ vướng theo hướng dẫn (Chủ đề: Vật dụng cá nhân).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q023_B",
+      "conceptId": "Q023",
+      "category": "Chung",
+      "topic": "Vật dụng cá nhân",
+      "variant": "B",
+      "prompt": "Em có chìa khóa trong túi khi tập. Nên xử lý thế nào?",
+      "correct": "Cất vật dụng dễ vướng theo hướng dẫn",
+      "distractors": [
+        "Giữ đồ cứng trong túi",
+        "Đeo phụ kiện dài để tập"
+      ],
+      "explanation": "Trong tình huống Vật dụng cá nhân, lựa chọn đúng là: Cất vật dụng dễ vướng theo hướng dẫn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q023_C",
+      "conceptId": "Q023",
+      "category": "Chung",
+      "topic": "Vật dụng cá nhân",
+      "variant": "C",
+      "prompt": "“Cất vật dụng dễ vướng theo hướng dẫn” phù hợp nhất với chủ đề nào?",
+      "correct": "Vật dụng cá nhân",
+      "distractors": [
+        "Lắng nghe",
+        "Giữ vệ sinh"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Vật dụng cá nhân.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q024_A",
+      "conceptId": "Q024",
+      "category": "Chung",
+      "topic": "Lắng nghe",
+      "variant": "A",
+      "prompt": "Khi HLV đang giải thích động tác, em nên làm gì?",
+      "correct": "Quan sát và nghe trước khi thực hiện",
+      "distractors": [
+        "Tự tập nhanh để đi trước",
+        "Chỉ nghe bạn cạnh mình"
+      ],
+      "explanation": "Đáp án đúng là: Quan sát và nghe trước khi thực hiện (Chủ đề: Lắng nghe).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q024_B",
+      "conceptId": "Q024",
+      "category": "Chung",
+      "topic": "Lắng nghe",
+      "variant": "B",
+      "prompt": "HLV mới hướng dẫn một kỹ thuật. Em nên bắt đầu lúc nào?",
+      "correct": "Quan sát và nghe trước khi thực hiện",
+      "distractors": [
+        "Tự tập nhanh để đi trước",
+        "Chỉ nghe bạn cạnh mình"
+      ],
+      "explanation": "Trong tình huống Lắng nghe, lựa chọn đúng là: Quan sát và nghe trước khi thực hiện.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q024_C",
+      "conceptId": "Q024",
+      "category": "Chung",
+      "topic": "Lắng nghe",
+      "variant": "C",
+      "prompt": "“Quan sát và nghe trước khi thực hiện” phù hợp nhất với chủ đề nào?",
+      "correct": "Lắng nghe",
+      "distractors": [
+        "Hỏi lại",
+        "Thời gian lớp"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Lắng nghe.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q025_A",
+      "conceptId": "Q025",
+      "category": "Chung",
+      "topic": "Hỏi lại",
+      "variant": "A",
+      "prompt": "Nếu không hiểu hướng dẫn, em nên làm gì?",
+      "correct": "Hỏi lại HLV trước khi thực hiện",
+      "distractors": [
+        "Tự đoán rồi tập mạnh",
+        "Bắt chước động tác bất kỳ"
+      ],
+      "explanation": "Đáp án đúng là: Hỏi lại HLV trước khi thực hiện (Chủ đề: Hỏi lại).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q025_B",
+      "conceptId": "Q025",
+      "category": "Chung",
+      "topic": "Hỏi lại",
+      "variant": "B",
+      "prompt": "Em chưa hiểu cách di chuyển chân. Lựa chọn nào an toàn?",
+      "correct": "Hỏi lại HLV trước khi thực hiện",
+      "distractors": [
+        "Tự đoán rồi tập mạnh",
+        "Bắt chước động tác bất kỳ"
+      ],
+      "explanation": "Trong tình huống Hỏi lại, lựa chọn đúng là: Hỏi lại HLV trước khi thực hiện.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q025_C",
+      "conceptId": "Q025",
+      "category": "Chung",
+      "topic": "Hỏi lại",
+      "variant": "C",
+      "prompt": "“Hỏi lại HLV trước khi thực hiện” phù hợp nhất với chủ đề nào?",
+      "correct": "Hỏi lại",
+      "distractors": [
+        "Giữ vệ sinh",
+        "Trung thực"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Hỏi lại.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q026_A",
+      "conceptId": "Q026",
+      "category": "Chung",
+      "topic": "Giữ vệ sinh",
+      "variant": "A",
+      "prompt": "Sau buổi tập, nên làm gì với võ phục?",
+      "correct": "Giặt/phơi phù hợp và giữ sạch",
+      "distractors": [
+        "Để ẩm trong túi nhiều ngày",
+        "Dùng chung võ phục ẩm"
+      ],
+      "explanation": "Đáp án đúng là: Giặt/phơi phù hợp và giữ sạch (Chủ đề: Giữ vệ sinh).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q026_B",
+      "conceptId": "Q026",
+      "category": "Chung",
+      "topic": "Giữ vệ sinh",
+      "variant": "B",
+      "prompt": "Võ phục em đã ướt mồ hôi. Cách chăm sóc phù hợp?",
+      "correct": "Giặt/phơi phù hợp và giữ sạch",
+      "distractors": [
+        "Để ẩm trong túi nhiều ngày",
+        "Dùng chung võ phục ẩm"
+      ],
+      "explanation": "Trong tình huống Giữ vệ sinh, lựa chọn đúng là: Giặt/phơi phù hợp và giữ sạch.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q026_C",
+      "conceptId": "Q026",
+      "category": "Chung",
+      "topic": "Giữ vệ sinh",
+      "variant": "C",
+      "prompt": "“Giặt/phơi phù hợp và giữ sạch” phù hợp nhất với chủ đề nào?",
+      "correct": "Giữ vệ sinh",
+      "distractors": [
+        "Thời gian lớp",
+        "Bảo hộ"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Giữ vệ sinh.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q027_A",
+      "conceptId": "Q027",
+      "category": "Chung",
+      "topic": "Thời gian lớp",
+      "variant": "A",
+      "prompt": "Đi tập đúng giờ nghĩa là gì?",
+      "correct": "Có mặt trong khung giờ được quy định",
+      "distractors": [
+        "Đến càng sớm càng có điểm",
+        "Đến bất kỳ lúc nào cũng như nhau"
+      ],
+      "explanation": "Đáp án đúng là: Có mặt trong khung giờ được quy định (Chủ đề: Thời gian lớp).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q027_B",
+      "conceptId": "Q027",
+      "category": "Chung",
+      "topic": "Thời gian lớp",
+      "variant": "B",
+      "prompt": "Ứng dụng có thưởng chuyên cần. Em nên đến lúc nào?",
+      "correct": "Có mặt trong khung giờ được quy định",
+      "distractors": [
+        "Đến càng sớm càng có điểm",
+        "Đến bất kỳ lúc nào cũng như nhau"
+      ],
+      "explanation": "Trong tình huống Thời gian lớp, lựa chọn đúng là: Có mặt trong khung giờ được quy định.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q027_C",
+      "conceptId": "Q027",
+      "category": "Chung",
+      "topic": "Thời gian lớp",
+      "variant": "C",
+      "prompt": "“Có mặt trong khung giờ được quy định” phù hợp nhất với chủ đề nào?",
+      "correct": "Thời gian lớp",
+      "distractors": [
+        "Trung thực",
+        "Kiểm soát"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Thời gian lớp.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q028_A",
+      "conceptId": "Q028",
+      "category": "Chung",
+      "topic": "Trung thực",
+      "variant": "A",
+      "prompt": "Nếu ứng dụng đếm nhầm số lần, nên làm gì?",
+      "correct": "Báo lỗi hoặc làm theo hướng dẫn",
+      "distractors": [
+        "Gửi dữ liệu giả để nhận thưởng",
+        "Dùng video cũ"
+      ],
+      "explanation": "Đáp án đúng là: Báo lỗi hoặc làm theo hướng dẫn (Chủ đề: Trung thực).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q028_B",
+      "conceptId": "Q028",
+      "category": "Chung",
+      "topic": "Trung thực",
+      "variant": "B",
+      "prompt": "Máy báo nhiều hơn số lần em tập. Hành vi trung thực là gì?",
+      "correct": "Báo lỗi hoặc làm theo hướng dẫn",
+      "distractors": [
+        "Gửi dữ liệu giả để nhận thưởng",
+        "Dùng video cũ"
+      ],
+      "explanation": "Trong tình huống Trung thực, lựa chọn đúng là: Báo lỗi hoặc làm theo hướng dẫn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q028_C",
+      "conceptId": "Q028",
+      "category": "Chung",
+      "topic": "Trung thực",
+      "variant": "C",
+      "prompt": "“Báo lỗi hoặc làm theo hướng dẫn” phù hợp nhất với chủ đề nào?",
+      "correct": "Trung thực",
+      "distractors": [
+        "Bảo hộ",
+        "Hợp tác"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Trung thực.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q029_A",
+      "conceptId": "Q029",
+      "category": "Chung",
+      "topic": "Bảo hộ",
+      "variant": "A",
+      "prompt": "Khi được yêu cầu dùng bảo hộ, em nên làm gì?",
+      "correct": "Dùng đúng và kiểm tra theo HLV",
+      "distractors": [
+        "Tháo vì vướng",
+        "Chỉ đeo khi thi đấu chính thức"
+      ],
+      "explanation": "Đáp án đúng là: Dùng đúng và kiểm tra theo HLV (Chủ đề: Bảo hộ).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q029_B",
+      "conceptId": "Q029",
+      "category": "Chung",
+      "topic": "Bảo hộ",
+      "variant": "B",
+      "prompt": "HLV chuẩn bị bài tập đôi. Em cần làm gì với bảo hộ?",
+      "correct": "Dùng đúng và kiểm tra theo HLV",
+      "distractors": [
+        "Tháo vì vướng",
+        "Chỉ đeo khi thi đấu chính thức"
+      ],
+      "explanation": "Trong tình huống Bảo hộ, lựa chọn đúng là: Dùng đúng và kiểm tra theo HLV.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q029_C",
+      "conceptId": "Q029",
+      "category": "Chung",
+      "topic": "Bảo hộ",
+      "variant": "C",
+      "prompt": "“Dùng đúng và kiểm tra theo HLV” phù hợp nhất với chủ đề nào?",
+      "correct": "Bảo hộ",
+      "distractors": [
+        "Kiểm soát",
+        "Sai động tác"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Bảo hộ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q030_A",
+      "conceptId": "Q030",
+      "category": "Chung",
+      "topic": "Kiểm soát",
+      "variant": "A",
+      "prompt": "Vì sao cần kiểm soát lực khi tập đôi?",
+      "correct": "Bảo vệ bạn và thực hiện đúng mục tiêu",
+      "distractors": [
+        "Để luôn đạt lực tối đa",
+        "Để gây bất ngờ ngoài hiệu lệnh"
+      ],
+      "explanation": "Đáp án đúng là: Bảo vệ bạn và thực hiện đúng mục tiêu (Chủ đề: Kiểm soát).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q030_B",
+      "conceptId": "Q030",
+      "category": "Chung",
+      "topic": "Kiểm soát",
+      "variant": "B",
+      "prompt": "Bạn đang tập với em, bài yêu cầu nhẹ. Em điều chỉnh thế nào?",
+      "correct": "Bảo vệ bạn và thực hiện đúng mục tiêu",
+      "distractors": [
+        "Để luôn đạt lực tối đa",
+        "Để gây bất ngờ ngoài hiệu lệnh"
+      ],
+      "explanation": "Trong tình huống Kiểm soát, lựa chọn đúng là: Bảo vệ bạn và thực hiện đúng mục tiêu.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q030_C",
+      "conceptId": "Q030",
+      "category": "Chung",
+      "topic": "Kiểm soát",
+      "variant": "C",
+      "prompt": "“Bảo vệ bạn và thực hiện đúng mục tiêu” phù hợp nhất với chủ đề nào?",
+      "correct": "Kiểm soát",
+      "distractors": [
+        "Hợp tác",
+        "Tập mới"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Kiểm soát.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q031_A",
+      "conceptId": "Q031",
+      "category": "Chung",
+      "topic": "Hợp tác",
+      "variant": "A",
+      "prompt": "Khi luyện theo cặp, em nên làm gì?",
+      "correct": "Thay phiên và phối hợp theo hướng dẫn",
+      "distractors": [
+        "Giành hết lượt",
+        "Tự đổi luật giữa bài"
+      ],
+      "explanation": "Đáp án đúng là: Thay phiên và phối hợp theo hướng dẫn (Chủ đề: Hợp tác).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q031_B",
+      "conceptId": "Q031",
+      "category": "Chung",
+      "topic": "Hợp tác",
+      "variant": "B",
+      "prompt": "Hai bạn được giao 2 lượt mỗi người. Cách tập phù hợp?",
+      "correct": "Thay phiên và phối hợp theo hướng dẫn",
+      "distractors": [
+        "Giành hết lượt",
+        "Tự đổi luật giữa bài"
+      ],
+      "explanation": "Trong tình huống Hợp tác, lựa chọn đúng là: Thay phiên và phối hợp theo hướng dẫn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q031_C",
+      "conceptId": "Q031",
+      "category": "Chung",
+      "topic": "Hợp tác",
+      "variant": "C",
+      "prompt": "“Thay phiên và phối hợp theo hướng dẫn” phù hợp nhất với chủ đề nào?",
+      "correct": "Hợp tác",
+      "distractors": [
+        "Sai động tác",
+        "Thở"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Hợp tác.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q032_A",
+      "conceptId": "Q032",
+      "category": "Chung",
+      "topic": "Sai động tác",
+      "variant": "A",
+      "prompt": "Khi nhận góp ý sửa lỗi, em nên làm gì?",
+      "correct": "Nghe và thử lại ở mức phù hợp",
+      "distractors": [
+        "Bỏ qua vì đã có điểm",
+        "Tăng tốc để che lỗi"
+      ],
+      "explanation": "Đáp án đúng là: Nghe và thử lại ở mức phù hợp (Chủ đề: Sai động tác).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q032_B",
+      "conceptId": "Q032",
+      "category": "Chung",
+      "topic": "Sai động tác",
+      "variant": "B",
+      "prompt": "HLV nhắc em chưa giữ thăng bằng. Em nên phản ứng thế nào?",
+      "correct": "Nghe và thử lại ở mức phù hợp",
+      "distractors": [
+        "Bỏ qua vì đã có điểm",
+        "Tăng tốc để che lỗi"
+      ],
+      "explanation": "Trong tình huống Sai động tác, lựa chọn đúng là: Nghe và thử lại ở mức phù hợp.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q032_C",
+      "conceptId": "Q032",
+      "category": "Chung",
+      "topic": "Sai động tác",
+      "variant": "C",
+      "prompt": "“Nghe và thử lại ở mức phù hợp” phù hợp nhất với chủ đề nào?",
+      "correct": "Sai động tác",
+      "distractors": [
+        "Tập mới",
+        "Mệt mỏi"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Sai động tác.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q033_A",
+      "conceptId": "Q033",
+      "category": "Chung",
+      "topic": "Tập mới",
+      "variant": "A",
+      "prompt": "Khi học động tác mới, điều gì quan trọng trước?",
+      "correct": "Hiểu và kiểm soát động tác",
+      "distractors": [
+        "Tốc độ cao nhất",
+        "Số lần nhiều nhất"
+      ],
+      "explanation": "Đáp án đúng là: Hiểu và kiểm soát động tác (Chủ đề: Tập mới).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q033_B",
+      "conceptId": "Q033",
+      "category": "Chung",
+      "topic": "Tập mới",
+      "variant": "B",
+      "prompt": "Em học động tác chưa từng làm. Ưu tiên gì?",
+      "correct": "Hiểu và kiểm soát động tác",
+      "distractors": [
+        "Tốc độ cao nhất",
+        "Số lần nhiều nhất"
+      ],
+      "explanation": "Trong tình huống Tập mới, lựa chọn đúng là: Hiểu và kiểm soát động tác.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q033_C",
+      "conceptId": "Q033",
+      "category": "Chung",
+      "topic": "Tập mới",
+      "variant": "C",
+      "prompt": "“Hiểu và kiểm soát động tác” phù hợp nhất với chủ đề nào?",
+      "correct": "Tập mới",
+      "distractors": [
+        "Thở",
+        "Thăng bằng"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Tập mới.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q034_A",
+      "conceptId": "Q034",
+      "category": "Chung",
+      "topic": "Thở",
+      "variant": "A",
+      "prompt": "Trong vận động phù hợp, nên làm gì với hơi thở?",
+      "correct": "Thở tự nhiên, không cố nín",
+      "distractors": [
+        "Nín thở hết bài",
+        "Chỉ thở khi nghỉ hoàn toàn"
+      ],
+      "explanation": "Đáp án đúng là: Thở tự nhiên, không cố nín (Chủ đề: Thở).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q034_B",
+      "conceptId": "Q034",
+      "category": "Chung",
+      "topic": "Thở",
+      "variant": "B",
+      "prompt": "Em đang nâng gối nhịp nhẹ. Cách thở phù hợp?",
+      "correct": "Thở tự nhiên, không cố nín",
+      "distractors": [
+        "Nín thở hết bài",
+        "Chỉ thở khi nghỉ hoàn toàn"
+      ],
+      "explanation": "Trong tình huống Thở, lựa chọn đúng là: Thở tự nhiên, không cố nín.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q034_C",
+      "conceptId": "Q034",
+      "category": "Chung",
+      "topic": "Thở",
+      "variant": "C",
+      "prompt": "“Thở tự nhiên, không cố nín” phù hợp nhất với chủ đề nào?",
+      "correct": "Thở",
+      "distractors": [
+        "Mệt mỏi",
+        "Tập một mình"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Thở.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q035_A",
+      "conceptId": "Q035",
+      "category": "Chung",
+      "topic": "Mệt mỏi",
+      "variant": "A",
+      "prompt": "Dấu hiệu mệt bất thường cần xử lý thế nào?",
+      "correct": "Dừng và báo người lớn",
+      "distractors": [
+        "Cố đạt mốc thưởng",
+        "Đổi sang bài nâng cao"
+      ],
+      "explanation": "Đáp án đúng là: Dừng và báo người lớn (Chủ đề: Mệt mỏi).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q035_B",
+      "conceptId": "Q035",
+      "category": "Chung",
+      "topic": "Mệt mỏi",
+      "variant": "B",
+      "prompt": "Em chóng mặt khi tập. Nên làm gì?",
+      "correct": "Dừng và báo người lớn",
+      "distractors": [
+        "Cố đạt mốc thưởng",
+        "Đổi sang bài nâng cao"
+      ],
+      "explanation": "Trong tình huống Mệt mỏi, lựa chọn đúng là: Dừng và báo người lớn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q035_C",
+      "conceptId": "Q035",
+      "category": "Chung",
+      "topic": "Mệt mỏi",
+      "variant": "C",
+      "prompt": "“Dừng và báo người lớn” phù hợp nhất với chủ đề nào?",
+      "correct": "Mệt mỏi",
+      "distractors": [
+        "Thăng bằng",
+        "Chia sẻ dữ liệu"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Mệt mỏi.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q036_A",
+      "conceptId": "Q036",
+      "category": "Chung",
+      "topic": "Thăng bằng",
+      "variant": "A",
+      "prompt": "Nếu đang mất thăng bằng, nên làm gì?",
+      "correct": "Dừng và lấy lại tư thế an toàn",
+      "distractors": [
+        "Cố tiếp tục thật nhanh",
+        "Nhắm mắt để tập trung"
+      ],
+      "explanation": "Đáp án đúng là: Dừng và lấy lại tư thế an toàn (Chủ đề: Thăng bằng).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q036_B",
+      "conceptId": "Q036",
+      "category": "Chung",
+      "topic": "Thăng bằng",
+      "variant": "B",
+      "prompt": "Em loạng choạng khi nâng gối. Bước tiếp theo là gì?",
+      "correct": "Dừng và lấy lại tư thế an toàn",
+      "distractors": [
+        "Cố tiếp tục thật nhanh",
+        "Nhắm mắt để tập trung"
+      ],
+      "explanation": "Trong tình huống Thăng bằng, lựa chọn đúng là: Dừng và lấy lại tư thế an toàn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q036_C",
+      "conceptId": "Q036",
+      "category": "Chung",
+      "topic": "Thăng bằng",
+      "variant": "C",
+      "prompt": "“Dừng và lấy lại tư thế an toàn” phù hợp nhất với chủ đề nào?",
+      "correct": "Thăng bằng",
+      "distractors": [
+        "Tập một mình",
+        "Mục tiêu nhỏ"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Thăng bằng.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q037_A",
+      "conceptId": "Q037",
+      "category": "Chung",
+      "topic": "Tập một mình",
+      "variant": "A",
+      "prompt": "Bài nào không phù hợp để tự tập đối kháng ở nhà?",
+      "correct": "Đối kháng tự phát với bạn không giám sát",
+      "distractors": [
+        "Ôn lý thuyết",
+        "Nâng gối nhẹ được duyệt"
+      ],
+      "explanation": "Đáp án đúng là: Đối kháng tự phát với bạn không giám sát (Chủ đề: Tập một mình).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q037_B",
+      "conceptId": "Q037",
+      "category": "Chung",
+      "topic": "Tập một mình",
+      "variant": "B",
+      "prompt": "Trong các bài sau, bài nào em không nên tự thực hiện tại phòng khách?",
+      "correct": "Đối kháng tự phát với bạn không giám sát",
+      "distractors": [
+        "Ôn lý thuyết",
+        "Nâng gối nhẹ được duyệt"
+      ],
+      "explanation": "Trong tình huống Tập một mình, lựa chọn đúng là: Đối kháng tự phát với bạn không giám sát.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q037_C",
+      "conceptId": "Q037",
+      "category": "Chung",
+      "topic": "Tập một mình",
+      "variant": "C",
+      "prompt": "“Đối kháng tự phát với bạn không giám sát” phù hợp nhất với chủ đề nào?",
+      "correct": "Tập một mình",
+      "distractors": [
+        "Chia sẻ dữ liệu",
+        "Thất bại"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Tập một mình.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q038_A",
+      "conceptId": "Q038",
+      "category": "Chung",
+      "topic": "Chia sẻ dữ liệu",
+      "variant": "A",
+      "prompt": "Có nên đăng ảnh hoặc video bạn tập lên mạng khi chưa được phép?",
+      "correct": "Không, cần sự đồng ý phù hợp",
+      "distractors": [
+        "Có nếu ảnh đẹp",
+        "Có nếu em không ghi tên"
+      ],
+      "explanation": "Đáp án đúng là: Không, cần sự đồng ý phù hợp (Chủ đề: Chia sẻ dữ liệu).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q038_B",
+      "conceptId": "Q038",
+      "category": "Chung",
+      "topic": "Chia sẻ dữ liệu",
+      "variant": "B",
+      "prompt": "Em quay được bạn trong lúc tập. Trước khi chia sẻ cần làm gì?",
+      "correct": "Không, cần sự đồng ý phù hợp",
+      "distractors": [
+        "Có nếu ảnh đẹp",
+        "Có nếu em không ghi tên"
+      ],
+      "explanation": "Trong tình huống Chia sẻ dữ liệu, lựa chọn đúng là: Không, cần sự đồng ý phù hợp.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q038_C",
+      "conceptId": "Q038",
+      "category": "Chung",
+      "topic": "Chia sẻ dữ liệu",
+      "variant": "C",
+      "prompt": "“Không, cần sự đồng ý phù hợp” phù hợp nhất với chủ đề nào?",
+      "correct": "Chia sẻ dữ liệu",
+      "distractors": [
+        "Mục tiêu nhỏ",
+        "Mốc thưởng"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Chia sẻ dữ liệu.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q039_A",
+      "conceptId": "Q039",
+      "category": "Chung",
+      "topic": "Mục tiêu nhỏ",
+      "variant": "A",
+      "prompt": "Mục tiêu học tập nào phù hợp hơn?",
+      "correct": "Cải thiện một kỹ năng theo hướng dẫn",
+      "distractors": [
+        "Phải đứng đầu mọi bảng",
+        "Không bao giờ mắc lỗi"
+      ],
+      "explanation": "Đáp án đúng là: Cải thiện một kỹ năng theo hướng dẫn (Chủ đề: Mục tiêu nhỏ).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q039_B",
+      "conceptId": "Q039",
+      "category": "Chung",
+      "topic": "Mục tiêu nhỏ",
+      "variant": "B",
+      "prompt": "Em mới bắt đầu. Nên đặt mục tiêu nào?",
+      "correct": "Cải thiện một kỹ năng theo hướng dẫn",
+      "distractors": [
+        "Phải đứng đầu mọi bảng",
+        "Không bao giờ mắc lỗi"
+      ],
+      "explanation": "Trong tình huống Mục tiêu nhỏ, lựa chọn đúng là: Cải thiện một kỹ năng theo hướng dẫn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q039_C",
+      "conceptId": "Q039",
+      "category": "Chung",
+      "topic": "Mục tiêu nhỏ",
+      "variant": "C",
+      "prompt": "“Cải thiện một kỹ năng theo hướng dẫn” phù hợp nhất với chủ đề nào?",
+      "correct": "Mục tiêu nhỏ",
+      "distractors": [
+        "Thất bại",
+        "Xin nghỉ"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Mục tiêu nhỏ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q040_A",
+      "conceptId": "Q040",
+      "category": "Chung",
+      "topic": "Thất bại",
+      "variant": "A",
+      "prompt": "Khi không vượt được ải, nên làm gì?",
+      "correct": "Xem lại chiến thuật hoặc nghỉ",
+      "distractors": [
+        "Tập thể lực ngay dù đang mệt",
+        "Mua bằng tiền thật"
+      ],
+      "explanation": "Đáp án đúng là: Xem lại chiến thuật hoặc nghỉ (Chủ đề: Thất bại).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q040_B",
+      "conceptId": "Q040",
+      "category": "Chung",
+      "topic": "Thất bại",
+      "variant": "B",
+      "prompt": "Em thua Boss 2 lần. Lựa chọn tốt là gì?",
+      "correct": "Xem lại chiến thuật hoặc nghỉ",
+      "distractors": [
+        "Tập thể lực ngay dù đang mệt",
+        "Mua bằng tiền thật"
+      ],
+      "explanation": "Trong tình huống Thất bại, lựa chọn đúng là: Xem lại chiến thuật hoặc nghỉ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q040_C",
+      "conceptId": "Q040",
+      "category": "Chung",
+      "topic": "Thất bại",
+      "variant": "C",
+      "prompt": "“Xem lại chiến thuật hoặc nghỉ” phù hợp nhất với chủ đề nào?",
+      "correct": "Thất bại",
+      "distractors": [
+        "Mốc thưởng",
+        "Giữ đồ tập"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Thất bại.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q041_A",
+      "conceptId": "Q041",
+      "category": "Chung",
+      "topic": "Mốc thưởng",
+      "variant": "A",
+      "prompt": "100 điểm nhiệm vụ có bắt buộc không?",
+      "correct": "Không, có thể dừng ở mốc phù hợp",
+      "distractors": [
+        "Có nếu muốn giữ đai",
+        "Có nếu không muốn mất đồ"
+      ],
+      "explanation": "Đáp án đúng là: Không, có thể dừng ở mốc phù hợp (Chủ đề: Mốc thưởng).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q041_B",
+      "conceptId": "Q041",
+      "category": "Chung",
+      "topic": "Mốc thưởng",
+      "variant": "B",
+      "prompt": "Em đạt 60 điểm và thấy đủ. Có bắt buộc làm thêm không?",
+      "correct": "Không, có thể dừng ở mốc phù hợp",
+      "distractors": [
+        "Có nếu muốn giữ đai",
+        "Có nếu không muốn mất đồ"
+      ],
+      "explanation": "Trong tình huống Mốc thưởng, lựa chọn đúng là: Không, có thể dừng ở mốc phù hợp.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q041_C",
+      "conceptId": "Q041",
+      "category": "Chung",
+      "topic": "Mốc thưởng",
+      "variant": "C",
+      "prompt": "“Không, có thể dừng ở mốc phù hợp” phù hợp nhất với chủ đề nào?",
+      "correct": "Mốc thưởng",
+      "distractors": [
+        "Xin nghỉ",
+        "Nhận biết giới hạn"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Mốc thưởng.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q042_A",
+      "conceptId": "Q042",
+      "category": "Chung",
+      "topic": "Xin nghỉ",
+      "variant": "A",
+      "prompt": "Nếu cần nghỉ buổi tập, nên làm gì?",
+      "correct": "Báo theo quy trình võ đường",
+      "distractors": [
+        "Giả điểm danh",
+        "Nhờ bạn điểm danh thay"
+      ],
+      "explanation": "Đáp án đúng là: Báo theo quy trình võ đường (Chủ đề: Xin nghỉ).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q042_B",
+      "conceptId": "Q042",
+      "category": "Chung",
+      "topic": "Xin nghỉ",
+      "variant": "B",
+      "prompt": "Em có việc gia đình, không thể đến lớp. Cách đúng?",
+      "correct": "Báo theo quy trình võ đường",
+      "distractors": [
+        "Giả điểm danh",
+        "Nhờ bạn điểm danh thay"
+      ],
+      "explanation": "Trong tình huống Xin nghỉ, lựa chọn đúng là: Báo theo quy trình võ đường.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q042_C",
+      "conceptId": "Q042",
+      "category": "Chung",
+      "topic": "Xin nghỉ",
+      "variant": "C",
+      "prompt": "“Báo theo quy trình võ đường” phù hợp nhất với chủ đề nào?",
+      "correct": "Xin nghỉ",
+      "distractors": [
+        "Giữ đồ tập",
+        "Kiến thức"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Xin nghỉ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q043_A",
+      "conceptId": "Q043",
+      "category": "Chung",
+      "topic": "Giữ đồ tập",
+      "variant": "A",
+      "prompt": "Sau khi dùng dụng cụ tập chung, nên làm gì?",
+      "correct": "Cất và vệ sinh theo hướng dẫn",
+      "distractors": [
+        "Để giữa lối đi",
+        "Mang về mà không xin phép"
+      ],
+      "explanation": "Đáp án đúng là: Cất và vệ sinh theo hướng dẫn (Chủ đề: Giữ đồ tập).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q043_B",
+      "conceptId": "Q043",
+      "category": "Chung",
+      "topic": "Giữ đồ tập",
+      "variant": "B",
+      "prompt": "Em dùng xong dụng cụ của lớp. Nên làm gì?",
+      "correct": "Cất và vệ sinh theo hướng dẫn",
+      "distractors": [
+        "Để giữa lối đi",
+        "Mang về mà không xin phép"
+      ],
+      "explanation": "Trong tình huống Giữ đồ tập, lựa chọn đúng là: Cất và vệ sinh theo hướng dẫn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q043_C",
+      "conceptId": "Q043",
+      "category": "Chung",
+      "topic": "Giữ đồ tập",
+      "variant": "C",
+      "prompt": "“Cất và vệ sinh theo hướng dẫn” phù hợp nhất với chủ đề nào?",
+      "correct": "Giữ đồ tập",
+      "distractors": [
+        "Nhận biết giới hạn",
+        "Thi đua lành mạnh"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Giữ đồ tập.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q044_A",
+      "conceptId": "Q044",
+      "category": "Chung",
+      "topic": "Nhận biết giới hạn",
+      "variant": "A",
+      "prompt": "Có nên tăng bài tập chỉ vì game lên cấp?",
+      "correct": "Không, mức tập do khả năng và HLV quyết định",
+      "distractors": [
+        "Có, level càng cao càng tập nhiều",
+        "Có nếu còn ST"
+      ],
+      "explanation": "Đáp án đúng là: Không, mức tập do khả năng và HLV quyết định (Chủ đề: Nhận biết giới hạn).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q044_B",
+      "conceptId": "Q044",
+      "category": "Chung",
+      "topic": "Nhận biết giới hạn",
+      "variant": "B",
+      "prompt": "Chỉ huy lên cấp 10. Em có tự nâng mức vận động không?",
+      "correct": "Không, mức tập do khả năng và HLV quyết định",
+      "distractors": [
+        "Có, level càng cao càng tập nhiều",
+        "Có nếu còn ST"
+      ],
+      "explanation": "Trong tình huống Nhận biết giới hạn, lựa chọn đúng là: Không, mức tập do khả năng và HLV quyết định.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q044_C",
+      "conceptId": "Q044",
+      "category": "Chung",
+      "topic": "Nhận biết giới hạn",
+      "variant": "C",
+      "prompt": "“Không, mức tập do khả năng và HLV quyết định” phù hợp nhất với chủ đề nào?",
+      "correct": "Nhận biết giới hạn",
+      "distractors": [
+        "Kiến thức",
+        "Giờ nghỉ"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Nhận biết giới hạn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q045_A",
+      "conceptId": "Q045",
+      "category": "Chung",
+      "topic": "Kiến thức",
+      "variant": "A",
+      "prompt": "Trả lời quiz đúng có chứng minh đá đúng kỹ thuật không?",
+      "correct": "Không, cần thực hành được đánh giá",
+      "distractors": [
+        "Có nếu đúng tất cả câu",
+        "Có nếu có nhiều XP"
+      ],
+      "explanation": "Đáp án đúng là: Không, cần thực hành được đánh giá (Chủ đề: Kiến thức).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q045_B",
+      "conceptId": "Q045",
+      "category": "Chung",
+      "topic": "Kiến thức",
+      "variant": "B",
+      "prompt": "Em thuộc tên kỹ thuật nhưng chưa làm được. Kết luận nào đúng?",
+      "correct": "Không, cần thực hành được đánh giá",
+      "distractors": [
+        "Có nếu đúng tất cả câu",
+        "Có nếu có nhiều XP"
+      ],
+      "explanation": "Trong tình huống Kiến thức, lựa chọn đúng là: Không, cần thực hành được đánh giá.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q045_C",
+      "conceptId": "Q045",
+      "category": "Chung",
+      "topic": "Kiến thức",
+      "variant": "C",
+      "prompt": "“Không, cần thực hành được đánh giá” phù hợp nhất với chủ đề nào?",
+      "correct": "Kiến thức",
+      "distractors": [
+        "Thi đua lành mạnh",
+        "Chọn nhiệm vụ"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Kiến thức.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q046_A",
+      "conceptId": "Q046",
+      "category": "Chung",
+      "topic": "Thi đua lành mạnh",
+      "variant": "A",
+      "prompt": "Cách phản ứng phù hợp khi bạn vượt thành tích em?",
+      "correct": "Chúc mừng và tập theo mục tiêu của mình",
+      "distractors": [
+        "Chê bạn",
+        "Tập quá sức để vượt lại"
+      ],
+      "explanation": "Đáp án đúng là: Chúc mừng và tập theo mục tiêu của mình (Chủ đề: Thi đua lành mạnh).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q046_B",
+      "conceptId": "Q046",
+      "category": "Chung",
+      "topic": "Thi đua lành mạnh",
+      "variant": "B",
+      "prompt": "Bạn đứng hạng cao hơn. Em nên làm gì?",
+      "correct": "Chúc mừng và tập theo mục tiêu của mình",
+      "distractors": [
+        "Chê bạn",
+        "Tập quá sức để vượt lại"
+      ],
+      "explanation": "Trong tình huống Thi đua lành mạnh, lựa chọn đúng là: Chúc mừng và tập theo mục tiêu của mình.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q046_C",
+      "conceptId": "Q046",
+      "category": "Chung",
+      "topic": "Thi đua lành mạnh",
+      "variant": "C",
+      "prompt": "“Chúc mừng và tập theo mục tiêu của mình” phù hợp nhất với chủ đề nào?",
+      "correct": "Thi đua lành mạnh",
+      "distractors": [
+        "Giờ nghỉ",
+        "Thành tích thật"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Thi đua lành mạnh.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q047_A",
+      "conceptId": "Q047",
+      "category": "Chung",
+      "topic": "Giờ nghỉ",
+      "variant": "A",
+      "prompt": "Vì sao nghỉ giữa các bài quan trọng?",
+      "correct": "Hỗ trợ hồi phục và duy trì kiểm soát",
+      "distractors": [
+        "Để tăng số điểm game tự động",
+        "Để bỏ qua khởi động"
+      ],
+      "explanation": "Đáp án đúng là: Hỗ trợ hồi phục và duy trì kiểm soát (Chủ đề: Giờ nghỉ).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q047_B",
+      "conceptId": "Q047",
+      "category": "Chung",
+      "topic": "Giờ nghỉ",
+      "variant": "B",
+      "prompt": "HLV yêu cầu nghỉ giữa hai cụm. Mục đích là gì?",
+      "correct": "Hỗ trợ hồi phục và duy trì kiểm soát",
+      "distractors": [
+        "Để tăng số điểm game tự động",
+        "Để bỏ qua khởi động"
+      ],
+      "explanation": "Trong tình huống Giờ nghỉ, lựa chọn đúng là: Hỗ trợ hồi phục và duy trì kiểm soát.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q047_C",
+      "conceptId": "Q047",
+      "category": "Chung",
+      "topic": "Giờ nghỉ",
+      "variant": "C",
+      "prompt": "“Hỗ trợ hồi phục và duy trì kiểm soát” phù hợp nhất với chủ đề nào?",
+      "correct": "Giờ nghỉ",
+      "distractors": [
+        "Chọn nhiệm vụ",
+        "Mục đích luyện võ"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Giờ nghỉ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q048_A",
+      "conceptId": "Q048",
+      "category": "Chung",
+      "topic": "Chọn nhiệm vụ",
+      "variant": "A",
+      "prompt": "Ai quyết định thứ tự làm nhiệm vụ phù hợp?",
+      "correct": "Học viên có thể chọn theo điều kiện an toàn",
+      "distractors": [
+        "Game bắt làm từ khó nhất",
+        "Bạn bè quyết định thay"
+      ],
+      "explanation": "Đáp án đúng là: Học viên có thể chọn theo điều kiện an toàn (Chủ đề: Chọn nhiệm vụ).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q048_B",
+      "conceptId": "Q048",
+      "category": "Chung",
+      "topic": "Chọn nhiệm vụ",
+      "variant": "B",
+      "prompt": "Em có 6 ô nhiệm vụ. Cách chọn hợp lý là gì?",
+      "correct": "Học viên có thể chọn theo điều kiện an toàn",
+      "distractors": [
+        "Game bắt làm từ khó nhất",
+        "Bạn bè quyết định thay"
+      ],
+      "explanation": "Trong tình huống Chọn nhiệm vụ, lựa chọn đúng là: Học viên có thể chọn theo điều kiện an toàn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q048_C",
+      "conceptId": "Q048",
+      "category": "Chung",
+      "topic": "Chọn nhiệm vụ",
+      "variant": "C",
+      "prompt": "“Học viên có thể chọn theo điều kiện an toàn” phù hợp nhất với chủ đề nào?",
+      "correct": "Chọn nhiệm vụ",
+      "distractors": [
+        "Thành tích thật",
+        "Nguồn gốc"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Chọn nhiệm vụ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q049_A",
+      "conceptId": "Q049",
+      "category": "Chung",
+      "topic": "Thành tích thật",
+      "variant": "A",
+      "prompt": "Dữ liệu nào phản ánh tiến bộ vận động tốt hơn?",
+      "correct": "Phép đo cùng chuẩn theo thời gian",
+      "distractors": [
+        "Số xu trong ví",
+        "Số Boss đã thắng"
+      ],
+      "explanation": "Đáp án đúng là: Phép đo cùng chuẩn theo thời gian (Chủ đề: Thành tích thật).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q049_B",
+      "conceptId": "Q049",
+      "category": "Chung",
+      "topic": "Thành tích thật",
+      "variant": "B",
+      "prompt": "Em muốn biết mình cải thiện tốc độ không. Nên xem dữ liệu nào?",
+      "correct": "Phép đo cùng chuẩn theo thời gian",
+      "distractors": [
+        "Số xu trong ví",
+        "Số Boss đã thắng"
+      ],
+      "explanation": "Trong tình huống Thành tích thật, lựa chọn đúng là: Phép đo cùng chuẩn theo thời gian.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q049_C",
+      "conceptId": "Q049",
+      "category": "Chung",
+      "topic": "Thành tích thật",
+      "variant": "C",
+      "prompt": "“Phép đo cùng chuẩn theo thời gian” phù hợp nhất với chủ đề nào?",
+      "correct": "Thành tích thật",
+      "distractors": [
+        "Mục đích luyện võ",
+        "Võ phục"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Thành tích thật.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q050_A",
+      "conceptId": "Q050",
+      "category": "Chung",
+      "topic": "Mục đích luyện võ",
+      "variant": "A",
+      "prompt": "Mục tiêu phù hợp của luyện võ là gì?",
+      "correct": "Rèn luyện, tự chủ và tôn trọng",
+      "distractors": [
+        "Thắng bằng mọi giá",
+        "Dùng kỹ thuật để đe dọa"
+      ],
+      "explanation": "Đáp án đúng là: Rèn luyện, tự chủ và tôn trọng (Chủ đề: Mục đích luyện võ).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q050_B",
+      "conceptId": "Q050",
+      "category": "Chung",
+      "topic": "Mục đích luyện võ",
+      "variant": "B",
+      "prompt": "Em giới thiệu lý do học Taekwondo. Điều nào phù hợp?",
+      "correct": "Rèn luyện, tự chủ và tôn trọng",
+      "distractors": [
+        "Thắng bằng mọi giá",
+        "Dùng kỹ thuật để đe dọa"
+      ],
+      "explanation": "Trong tình huống Mục đích luyện võ, lựa chọn đúng là: Rèn luyện, tự chủ và tôn trọng.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q050_C",
+      "conceptId": "Q050",
+      "category": "Chung",
+      "topic": "Mục đích luyện võ",
+      "variant": "C",
+      "prompt": "“Rèn luyện, tự chủ và tôn trọng” phù hợp nhất với chủ đề nào?",
+      "correct": "Mục đích luyện võ",
+      "distractors": [
+        "Nguồn gốc",
+        "Võ đường"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Mục đích luyện võ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q051_A",
+      "conceptId": "Q051",
+      "category": "NC",
+      "topic": "Poomsae",
+      "variant": "A",
+      "prompt": "Poomsae thường chỉ nội dung gì?",
+      "correct": "Bài quyền",
+      "distractors": [
+        "Đối kháng",
+        "Khu vực tập"
+      ],
+      "explanation": "Đáp án đúng là: Bài quyền (Chủ đề: Poomsae).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q051_B",
+      "conceptId": "Q051",
+      "category": "NC",
+      "topic": "Poomsae",
+      "variant": "B",
+      "prompt": "HLV hướng dẫn chuỗi động tác theo trình tự. Nội dung đó gọi là gì?",
+      "correct": "Bài quyền",
+      "distractors": [
+        "Đối kháng",
+        "Khu vực tập"
+      ],
+      "explanation": "Trong tình huống Poomsae, lựa chọn đúng là: Bài quyền.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q051_C",
+      "conceptId": "Q051",
+      "category": "NC",
+      "topic": "Poomsae",
+      "variant": "C",
+      "prompt": "“Bài quyền” phù hợp nhất với chủ đề nào?",
+      "correct": "Poomsae",
+      "distractors": [
+        "Kyorugi",
+        "Dollyeo chagi"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Poomsae.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q052_A",
+      "conceptId": "Q052",
+      "category": "NC",
+      "topic": "Kyorugi",
+      "variant": "A",
+      "prompt": "Kyorugi thường chỉ nội dung gì?",
+      "correct": "Đối luyện/đối kháng",
+      "distractors": [
+        "Bài quyền",
+        "Võ phục"
+      ],
+      "explanation": "Đáp án đúng là: Đối luyện/đối kháng (Chủ đề: Kyorugi).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q052_B",
+      "conceptId": "Q052",
+      "category": "NC",
+      "topic": "Kyorugi",
+      "variant": "B",
+      "prompt": "Hai võ sĩ tập đối kháng theo quy định. Thuật ngữ nào phù hợp?",
+      "correct": "Đối luyện/đối kháng",
+      "distractors": [
+        "Bài quyền",
+        "Võ phục"
+      ],
+      "explanation": "Trong tình huống Kyorugi, lựa chọn đúng là: Đối luyện/đối kháng.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q052_C",
+      "conceptId": "Q052",
+      "category": "NC",
+      "topic": "Kyorugi",
+      "variant": "C",
+      "prompt": "“Đối luyện/đối kháng” phù hợp nhất với chủ đề nào?",
+      "correct": "Kyorugi",
+      "distractors": [
+        "Ap chagi",
+        "Yeop chagi"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Kyorugi.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q053_A",
+      "conceptId": "Q053",
+      "category": "NC",
+      "topic": "Ap chagi",
+      "variant": "A",
+      "prompt": "Ap chagi là kỹ thuật gì?",
+      "correct": "Đá trước",
+      "distractors": [
+        "Đá ngang",
+        "Đá vòng cầu"
+      ],
+      "explanation": "Đáp án đúng là: Đá trước (Chủ đề: Ap chagi).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q053_B",
+      "conceptId": "Q053",
+      "category": "NC",
+      "topic": "Ap chagi",
+      "variant": "B",
+      "prompt": "HLV gọi ap chagi. Nghĩa tiếng Việt của kỹ thuật này là gì?",
+      "correct": "Đá trước",
+      "distractors": [
+        "Đá ngang",
+        "Đá vòng cầu"
+      ],
+      "explanation": "Trong tình huống Ap chagi, lựa chọn đúng là: Đá trước.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q053_C",
+      "conceptId": "Q053",
+      "category": "NC",
+      "topic": "Ap chagi",
+      "variant": "C",
+      "prompt": "“Đá trước” phù hợp nhất với chủ đề nào?",
+      "correct": "Ap chagi",
+      "distractors": [
+        "Dollyeo chagi",
+        "Makgi"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Ap chagi.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q054_A",
+      "conceptId": "Q054",
+      "category": "NC",
+      "topic": "Dollyeo chagi",
+      "variant": "A",
+      "prompt": "Dollyeo chagi thường là gì?",
+      "correct": "Đá vòng cầu",
+      "distractors": [
+        "Đá trước",
+        "Đá ngang"
+      ],
+      "explanation": "Đáp án đúng là: Đá vòng cầu (Chủ đề: Dollyeo chagi).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q054_B",
+      "conceptId": "Q054",
+      "category": "NC",
+      "topic": "Dollyeo chagi",
+      "variant": "B",
+      "prompt": "Trong danh mục thuật ngữ, dollyeo chagi có nghĩa là gì?",
+      "correct": "Đá vòng cầu",
+      "distractors": [
+        "Đá trước",
+        "Đá ngang"
+      ],
+      "explanation": "Trong tình huống Dollyeo chagi, lựa chọn đúng là: Đá vòng cầu.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q054_C",
+      "conceptId": "Q054",
+      "category": "NC",
+      "topic": "Dollyeo chagi",
+      "variant": "C",
+      "prompt": "“Đá vòng cầu” phù hợp nhất với chủ đề nào?",
+      "correct": "Dollyeo chagi",
+      "distractors": [
+        "Yeop chagi",
+        "Jireugi"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Dollyeo chagi.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q055_A",
+      "conceptId": "Q055",
+      "category": "NC",
+      "topic": "Yeop chagi",
+      "variant": "A",
+      "prompt": "Yeop chagi thường là gì?",
+      "correct": "Đá ngang",
+      "distractors": [
+        "Đá trước",
+        "Đá vòng cầu"
+      ],
+      "explanation": "Đáp án đúng là: Đá ngang (Chủ đề: Yeop chagi).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q055_B",
+      "conceptId": "Q055",
+      "category": "NC",
+      "topic": "Yeop chagi",
+      "variant": "B",
+      "prompt": "HLV hỏi tên tiếng Việt của yeop chagi. Em trả lời gì?",
+      "correct": "Đá ngang",
+      "distractors": [
+        "Đá trước",
+        "Đá vòng cầu"
+      ],
+      "explanation": "Trong tình huống Yeop chagi, lựa chọn đúng là: Đá ngang.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q055_C",
+      "conceptId": "Q055",
+      "category": "NC",
+      "topic": "Yeop chagi",
+      "variant": "C",
+      "prompt": "“Đá ngang” phù hợp nhất với chủ đề nào?",
+      "correct": "Yeop chagi",
+      "distractors": [
+        "Makgi",
+        "Taegeuk"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Yeop chagi.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q056_A",
+      "conceptId": "Q056",
+      "category": "NC",
+      "topic": "Makgi",
+      "variant": "A",
+      "prompt": "Makgi thường liên quan nhóm kỹ thuật nào?",
+      "correct": "Kỹ thuật đỡ",
+      "distractors": [
+        "Kỹ thuật đá",
+        "Kỹ thuật chào"
+      ],
+      "explanation": "Đáp án đúng là: Kỹ thuật đỡ (Chủ đề: Makgi).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q056_B",
+      "conceptId": "Q056",
+      "category": "NC",
+      "topic": "Makgi",
+      "variant": "B",
+      "prompt": "Em thấy thuật ngữ makgi trong bài quyền. Nhóm nào?",
+      "correct": "Kỹ thuật đỡ",
+      "distractors": [
+        "Kỹ thuật đá",
+        "Kỹ thuật chào"
+      ],
+      "explanation": "Trong tình huống Makgi, lựa chọn đúng là: Kỹ thuật đỡ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q056_C",
+      "conceptId": "Q056",
+      "category": "NC",
+      "topic": "Makgi",
+      "variant": "C",
+      "prompt": "“Kỹ thuật đỡ” phù hợp nhất với chủ đề nào?",
+      "correct": "Makgi",
+      "distractors": [
+        "Jireugi",
+        "Charyeot"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Makgi.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q057_A",
+      "conceptId": "Q057",
+      "category": "NC",
+      "topic": "Jireugi",
+      "variant": "A",
+      "prompt": "Jireugi thường liên quan kỹ thuật nào?",
+      "correct": "Đấm",
+      "distractors": [
+        "Đá",
+        "Đỡ"
+      ],
+      "explanation": "Đáp án đúng là: Đấm (Chủ đề: Jireugi).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q057_B",
+      "conceptId": "Q057",
+      "category": "NC",
+      "topic": "Jireugi",
+      "variant": "B",
+      "prompt": "Bài học có thuật ngữ jireugi. Em đang học nhóm nào?",
+      "correct": "Đấm",
+      "distractors": [
+        "Đá",
+        "Đỡ"
+      ],
+      "explanation": "Trong tình huống Jireugi, lựa chọn đúng là: Đấm.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q057_C",
+      "conceptId": "Q057",
+      "category": "NC",
+      "topic": "Jireugi",
+      "variant": "C",
+      "prompt": "“Đấm” phù hợp nhất với chủ đề nào?",
+      "correct": "Jireugi",
+      "distractors": [
+        "Taegeuk",
+        "Kyeongnye"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Jireugi.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q058_A",
+      "conceptId": "Q058",
+      "category": "NC",
+      "topic": "Taegeuk",
+      "variant": "A",
+      "prompt": "Taegeuk trong Taekwondo thường là tên nhóm bài gì?",
+      "correct": "Bài quyền",
+      "distractors": [
+        "Bài tập thể lực",
+        "Bộ bảo hộ"
+      ],
+      "explanation": "Đáp án đúng là: Bài quyền (Chủ đề: Taegeuk).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q058_B",
+      "conceptId": "Q058",
+      "category": "NC",
+      "topic": "Taegeuk",
+      "variant": "B",
+      "prompt": "HLV giới thiệu Taegeuk trong giáo án quyền. Đó là gì?",
+      "correct": "Bài quyền",
+      "distractors": [
+        "Bài tập thể lực",
+        "Bộ bảo hộ"
+      ],
+      "explanation": "Trong tình huống Taegeuk, lựa chọn đúng là: Bài quyền.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q058_C",
+      "conceptId": "Q058",
+      "category": "NC",
+      "topic": "Taegeuk",
+      "variant": "C",
+      "prompt": "“Bài quyền” phù hợp nhất với chủ đề nào?",
+      "correct": "Taegeuk",
+      "distractors": [
+        "Charyeot",
+        "Joonbi"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Taegeuk.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q059_A",
+      "conceptId": "Q059",
+      "category": "NC",
+      "topic": "Charyeot",
+      "variant": "A",
+      "prompt": "Charyeot thường là hiệu lệnh gì?",
+      "correct": "Nghiêm",
+      "distractors": [
+        "Bắt đầu",
+        "Nghỉ giữa bài"
+      ],
+      "explanation": "Đáp án đúng là: Nghiêm (Chủ đề: Charyeot).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q059_B",
+      "conceptId": "Q059",
+      "category": "NC",
+      "topic": "Charyeot",
+      "variant": "B",
+      "prompt": "Lớp nghe hiệu lệnh charyeot. Hành động phù hợp là gì?",
+      "correct": "Nghiêm",
+      "distractors": [
+        "Bắt đầu",
+        "Nghỉ giữa bài"
+      ],
+      "explanation": "Trong tình huống Charyeot, lựa chọn đúng là: Nghiêm.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q059_C",
+      "conceptId": "Q059",
+      "category": "NC",
+      "topic": "Charyeot",
+      "variant": "C",
+      "prompt": "“Nghiêm” phù hợp nhất với chủ đề nào?",
+      "correct": "Charyeot",
+      "distractors": [
+        "Kyeongnye",
+        "Sijak"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Charyeot.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q060_A",
+      "conceptId": "Q060",
+      "category": "NC",
+      "topic": "Kyeongnye",
+      "variant": "A",
+      "prompt": "Kyeongnye thường là hiệu lệnh gì?",
+      "correct": "Chào",
+      "distractors": [
+        "Dừng",
+        "Bắt đầu"
+      ],
+      "explanation": "Đáp án đúng là: Chào (Chủ đề: Kyeongnye).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q060_B",
+      "conceptId": "Q060",
+      "category": "NC",
+      "topic": "Kyeongnye",
+      "variant": "B",
+      "prompt": "HLV ra hiệu kyeongnye trước khi tập. Em nên làm gì?",
+      "correct": "Chào",
+      "distractors": [
+        "Dừng",
+        "Bắt đầu"
+      ],
+      "explanation": "Trong tình huống Kyeongnye, lựa chọn đúng là: Chào.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q060_C",
+      "conceptId": "Q060",
+      "category": "NC",
+      "topic": "Kyeongnye",
+      "variant": "C",
+      "prompt": "“Chào” phù hợp nhất với chủ đề nào?",
+      "correct": "Kyeongnye",
+      "distractors": [
+        "Joonbi",
+        "Geuman"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Kyeongnye.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q061_A",
+      "conceptId": "Q061",
+      "category": "NC",
+      "topic": "Joonbi",
+      "variant": "A",
+      "prompt": "Joonbi thường chỉ trạng thái gì?",
+      "correct": "Chuẩn bị",
+      "distractors": [
+        "Kết thúc",
+        "Chào"
+      ],
+      "explanation": "Đáp án đúng là: Chuẩn bị (Chủ đề: Joonbi).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q061_B",
+      "conceptId": "Q061",
+      "category": "NC",
+      "topic": "Joonbi",
+      "variant": "B",
+      "prompt": "Trước bài quyền, HLV hô joonbi. Trạng thái nào phù hợp?",
+      "correct": "Chuẩn bị",
+      "distractors": [
+        "Kết thúc",
+        "Chào"
+      ],
+      "explanation": "Trong tình huống Joonbi, lựa chọn đúng là: Chuẩn bị.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q061_C",
+      "conceptId": "Q061",
+      "category": "NC",
+      "topic": "Joonbi",
+      "variant": "C",
+      "prompt": "“Chuẩn bị” phù hợp nhất với chủ đề nào?",
+      "correct": "Joonbi",
+      "distractors": [
+        "Sijak",
+        "Arae"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Joonbi.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q062_A",
+      "conceptId": "Q062",
+      "category": "NC",
+      "topic": "Sijak",
+      "variant": "A",
+      "prompt": "Sijak thường là hiệu lệnh gì?",
+      "correct": "Bắt đầu",
+      "distractors": [
+        "Tạm dừng",
+        "Quay lại"
+      ],
+      "explanation": "Đáp án đúng là: Bắt đầu (Chủ đề: Sijak).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q062_B",
+      "conceptId": "Q062",
+      "category": "NC",
+      "topic": "Sijak",
+      "variant": "B",
+      "prompt": "Sau khi cả lớp chuẩn bị, HLV hô sijak. Nghĩa là gì?",
+      "correct": "Bắt đầu",
+      "distractors": [
+        "Tạm dừng",
+        "Quay lại"
+      ],
+      "explanation": "Trong tình huống Sijak, lựa chọn đúng là: Bắt đầu.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q062_C",
+      "conceptId": "Q062",
+      "category": "NC",
+      "topic": "Sijak",
+      "variant": "C",
+      "prompt": "“Bắt đầu” phù hợp nhất với chủ đề nào?",
+      "correct": "Sijak",
+      "distractors": [
+        "Geuman",
+        "Momtong"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Sijak.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q063_A",
+      "conceptId": "Q063",
+      "category": "NC",
+      "topic": "Geuman",
+      "variant": "A",
+      "prompt": "Geuman thường mang nghĩa gì?",
+      "correct": "Dừng/kết thúc",
+      "distractors": [
+        "Bắt đầu",
+        "Nghiêm"
+      ],
+      "explanation": "Đáp án đúng là: Dừng/kết thúc (Chủ đề: Geuman).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q063_B",
+      "conceptId": "Q063",
+      "category": "NC",
+      "topic": "Geuman",
+      "variant": "B",
+      "prompt": "HLV hô geuman trong bài tập. Em hiểu là gì?",
+      "correct": "Dừng/kết thúc",
+      "distractors": [
+        "Bắt đầu",
+        "Nghiêm"
+      ],
+      "explanation": "Trong tình huống Geuman, lựa chọn đúng là: Dừng/kết thúc.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q063_C",
+      "conceptId": "Q063",
+      "category": "NC",
+      "topic": "Geuman",
+      "variant": "C",
+      "prompt": "“Dừng/kết thúc” phù hợp nhất với chủ đề nào?",
+      "correct": "Geuman",
+      "distractors": [
+        "Arae",
+        "Eolgul"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Geuman.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q064_A",
+      "conceptId": "Q064",
+      "category": "NC",
+      "topic": "Arae",
+      "variant": "A",
+      "prompt": "Arae thường chỉ vùng/hướng nào?",
+      "correct": "Thấp",
+      "distractors": [
+        "Giữa",
+        "Cao"
+      ],
+      "explanation": "Đáp án đúng là: Thấp (Chủ đề: Arae).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q064_B",
+      "conceptId": "Q064",
+      "category": "NC",
+      "topic": "Arae",
+      "variant": "B",
+      "prompt": "Thuật ngữ arae xuất hiện trong tên động tác đỡ. Mức nào?",
+      "correct": "Thấp",
+      "distractors": [
+        "Giữa",
+        "Cao"
+      ],
+      "explanation": "Trong tình huống Arae, lựa chọn đúng là: Thấp.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q064_C",
+      "conceptId": "Q064",
+      "category": "NC",
+      "topic": "Arae",
+      "variant": "C",
+      "prompt": "“Thấp” phù hợp nhất với chủ đề nào?",
+      "correct": "Arae",
+      "distractors": [
+        "Momtong",
+        "Chagi"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Arae.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q065_A",
+      "conceptId": "Q065",
+      "category": "NC",
+      "topic": "Momtong",
+      "variant": "A",
+      "prompt": "Momtong thường chỉ vùng nào?",
+      "correct": "Thân giữa",
+      "distractors": [
+        "Đầu",
+        "Chân dưới"
+      ],
+      "explanation": "Đáp án đúng là: Thân giữa (Chủ đề: Momtong).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q065_B",
+      "conceptId": "Q065",
+      "category": "NC",
+      "topic": "Momtong",
+      "variant": "B",
+      "prompt": "HLV giải thích momtong trong thuật ngữ quyền. Vùng nào?",
+      "correct": "Thân giữa",
+      "distractors": [
+        "Đầu",
+        "Chân dưới"
+      ],
+      "explanation": "Trong tình huống Momtong, lựa chọn đúng là: Thân giữa.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q065_C",
+      "conceptId": "Q065",
+      "category": "NC",
+      "topic": "Momtong",
+      "variant": "C",
+      "prompt": "“Thân giữa” phù hợp nhất với chủ đề nào?",
+      "correct": "Momtong",
+      "distractors": [
+        "Eolgul",
+        "Kỹ thuật có kiểm soát"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Momtong.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q066_A",
+      "conceptId": "Q066",
+      "category": "NC",
+      "topic": "Eolgul",
+      "variant": "A",
+      "prompt": "Eolgul thường chỉ vùng nào?",
+      "correct": "Mặt/đầu",
+      "distractors": [
+        "Thân giữa",
+        "Chân"
+      ],
+      "explanation": "Đáp án đúng là: Mặt/đầu (Chủ đề: Eolgul).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q066_B",
+      "conceptId": "Q066",
+      "category": "NC",
+      "topic": "Eolgul",
+      "variant": "B",
+      "prompt": "Thuật ngữ eolgul xuất hiện trong bài quyền. Vùng nào?",
+      "correct": "Mặt/đầu",
+      "distractors": [
+        "Thân giữa",
+        "Chân"
+      ],
+      "explanation": "Trong tình huống Eolgul, lựa chọn đúng là: Mặt/đầu.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q066_C",
+      "conceptId": "Q066",
+      "category": "NC",
+      "topic": "Eolgul",
+      "variant": "C",
+      "prompt": "“Mặt/đầu” phù hợp nhất với chủ đề nào?",
+      "correct": "Eolgul",
+      "distractors": [
+        "Chagi",
+        "Chân trụ"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Eolgul.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q067_A",
+      "conceptId": "Q067",
+      "category": "NC",
+      "topic": "Chagi",
+      "variant": "A",
+      "prompt": "Chagi thường chỉ nhóm kỹ thuật nào?",
+      "correct": "Đá",
+      "distractors": [
+        "Đấm",
+        "Đỡ"
+      ],
+      "explanation": "Đáp án đúng là: Đá (Chủ đề: Chagi).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q067_B",
+      "conceptId": "Q067",
+      "category": "NC",
+      "topic": "Chagi",
+      "variant": "B",
+      "prompt": "Trong danh mục thuật ngữ, chagi đi cùng các loại động tác nào?",
+      "correct": "Đá",
+      "distractors": [
+        "Đấm",
+        "Đỡ"
+      ],
+      "explanation": "Trong tình huống Chagi, lựa chọn đúng là: Đá.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q067_C",
+      "conceptId": "Q067",
+      "category": "NC",
+      "topic": "Chagi",
+      "variant": "C",
+      "prompt": "“Đá” phù hợp nhất với chủ đề nào?",
+      "correct": "Chagi",
+      "distractors": [
+        "Kỹ thuật có kiểm soát",
+        "Tư thế kết thúc"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Chagi.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q068_A",
+      "conceptId": "Q068",
+      "category": "NC",
+      "topic": "Kỹ thuật có kiểm soát",
+      "variant": "A",
+      "prompt": "Vì sao không chỉ đánh giá tốc độ động tác?",
+      "correct": "Cần cả tư thế và kiểm soát",
+      "distractors": [
+        "Tốc độ luôn đủ",
+        "Chỉ số lần mới quan trọng"
+      ],
+      "explanation": "Đáp án đúng là: Cần cả tư thế và kiểm soát (Chủ đề: Kỹ thuật có kiểm soát).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q068_B",
+      "conceptId": "Q068",
+      "category": "NC",
+      "topic": "Kỹ thuật có kiểm soát",
+      "variant": "B",
+      "prompt": "Hai bạn thực hiện nhanh như nhau nhưng một bạn mất thăng bằng. Cần xem gì nữa?",
+      "correct": "Cần cả tư thế và kiểm soát",
+      "distractors": [
+        "Tốc độ luôn đủ",
+        "Chỉ số lần mới quan trọng"
+      ],
+      "explanation": "Trong tình huống Kỹ thuật có kiểm soát, lựa chọn đúng là: Cần cả tư thế và kiểm soát.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q068_C",
+      "conceptId": "Q068",
+      "category": "NC",
+      "topic": "Kỹ thuật có kiểm soát",
+      "variant": "C",
+      "prompt": "“Cần cả tư thế và kiểm soát” phù hợp nhất với chủ đề nào?",
+      "correct": "Kỹ thuật có kiểm soát",
+      "distractors": [
+        "Chân trụ",
+        "Trình tự quyền"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Kỹ thuật có kiểm soát.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q069_A",
+      "conceptId": "Q069",
+      "category": "NC",
+      "topic": "Chân trụ",
+      "variant": "A",
+      "prompt": "Khi học đá, vì sao chân trụ quan trọng?",
+      "correct": "Hỗ trợ thăng bằng và kiểm soát",
+      "distractors": [
+        "Chỉ để đếm số lần",
+        "Không ảnh hưởng tư thế"
+      ],
+      "explanation": "Đáp án đúng là: Hỗ trợ thăng bằng và kiểm soát (Chủ đề: Chân trụ).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q069_B",
+      "conceptId": "Q069",
+      "category": "NC",
+      "topic": "Chân trụ",
+      "variant": "B",
+      "prompt": "HLV nhắc chú ý chân trụ. Mục đích chung là gì?",
+      "correct": "Hỗ trợ thăng bằng và kiểm soát",
+      "distractors": [
+        "Chỉ để đếm số lần",
+        "Không ảnh hưởng tư thế"
+      ],
+      "explanation": "Trong tình huống Chân trụ, lựa chọn đúng là: Hỗ trợ thăng bằng và kiểm soát.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q069_C",
+      "conceptId": "Q069",
+      "category": "NC",
+      "topic": "Chân trụ",
+      "variant": "C",
+      "prompt": "“Hỗ trợ thăng bằng và kiểm soát” phù hợp nhất với chủ đề nào?",
+      "correct": "Chân trụ",
+      "distractors": [
+        "Tư thế kết thúc",
+        "Nhịp quyền"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Chân trụ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q070_A",
+      "conceptId": "Q070",
+      "category": "NC",
+      "topic": "Tư thế kết thúc",
+      "variant": "A",
+      "prompt": "Vì sao cần kết thúc kỹ thuật trong tư thế kiểm soát?",
+      "correct": "Để sẵn sàng và tránh mất thăng bằng",
+      "distractors": [
+        "Để tăng số đòn tự động",
+        "Để bỏ qua hướng dẫn"
+      ],
+      "explanation": "Đáp án đúng là: Để sẵn sàng và tránh mất thăng bằng (Chủ đề: Tư thế kết thúc).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q070_B",
+      "conceptId": "Q070",
+      "category": "NC",
+      "topic": "Tư thế kết thúc",
+      "variant": "B",
+      "prompt": "Sau một động tác, võ sĩ loạng choạng. Tiêu chí nào cần cải thiện?",
+      "correct": "Để sẵn sàng và tránh mất thăng bằng",
+      "distractors": [
+        "Để tăng số đòn tự động",
+        "Để bỏ qua hướng dẫn"
+      ],
+      "explanation": "Trong tình huống Tư thế kết thúc, lựa chọn đúng là: Để sẵn sàng và tránh mất thăng bằng.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q070_C",
+      "conceptId": "Q070",
+      "category": "NC",
+      "topic": "Tư thế kết thúc",
+      "variant": "C",
+      "prompt": "“Để sẵn sàng và tránh mất thăng bằng” phù hợp nhất với chủ đề nào?",
+      "correct": "Tư thế kết thúc",
+      "distractors": [
+        "Trình tự quyền",
+        "Chuyển hướng"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Tư thế kết thúc.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q071_A",
+      "conceptId": "Q071",
+      "category": "NC",
+      "topic": "Trình tự quyền",
+      "variant": "A",
+      "prompt": "Khi học bài quyền, cần chú ý điều gì?",
+      "correct": "Trình tự và hướng động tác",
+      "distractors": [
+        "Chỉ động tác cuối",
+        "Chỉ số lượng động tác"
+      ],
+      "explanation": "Đáp án đúng là: Trình tự và hướng động tác (Chủ đề: Trình tự quyền).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q071_B",
+      "conceptId": "Q071",
+      "category": "NC",
+      "topic": "Trình tự quyền",
+      "variant": "B",
+      "prompt": "Em nhớ từng động tác nhưng làm sai thứ tự. Cần ôn gì?",
+      "correct": "Trình tự và hướng động tác",
+      "distractors": [
+        "Chỉ động tác cuối",
+        "Chỉ số lượng động tác"
+      ],
+      "explanation": "Trong tình huống Trình tự quyền, lựa chọn đúng là: Trình tự và hướng động tác.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q071_C",
+      "conceptId": "Q071",
+      "category": "NC",
+      "topic": "Trình tự quyền",
+      "variant": "C",
+      "prompt": "“Trình tự và hướng động tác” phù hợp nhất với chủ đề nào?",
+      "correct": "Trình tự quyền",
+      "distractors": [
+        "Nhịp quyền",
+        "Lặp có mục tiêu"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Trình tự quyền.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q072_A",
+      "conceptId": "Q072",
+      "category": "NC",
+      "topic": "Nhịp quyền",
+      "variant": "A",
+      "prompt": "Nhịp độ bài quyền cần dựa vào điều gì?",
+      "correct": "Yêu cầu kỹ thuật và hướng dẫn",
+      "distractors": [
+        "Luôn nhanh nhất",
+        "Luôn chậm nhất"
+      ],
+      "explanation": "Đáp án đúng là: Yêu cầu kỹ thuật và hướng dẫn (Chủ đề: Nhịp quyền).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q072_B",
+      "conceptId": "Q072",
+      "category": "NC",
+      "topic": "Nhịp quyền",
+      "variant": "B",
+      "prompt": "HLV nhắc em điều chỉnh nhịp ở đoạn quyền. Nên dựa vào đâu?",
+      "correct": "Yêu cầu kỹ thuật và hướng dẫn",
+      "distractors": [
+        "Luôn nhanh nhất",
+        "Luôn chậm nhất"
+      ],
+      "explanation": "Trong tình huống Nhịp quyền, lựa chọn đúng là: Yêu cầu kỹ thuật và hướng dẫn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q072_C",
+      "conceptId": "Q072",
+      "category": "NC",
+      "topic": "Nhịp quyền",
+      "variant": "C",
+      "prompt": "“Yêu cầu kỹ thuật và hướng dẫn” phù hợp nhất với chủ đề nào?",
+      "correct": "Nhịp quyền",
+      "distractors": [
+        "Chuyển hướng",
+        "Phản hồi"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Nhịp quyền.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q073_A",
+      "conceptId": "Q073",
+      "category": "NC",
+      "topic": "Chuyển hướng",
+      "variant": "A",
+      "prompt": "Khi chuyển hướng trong bài quyền, cần ưu tiên gì?",
+      "correct": "Kiểm soát tư thế và khoảng trống",
+      "distractors": [
+        "Xoay thật nhanh bất kể vị trí",
+        "Nhìn sang bạn thay vì hướng tập"
+      ],
+      "explanation": "Đáp án đúng là: Kiểm soát tư thế và khoảng trống (Chủ đề: Chuyển hướng).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q073_B",
+      "conceptId": "Q073",
+      "category": "NC",
+      "topic": "Chuyển hướng",
+      "variant": "B",
+      "prompt": "Em thường lệch vị trí khi chuyển hướng. Điều cần chú ý?",
+      "correct": "Kiểm soát tư thế và khoảng trống",
+      "distractors": [
+        "Xoay thật nhanh bất kể vị trí",
+        "Nhìn sang bạn thay vì hướng tập"
+      ],
+      "explanation": "Trong tình huống Chuyển hướng, lựa chọn đúng là: Kiểm soát tư thế và khoảng trống.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q073_C",
+      "conceptId": "Q073",
+      "category": "NC",
+      "topic": "Chuyển hướng",
+      "variant": "C",
+      "prompt": "“Kiểm soát tư thế và khoảng trống” phù hợp nhất với chủ đề nào?",
+      "correct": "Chuyển hướng",
+      "distractors": [
+        "Lặp có mục tiêu",
+        "Đánh giá kỹ thuật"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Chuyển hướng.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q074_A",
+      "conceptId": "Q074",
+      "category": "NC",
+      "topic": "Lặp có mục tiêu",
+      "variant": "A",
+      "prompt": "Luyện lặp kỹ thuật hiệu quả nên như thế nào?",
+      "correct": "Lặp đúng yêu cầu, có phản hồi",
+      "distractors": [
+        "Lặp càng nhiều càng tốt",
+        "Chỉ làm khi có điểm"
+      ],
+      "explanation": "Đáp án đúng là: Lặp đúng yêu cầu, có phản hồi (Chủ đề: Lặp có mục tiêu).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q074_B",
+      "conceptId": "Q074",
+      "category": "NC",
+      "topic": "Lặp có mục tiêu",
+      "variant": "B",
+      "prompt": "HLV giao ôn một lỗi cụ thể. Cách luyện phù hợp?",
+      "correct": "Lặp đúng yêu cầu, có phản hồi",
+      "distractors": [
+        "Lặp càng nhiều càng tốt",
+        "Chỉ làm khi có điểm"
+      ],
+      "explanation": "Trong tình huống Lặp có mục tiêu, lựa chọn đúng là: Lặp đúng yêu cầu, có phản hồi.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q074_C",
+      "conceptId": "Q074",
+      "category": "NC",
+      "topic": "Lặp có mục tiêu",
+      "variant": "C",
+      "prompt": "“Lặp đúng yêu cầu, có phản hồi” phù hợp nhất với chủ đề nào?",
+      "correct": "Lặp có mục tiêu",
+      "distractors": [
+        "Phản hồi",
+        "Đánh giá tốc độ"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Lặp có mục tiêu.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q075_A",
+      "conceptId": "Q075",
+      "category": "NC",
+      "topic": "Phản hồi",
+      "variant": "A",
+      "prompt": "Khi xem lại kết quả kỹ thuật, nên ưu tiên dữ liệu nào?",
+      "correct": "Nhận xét cụ thể về động tác",
+      "distractors": [
+        "Màu phẩm cấp của thẻ",
+        "Số lượt vào game"
+      ],
+      "explanation": "Đáp án đúng là: Nhận xét cụ thể về động tác (Chủ đề: Phản hồi).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q075_B",
+      "conceptId": "Q075",
+      "category": "NC",
+      "topic": "Phản hồi",
+      "variant": "B",
+      "prompt": "HLV đánh giá tư thế và kiểm soát. Dữ liệu nào hữu ích?",
+      "correct": "Nhận xét cụ thể về động tác",
+      "distractors": [
+        "Màu phẩm cấp của thẻ",
+        "Số lượt vào game"
+      ],
+      "explanation": "Trong tình huống Phản hồi, lựa chọn đúng là: Nhận xét cụ thể về động tác.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q075_C",
+      "conceptId": "Q075",
+      "category": "NC",
+      "topic": "Phản hồi",
+      "variant": "C",
+      "prompt": "“Nhận xét cụ thể về động tác” phù hợp nhất với chủ đề nào?",
+      "correct": "Phản hồi",
+      "distractors": [
+        "Đánh giá kỹ thuật",
+        "Đánh giá sức bền"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Phản hồi.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q076_A",
+      "conceptId": "Q076",
+      "category": "NC",
+      "topic": "Đánh giá kỹ thuật",
+      "variant": "A",
+      "prompt": "Một phép kiểm tra kỹ thuật cần có gì?",
+      "correct": "Tiêu chí rõ và người đánh giá phù hợp",
+      "distractors": [
+        "Chỉ số xu đang có",
+        "Chỉ tốc độ làm bài"
+      ],
+      "explanation": "Đáp án đúng là: Tiêu chí rõ và người đánh giá phù hợp (Chủ đề: Đánh giá kỹ thuật).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q076_B",
+      "conceptId": "Q076",
+      "category": "NC",
+      "topic": "Đánh giá kỹ thuật",
+      "variant": "B",
+      "prompt": "Em muốn biết kỹ thuật có đúng không. Điều gì cần thiết?",
+      "correct": "Tiêu chí rõ và người đánh giá phù hợp",
+      "distractors": [
+        "Chỉ số xu đang có",
+        "Chỉ tốc độ làm bài"
+      ],
+      "explanation": "Trong tình huống Đánh giá kỹ thuật, lựa chọn đúng là: Tiêu chí rõ và người đánh giá phù hợp.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q076_C",
+      "conceptId": "Q076",
+      "category": "NC",
+      "topic": "Đánh giá kỹ thuật",
+      "variant": "C",
+      "prompt": "“Tiêu chí rõ và người đánh giá phù hợp” phù hợp nhất với chủ đề nào?",
+      "correct": "Đánh giá kỹ thuật",
+      "distractors": [
+        "Đánh giá tốc độ",
+        "Đánh giá độ dẻo"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Đánh giá kỹ thuật.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q077_A",
+      "conceptId": "Q077",
+      "category": "NC",
+      "topic": "Đánh giá tốc độ",
+      "variant": "A",
+      "prompt": "So sánh tốc độ qua thời gian nên dùng gì?",
+      "correct": "Cùng bài, cùng điều kiện đo",
+      "distractors": [
+        "Đổi bài mỗi lần",
+        "So với người khác tuổi bất kỳ"
+      ],
+      "explanation": "Đáp án đúng là: Cùng bài, cùng điều kiện đo (Chủ đề: Đánh giá tốc độ).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q077_B",
+      "conceptId": "Q077",
+      "category": "NC",
+      "topic": "Đánh giá tốc độ",
+      "variant": "B",
+      "prompt": "Em đo tốc độ hai tuần khác nhau. Điều kiện nào giúp so sánh?",
+      "correct": "Cùng bài, cùng điều kiện đo",
+      "distractors": [
+        "Đổi bài mỗi lần",
+        "So với người khác tuổi bất kỳ"
+      ],
+      "explanation": "Trong tình huống Đánh giá tốc độ, lựa chọn đúng là: Cùng bài, cùng điều kiện đo.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q077_C",
+      "conceptId": "Q077",
+      "category": "NC",
+      "topic": "Đánh giá tốc độ",
+      "variant": "C",
+      "prompt": "“Cùng bài, cùng điều kiện đo” phù hợp nhất với chủ đề nào?",
+      "correct": "Đánh giá tốc độ",
+      "distractors": [
+        "Đánh giá sức bền",
+        "Đánh giá sức mạnh"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Đánh giá tốc độ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q078_A",
+      "conceptId": "Q078",
+      "category": "NC",
+      "topic": "Đánh giá sức bền",
+      "variant": "A",
+      "prompt": "Bài sức bền phù hợp ưu tiên điều gì?",
+      "correct": "Duy trì nhịp đã được duyệt, không đến kiệt sức",
+      "distractors": [
+        "Cố tập đến khi không thể tiếp tục",
+        "Tập nhanh nhất ngay từ đầu"
+      ],
+      "explanation": "Đáp án đúng là: Duy trì nhịp đã được duyệt, không đến kiệt sức (Chủ đề: Đánh giá sức bền).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q078_B",
+      "conceptId": "Q078",
+      "category": "NC",
+      "topic": "Đánh giá sức bền",
+      "variant": "B",
+      "prompt": "HLV giao bài duy trì nhịp. Mục tiêu phù hợp là gì?",
+      "correct": "Duy trì nhịp đã được duyệt, không đến kiệt sức",
+      "distractors": [
+        "Cố tập đến khi không thể tiếp tục",
+        "Tập nhanh nhất ngay từ đầu"
+      ],
+      "explanation": "Trong tình huống Đánh giá sức bền, lựa chọn đúng là: Duy trì nhịp đã được duyệt, không đến kiệt sức.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q078_C",
+      "conceptId": "Q078",
+      "category": "NC",
+      "topic": "Đánh giá sức bền",
+      "variant": "C",
+      "prompt": "“Duy trì nhịp đã được duyệt, không đến kiệt sức” phù hợp nhất với chủ đề nào?",
+      "correct": "Đánh giá sức bền",
+      "distractors": [
+        "Đánh giá độ dẻo",
+        "Chuyên cần"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Đánh giá sức bền.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q079_A",
+      "conceptId": "Q079",
+      "category": "NC",
+      "topic": "Đánh giá độ dẻo",
+      "variant": "A",
+      "prompt": "Khi đánh giá độ dẻo, nên lưu ý điều gì?",
+      "correct": "Không ép đau, dùng chuẩn được duyệt",
+      "distractors": [
+        "Đau nhiều mới có kết quả",
+        "Mỗi lần cố sâu hơn bất kể cảm giác"
+      ],
+      "explanation": "Đáp án đúng là: Không ép đau, dùng chuẩn được duyệt (Chủ đề: Đánh giá độ dẻo).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q079_B",
+      "conceptId": "Q079",
+      "category": "NC",
+      "topic": "Đánh giá độ dẻo",
+      "variant": "B",
+      "prompt": "Em thấy đau khi thử biên độ. Nên làm gì?",
+      "correct": "Không ép đau, dùng chuẩn được duyệt",
+      "distractors": [
+        "Đau nhiều mới có kết quả",
+        "Mỗi lần cố sâu hơn bất kể cảm giác"
+      ],
+      "explanation": "Trong tình huống Đánh giá độ dẻo, lựa chọn đúng là: Không ép đau, dùng chuẩn được duyệt.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q079_C",
+      "conceptId": "Q079",
+      "category": "NC",
+      "topic": "Đánh giá độ dẻo",
+      "variant": "C",
+      "prompt": "“Không ép đau, dùng chuẩn được duyệt” phù hợp nhất với chủ đề nào?",
+      "correct": "Đánh giá độ dẻo",
+      "distractors": [
+        "Đánh giá sức mạnh",
+        "Tự chủ"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Đánh giá độ dẻo.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q080_A",
+      "conceptId": "Q080",
+      "category": "NC",
+      "topic": "Đánh giá sức mạnh",
+      "variant": "A",
+      "prompt": "Điểm sức mạnh thực nên dựa vào gì?",
+      "correct": "Phép đo phù hợp do HLV xác nhận",
+      "distractors": [
+        "Điểm quiz",
+        "Số lần đăng nhập"
+      ],
+      "explanation": "Đáp án đúng là: Phép đo phù hợp do HLV xác nhận (Chủ đề: Đánh giá sức mạnh).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q080_B",
+      "conceptId": "Q080",
+      "category": "NC",
+      "topic": "Đánh giá sức mạnh",
+      "variant": "B",
+      "prompt": "Em mua găng trong game. Điều gì chứng minh sức mạnh thật?",
+      "correct": "Phép đo phù hợp do HLV xác nhận",
+      "distractors": [
+        "Điểm quiz",
+        "Số lần đăng nhập"
+      ],
+      "explanation": "Trong tình huống Đánh giá sức mạnh, lựa chọn đúng là: Phép đo phù hợp do HLV xác nhận.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q080_C",
+      "conceptId": "Q080",
+      "category": "NC",
+      "topic": "Đánh giá sức mạnh",
+      "variant": "C",
+      "prompt": "“Phép đo phù hợp do HLV xác nhận” phù hợp nhất với chủ đề nào?",
+      "correct": "Đánh giá sức mạnh",
+      "distractors": [
+        "Chuyên cần",
+        "Đối kháng an toàn"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Đánh giá sức mạnh.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q081_A",
+      "conceptId": "Q081",
+      "category": "NC",
+      "topic": "Chuyên cần",
+      "variant": "A",
+      "prompt": "Khi tính chuyên cần, nên xử lý buổi nghỉ có phép thế nào?",
+      "correct": "Theo quy tắc loại nghỉ hợp lệ khỏi mẫu tính",
+      "distractors": [
+        "Tính là gian lận",
+        "Tự cộng thêm buổi tập"
+      ],
+      "explanation": "Đáp án đúng là: Theo quy tắc loại nghỉ hợp lệ khỏi mẫu tính (Chủ đề: Chuyên cần).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q081_B",
+      "conceptId": "Q081",
+      "category": "NC",
+      "topic": "Chuyên cần",
+      "variant": "B",
+      "prompt": "Em nghỉ theo đơn đã duyệt. Dữ liệu chuyên cần nên xử lý thế nào?",
+      "correct": "Theo quy tắc loại nghỉ hợp lệ khỏi mẫu tính",
+      "distractors": [
+        "Tính là gian lận",
+        "Tự cộng thêm buổi tập"
+      ],
+      "explanation": "Trong tình huống Chuyên cần, lựa chọn đúng là: Theo quy tắc loại nghỉ hợp lệ khỏi mẫu tính.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q081_C",
+      "conceptId": "Q081",
+      "category": "NC",
+      "topic": "Chuyên cần",
+      "variant": "C",
+      "prompt": "“Theo quy tắc loại nghỉ hợp lệ khỏi mẫu tính” phù hợp nhất với chủ đề nào?",
+      "correct": "Chuyên cần",
+      "distractors": [
+        "Tự chủ",
+        "Khoảng cách đối kháng"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Chuyên cần.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q082_A",
+      "conceptId": "Q082",
+      "category": "NC",
+      "topic": "Tự chủ",
+      "variant": "A",
+      "prompt": "Trong thi đấu, tự chủ thể hiện qua điều gì?",
+      "correct": "Kiểm soát hành vi và tôn trọng hiệu lệnh",
+      "distractors": [
+        "Chỉ giữ bình tĩnh khi thắng",
+        "Bỏ luật nếu thua"
+      ],
+      "explanation": "Đáp án đúng là: Kiểm soát hành vi và tôn trọng hiệu lệnh (Chủ đề: Tự chủ).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q082_B",
+      "conceptId": "Q082",
+      "category": "NC",
+      "topic": "Tự chủ",
+      "variant": "B",
+      "prompt": "Khi kết quả bất lợi, em nên thể hiện tự chủ thế nào?",
+      "correct": "Kiểm soát hành vi và tôn trọng hiệu lệnh",
+      "distractors": [
+        "Chỉ giữ bình tĩnh khi thắng",
+        "Bỏ luật nếu thua"
+      ],
+      "explanation": "Trong tình huống Tự chủ, lựa chọn đúng là: Kiểm soát hành vi và tôn trọng hiệu lệnh.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q082_C",
+      "conceptId": "Q082",
+      "category": "NC",
+      "topic": "Tự chủ",
+      "variant": "C",
+      "prompt": "“Kiểm soát hành vi và tôn trọng hiệu lệnh” phù hợp nhất với chủ đề nào?",
+      "correct": "Tự chủ",
+      "distractors": [
+        "Đối kháng an toàn",
+        "Phạm vi đòn"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Tự chủ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q083_A",
+      "conceptId": "Q083",
+      "category": "NC",
+      "topic": "Đối kháng an toàn",
+      "variant": "A",
+      "prompt": "Điều kiện quan trọng khi đối kháng là gì?",
+      "correct": "Quy tắc, bảo hộ và giám sát phù hợp",
+      "distractors": [
+        "Không cần giám sát nếu hai bạn quen",
+        "Tự quyết định mức lực"
+      ],
+      "explanation": "Đáp án đúng là: Quy tắc, bảo hộ và giám sát phù hợp (Chủ đề: Đối kháng an toàn).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q083_B",
+      "conceptId": "Q083",
+      "category": "NC",
+      "topic": "Đối kháng an toàn",
+      "variant": "B",
+      "prompt": "Hai bạn muốn tập đối kháng. Cần điều kiện gì?",
+      "correct": "Quy tắc, bảo hộ và giám sát phù hợp",
+      "distractors": [
+        "Không cần giám sát nếu hai bạn quen",
+        "Tự quyết định mức lực"
+      ],
+      "explanation": "Trong tình huống Đối kháng an toàn, lựa chọn đúng là: Quy tắc, bảo hộ và giám sát phù hợp.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q083_C",
+      "conceptId": "Q083",
+      "category": "NC",
+      "topic": "Đối kháng an toàn",
+      "variant": "C",
+      "prompt": "“Quy tắc, bảo hộ và giám sát phù hợp” phù hợp nhất với chủ đề nào?",
+      "correct": "Đối kháng an toàn",
+      "distractors": [
+        "Khoảng cách đối kháng",
+        "Quy định thi đấu"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Đối kháng an toàn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q084_A",
+      "conceptId": "Q084",
+      "category": "NC",
+      "topic": "Khoảng cách đối kháng",
+      "variant": "A",
+      "prompt": "Vì sao cần quản lý khoảng cách khi tập đôi?",
+      "correct": "Kiểm soát tiếp xúc và vị trí",
+      "distractors": [
+        "Để luôn đứng sát bạn",
+        "Để bỏ qua hiệu lệnh"
+      ],
+      "explanation": "Đáp án đúng là: Kiểm soát tiếp xúc và vị trí (Chủ đề: Khoảng cách đối kháng).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q084_B",
+      "conceptId": "Q084",
+      "category": "NC",
+      "topic": "Khoảng cách đối kháng",
+      "variant": "B",
+      "prompt": "Hai người đứng quá gần trong bài tập. Vì sao cần điều chỉnh?",
+      "correct": "Kiểm soát tiếp xúc và vị trí",
+      "distractors": [
+        "Để luôn đứng sát bạn",
+        "Để bỏ qua hiệu lệnh"
+      ],
+      "explanation": "Trong tình huống Khoảng cách đối kháng, lựa chọn đúng là: Kiểm soát tiếp xúc và vị trí.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q084_C",
+      "conceptId": "Q084",
+      "category": "NC",
+      "topic": "Khoảng cách đối kháng",
+      "variant": "C",
+      "prompt": "“Kiểm soát tiếp xúc và vị trí” phù hợp nhất với chủ đề nào?",
+      "correct": "Khoảng cách đối kháng",
+      "distractors": [
+        "Phạm vi đòn",
+        "Trang bị bảo vệ"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Khoảng cách đối kháng.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q085_A",
+      "conceptId": "Q085",
+      "category": "NC",
+      "topic": "Phạm vi đòn",
+      "variant": "A",
+      "prompt": "Khi luyện kỹ thuật với mục tiêu tập, nên dựa vào gì?",
+      "correct": "Yêu cầu bài và vùng được HLV cho phép",
+      "distractors": [
+        "Chọn vùng bất kỳ",
+        "Cố đạt lực mạnh nhất"
+      ],
+      "explanation": "Đáp án đúng là: Yêu cầu bài và vùng được HLV cho phép (Chủ đề: Phạm vi đòn).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q085_B",
+      "conceptId": "Q085",
+      "category": "NC",
+      "topic": "Phạm vi đòn",
+      "variant": "B",
+      "prompt": "HLV quy định vùng mục tiêu. Em có nên tự đổi không?",
+      "correct": "Yêu cầu bài và vùng được HLV cho phép",
+      "distractors": [
+        "Chọn vùng bất kỳ",
+        "Cố đạt lực mạnh nhất"
+      ],
+      "explanation": "Trong tình huống Phạm vi đòn, lựa chọn đúng là: Yêu cầu bài và vùng được HLV cho phép.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q085_C",
+      "conceptId": "Q085",
+      "category": "NC",
+      "topic": "Phạm vi đòn",
+      "variant": "C",
+      "prompt": "“Yêu cầu bài và vùng được HLV cho phép” phù hợp nhất với chủ đề nào?",
+      "correct": "Phạm vi đòn",
+      "distractors": [
+        "Quy định thi đấu",
+        "Hiệu lệnh trọng tài"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Phạm vi đòn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q086_A",
+      "conceptId": "Q086",
+      "category": "NC",
+      "topic": "Quy định thi đấu",
+      "variant": "A",
+      "prompt": "Khi cần biết cách tính điểm thi đấu hiện hành, nên dùng gì?",
+      "correct": "Luật chính thức của giải và hướng dẫn HLV",
+      "distractors": [
+        "Điểm sát thương game",
+        "Kinh nghiệm từ video cũ bất kỳ"
+      ],
+      "explanation": "Đáp án đúng là: Luật chính thức của giải và hướng dẫn HLV (Chủ đề: Quy định thi đấu).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q086_B",
+      "conceptId": "Q086",
+      "category": "NC",
+      "topic": "Quy định thi đấu",
+      "variant": "B",
+      "prompt": "Em chuẩn bị dự giải. Nguồn nào cần kiểm tra?",
+      "correct": "Luật chính thức của giải và hướng dẫn HLV",
+      "distractors": [
+        "Điểm sát thương game",
+        "Kinh nghiệm từ video cũ bất kỳ"
+      ],
+      "explanation": "Trong tình huống Quy định thi đấu, lựa chọn đúng là: Luật chính thức của giải và hướng dẫn HLV.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q086_C",
+      "conceptId": "Q086",
+      "category": "NC",
+      "topic": "Quy định thi đấu",
+      "variant": "C",
+      "prompt": "“Luật chính thức của giải và hướng dẫn HLV” phù hợp nhất với chủ đề nào?",
+      "correct": "Quy định thi đấu",
+      "distractors": [
+        "Trang bị bảo vệ",
+        "Tôn trọng quyết định"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Quy định thi đấu.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q087_A",
+      "conceptId": "Q087",
+      "category": "NC",
+      "topic": "Trang bị bảo vệ",
+      "variant": "A",
+      "prompt": "Bảo hộ có nghĩa là có thể tập không kiểm soát không?",
+      "correct": "Không, vẫn phải tuân thủ kỹ thuật và luật",
+      "distractors": [
+        "Có nếu bảo hộ đủ",
+        "Có khi cả hai đồng ý"
+      ],
+      "explanation": "Đáp án đúng là: Không, vẫn phải tuân thủ kỹ thuật và luật (Chủ đề: Trang bị bảo vệ).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q087_B",
+      "conceptId": "Q087",
+      "category": "NC",
+      "topic": "Trang bị bảo vệ",
+      "variant": "B",
+      "prompt": "Em đã mặc bảo hộ. Có thể tập không kiểm soát lực không?",
+      "correct": "Không, vẫn phải tuân thủ kỹ thuật và luật",
+      "distractors": [
+        "Có nếu bảo hộ đủ",
+        "Có khi cả hai đồng ý"
+      ],
+      "explanation": "Trong tình huống Trang bị bảo vệ, lựa chọn đúng là: Không, vẫn phải tuân thủ kỹ thuật và luật.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q087_C",
+      "conceptId": "Q087",
+      "category": "NC",
+      "topic": "Trang bị bảo vệ",
+      "variant": "C",
+      "prompt": "“Không, vẫn phải tuân thủ kỹ thuật và luật” phù hợp nhất với chủ đề nào?",
+      "correct": "Trang bị bảo vệ",
+      "distractors": [
+        "Hiệu lệnh trọng tài",
+        "Thể thao công bằng"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Trang bị bảo vệ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q088_A",
+      "conceptId": "Q088",
+      "category": "NC",
+      "topic": "Hiệu lệnh trọng tài",
+      "variant": "A",
+      "prompt": "Trong thi đấu, khi trọng tài yêu cầu dừng cần làm gì?",
+      "correct": "Dừng theo hiệu lệnh",
+      "distractors": [
+        "Đánh thêm một đòn",
+        "Chờ đối thủ dừng trước"
+      ],
+      "explanation": "Đáp án đúng là: Dừng theo hiệu lệnh (Chủ đề: Hiệu lệnh trọng tài).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q088_B",
+      "conceptId": "Q088",
+      "category": "NC",
+      "topic": "Hiệu lệnh trọng tài",
+      "variant": "B",
+      "prompt": "Trọng tài dừng trận. Hành vi đúng là gì?",
+      "correct": "Dừng theo hiệu lệnh",
+      "distractors": [
+        "Đánh thêm một đòn",
+        "Chờ đối thủ dừng trước"
+      ],
+      "explanation": "Trong tình huống Hiệu lệnh trọng tài, lựa chọn đúng là: Dừng theo hiệu lệnh.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q088_C",
+      "conceptId": "Q088",
+      "category": "NC",
+      "topic": "Hiệu lệnh trọng tài",
+      "variant": "C",
+      "prompt": "“Dừng theo hiệu lệnh” phù hợp nhất với chủ đề nào?",
+      "correct": "Hiệu lệnh trọng tài",
+      "distractors": [
+        "Tôn trọng quyết định",
+        "Tập trung"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Hiệu lệnh trọng tài.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q089_A",
+      "conceptId": "Q089",
+      "category": "NC",
+      "topic": "Tôn trọng quyết định",
+      "variant": "A",
+      "prompt": "Khi có thắc mắc về kết quả, nên làm gì?",
+      "correct": "Trao đổi đúng quy trình qua người phụ trách",
+      "distractors": [
+        "Cãi vã trực tiếp",
+        "Tấn công tiếp"
+      ],
+      "explanation": "Đáp án đúng là: Trao đổi đúng quy trình qua người phụ trách (Chủ đề: Tôn trọng quyết định).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q089_B",
+      "conceptId": "Q089",
+      "category": "NC",
+      "topic": "Tôn trọng quyết định",
+      "variant": "B",
+      "prompt": "Em không hiểu một quyết định trong trận. Cách xử lý phù hợp?",
+      "correct": "Trao đổi đúng quy trình qua người phụ trách",
+      "distractors": [
+        "Cãi vã trực tiếp",
+        "Tấn công tiếp"
+      ],
+      "explanation": "Trong tình huống Tôn trọng quyết định, lựa chọn đúng là: Trao đổi đúng quy trình qua người phụ trách.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q089_C",
+      "conceptId": "Q089",
+      "category": "NC",
+      "topic": "Tôn trọng quyết định",
+      "variant": "C",
+      "prompt": "“Trao đổi đúng quy trình qua người phụ trách” phù hợp nhất với chủ đề nào?",
+      "correct": "Tôn trọng quyết định",
+      "distractors": [
+        "Thể thao công bằng",
+        "Mục tiêu theo tuần"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Tôn trọng quyết định.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q090_A",
+      "conceptId": "Q090",
+      "category": "NC",
+      "topic": "Thể thao công bằng",
+      "variant": "A",
+      "prompt": "Hành vi nào trái tinh thần thể thao?",
+      "correct": "Cố tình giả kết quả",
+      "distractors": [
+        "Tuân thủ luật",
+        "Hỗ trợ bạn tập an toàn"
+      ],
+      "explanation": "Đáp án đúng là: Cố tình giả kết quả (Chủ đề: Thể thao công bằng).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q090_B",
+      "conceptId": "Q090",
+      "category": "NC",
+      "topic": "Thể thao công bằng",
+      "variant": "B",
+      "prompt": "Có cơ hội gian lận mà không ai biết. Hành vi nào cần tránh?",
+      "correct": "Cố tình giả kết quả",
+      "distractors": [
+        "Tuân thủ luật",
+        "Hỗ trợ bạn tập an toàn"
+      ],
+      "explanation": "Trong tình huống Thể thao công bằng, lựa chọn đúng là: Cố tình giả kết quả.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q090_C",
+      "conceptId": "Q090",
+      "category": "NC",
+      "topic": "Thể thao công bằng",
+      "variant": "C",
+      "prompt": "“Cố tình giả kết quả” phù hợp nhất với chủ đề nào?",
+      "correct": "Thể thao công bằng",
+      "distractors": [
+        "Tập trung",
+        "Nhận diện động tác"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Thể thao công bằng.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q091_A",
+      "conceptId": "Q091",
+      "category": "NC",
+      "topic": "Tập trung",
+      "variant": "A",
+      "prompt": "Trước khi thực hiện chuỗi kỹ thuật, nên làm gì?",
+      "correct": "Quan sát yêu cầu và tập trung",
+      "distractors": [
+        "Chỉ nhìn điểm thưởng",
+        "Bắt đầu khi chưa sẵn sàng"
+      ],
+      "explanation": "Đáp án đúng là: Quan sát yêu cầu và tập trung (Chủ đề: Tập trung).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q091_B",
+      "conceptId": "Q091",
+      "category": "NC",
+      "topic": "Tập trung",
+      "variant": "B",
+      "prompt": "Em sắp tập bài quyền trước lớp. Cần chuẩn bị gì?",
+      "correct": "Quan sát yêu cầu và tập trung",
+      "distractors": [
+        "Chỉ nhìn điểm thưởng",
+        "Bắt đầu khi chưa sẵn sàng"
+      ],
+      "explanation": "Trong tình huống Tập trung, lựa chọn đúng là: Quan sát yêu cầu và tập trung.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q091_C",
+      "conceptId": "Q091",
+      "category": "NC",
+      "topic": "Tập trung",
+      "variant": "C",
+      "prompt": "“Quan sát yêu cầu và tập trung” phù hợp nhất với chủ đề nào?",
+      "correct": "Tập trung",
+      "distractors": [
+        "Mục tiêu theo tuần",
+        "Chất lượng dữ liệu"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Tập trung.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q092_A",
+      "conceptId": "Q092",
+      "category": "NC",
+      "topic": "Mục tiêu theo tuần",
+      "variant": "A",
+      "prompt": "Mục tiêu tuần nào hợp lý?",
+      "correct": "Ôn một kỹ năng và tập đúng lịch",
+      "distractors": [
+        "Mỗi ngày tăng gấp đôi bài",
+        "Không được nghỉ bất kỳ ngày nào"
+      ],
+      "explanation": "Đáp án đúng là: Ôn một kỹ năng và tập đúng lịch (Chủ đề: Mục tiêu theo tuần).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q092_B",
+      "conceptId": "Q092",
+      "category": "NC",
+      "topic": "Mục tiêu theo tuần",
+      "variant": "B",
+      "prompt": "Em muốn tự lập kế hoạch tuần. Chọn mục tiêu nào?",
+      "correct": "Ôn một kỹ năng và tập đúng lịch",
+      "distractors": [
+        "Mỗi ngày tăng gấp đôi bài",
+        "Không được nghỉ bất kỳ ngày nào"
+      ],
+      "explanation": "Trong tình huống Mục tiêu theo tuần, lựa chọn đúng là: Ôn một kỹ năng và tập đúng lịch.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q092_C",
+      "conceptId": "Q092",
+      "category": "NC",
+      "topic": "Mục tiêu theo tuần",
+      "variant": "C",
+      "prompt": "“Ôn một kỹ năng và tập đúng lịch” phù hợp nhất với chủ đề nào?",
+      "correct": "Mục tiêu theo tuần",
+      "distractors": [
+        "Nhận diện động tác",
+        "Bằng chứng năng lực"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Mục tiêu theo tuần.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q093_A",
+      "conceptId": "Q093",
+      "category": "NC",
+      "topic": "Nhận diện động tác",
+      "variant": "A",
+      "prompt": "Camera nhận diện khớp có thể khẳng định toàn bộ kỹ thuật đúng không?",
+      "correct": "Không, chỉ đánh giá tiêu chí đã triển khai",
+      "distractors": [
+        "Có trong mọi góc quay",
+        "Có nếu có đủ ánh sáng"
+      ],
+      "explanation": "Đáp án đúng là: Không, chỉ đánh giá tiêu chí đã triển khai (Chủ đề: Nhận diện động tác).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q093_B",
+      "conceptId": "Q093",
+      "category": "NC",
+      "topic": "Nhận diện động tác",
+      "variant": "B",
+      "prompt": "AI đếm nâng gối đúng. Có thể suy ra toàn bộ kỹ thuật đá đúng không?",
+      "correct": "Không, chỉ đánh giá tiêu chí đã triển khai",
+      "distractors": [
+        "Có trong mọi góc quay",
+        "Có nếu có đủ ánh sáng"
+      ],
+      "explanation": "Trong tình huống Nhận diện động tác, lựa chọn đúng là: Không, chỉ đánh giá tiêu chí đã triển khai.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q093_C",
+      "conceptId": "Q093",
+      "category": "NC",
+      "topic": "Nhận diện động tác",
+      "variant": "C",
+      "prompt": "“Không, chỉ đánh giá tiêu chí đã triển khai” phù hợp nhất với chủ đề nào?",
+      "correct": "Nhận diện động tác",
+      "distractors": [
+        "Chất lượng dữ liệu",
+        "Kết quả tạm thời"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Nhận diện động tác.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q094_A",
+      "conceptId": "Q094",
+      "category": "NC",
+      "topic": "Chất lượng dữ liệu",
+      "variant": "A",
+      "prompt": "Khi camera mất nhiều khung, kết quả nên là gì?",
+      "correct": "Chưa đủ căn cứ chấm",
+      "distractors": [
+        "Tự cộng đủ số lần",
+        "Tự coi là thất bại thể chất"
+      ],
+      "explanation": "Đáp án đúng là: Chưa đủ căn cứ chấm (Chủ đề: Chất lượng dữ liệu).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q094_B",
+      "conceptId": "Q094",
+      "category": "NC",
+      "topic": "Chất lượng dữ liệu",
+      "variant": "B",
+      "prompt": "Máy mất tracking khi em đang tập. Kết quả phù hợp là gì?",
+      "correct": "Chưa đủ căn cứ chấm",
+      "distractors": [
+        "Tự cộng đủ số lần",
+        "Tự coi là thất bại thể chất"
+      ],
+      "explanation": "Trong tình huống Chất lượng dữ liệu, lựa chọn đúng là: Chưa đủ căn cứ chấm.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q094_C",
+      "conceptId": "Q094",
+      "category": "NC",
+      "topic": "Chất lượng dữ liệu",
+      "variant": "C",
+      "prompt": "“Chưa đủ căn cứ chấm” phù hợp nhất với chủ đề nào?",
+      "correct": "Chất lượng dữ liệu",
+      "distractors": [
+        "Bằng chứng năng lực",
+        "Khác chuẩn đo"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Chất lượng dữ liệu.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q095_A",
+      "conceptId": "Q095",
+      "category": "NC",
+      "topic": "Bằng chứng năng lực",
+      "variant": "A",
+      "prompt": "Nguồn nào không được dùng để tăng radar thể chất?",
+      "correct": "EXP do chơi game",
+      "distractors": [
+        "Phép đo thực được duyệt",
+        "Kết quả kiểm tra của HLV"
+      ],
+      "explanation": "Đáp án đúng là: EXP do chơi game (Chủ đề: Bằng chứng năng lực).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q095_B",
+      "conceptId": "Q095",
+      "category": "NC",
+      "topic": "Bằng chứng năng lực",
+      "variant": "B",
+      "prompt": "Em thắng nhiều ải. Dữ liệu nào không được chuyển thành điểm thể chất?",
+      "correct": "EXP do chơi game",
+      "distractors": [
+        "Phép đo thực được duyệt",
+        "Kết quả kiểm tra của HLV"
+      ],
+      "explanation": "Trong tình huống Bằng chứng năng lực, lựa chọn đúng là: EXP do chơi game.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q095_C",
+      "conceptId": "Q095",
+      "category": "NC",
+      "topic": "Bằng chứng năng lực",
+      "variant": "C",
+      "prompt": "“EXP do chơi game” phù hợp nhất với chủ đề nào?",
+      "correct": "Bằng chứng năng lực",
+      "distractors": [
+        "Kết quả tạm thời",
+        "Nghỉ phục hồi"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Bằng chứng năng lực.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q096_A",
+      "conceptId": "Q096",
+      "category": "NC",
+      "topic": "Kết quả tạm thời",
+      "variant": "A",
+      "prompt": "Điểm camera chưa xác minh danh tính nên được hiểu thế nào?",
+      "correct": "Bằng chứng tạm thời, có giới hạn",
+      "distractors": [
+        "Chứng nhận chính thức",
+        "Kết quả y khoa"
+      ],
+      "explanation": "Đáp án đúng là: Bằng chứng tạm thời, có giới hạn (Chủ đề: Kết quả tạm thời).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q096_B",
+      "conceptId": "Q096",
+      "category": "NC",
+      "topic": "Kết quả tạm thời",
+      "variant": "B",
+      "prompt": "Ứng dụng ghi nguồn AI tự động. Em nên hiểu điểm thế nào?",
+      "correct": "Bằng chứng tạm thời, có giới hạn",
+      "distractors": [
+        "Chứng nhận chính thức",
+        "Kết quả y khoa"
+      ],
+      "explanation": "Trong tình huống Kết quả tạm thời, lựa chọn đúng là: Bằng chứng tạm thời, có giới hạn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q096_C",
+      "conceptId": "Q096",
+      "category": "NC",
+      "topic": "Kết quả tạm thời",
+      "variant": "C",
+      "prompt": "“Bằng chứng tạm thời, có giới hạn” phù hợp nhất với chủ đề nào?",
+      "correct": "Kết quả tạm thời",
+      "distractors": [
+        "Khác chuẩn đo",
+        "Kiểm soát dữ liệu"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Kết quả tạm thời.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q097_A",
+      "conceptId": "Q097",
+      "category": "NC",
+      "topic": "Khác chuẩn đo",
+      "variant": "A",
+      "prompt": "Có nên so trực tiếp hai điểm từ hai bài kiểm tra khác chuẩn?",
+      "correct": "Không nếu chưa có quy đổi hợp lệ",
+      "distractors": [
+        "Có vì đều là 0–100",
+        "Có nếu cùng ngày"
+      ],
+      "explanation": "Đáp án đúng là: Không nếu chưa có quy đổi hợp lệ (Chủ đề: Khác chuẩn đo).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q097_B",
+      "conceptId": "Q097",
+      "category": "NC",
+      "topic": "Khác chuẩn đo",
+      "variant": "B",
+      "prompt": "HLV đổi bài đánh giá. Em nên so sánh thế nào?",
+      "correct": "Không nếu chưa có quy đổi hợp lệ",
+      "distractors": [
+        "Có vì đều là 0–100",
+        "Có nếu cùng ngày"
+      ],
+      "explanation": "Trong tình huống Khác chuẩn đo, lựa chọn đúng là: Không nếu chưa có quy đổi hợp lệ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q097_C",
+      "conceptId": "Q097",
+      "category": "NC",
+      "topic": "Khác chuẩn đo",
+      "variant": "C",
+      "prompt": "“Không nếu chưa có quy đổi hợp lệ” phù hợp nhất với chủ đề nào?",
+      "correct": "Khác chuẩn đo",
+      "distractors": [
+        "Nghỉ phục hồi",
+        "Tự rèn"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Khác chuẩn đo.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q098_A",
+      "conceptId": "Q098",
+      "category": "NC",
+      "topic": "Nghỉ phục hồi",
+      "variant": "A",
+      "prompt": "Khi vừa hoàn thành buổi tập ở lớp, nhiệm vụ nhà nên thế nào?",
+      "correct": "Ưu tiên nghỉ hoặc quiz thay thế",
+      "distractors": [
+        "Bắt buộc làm cả ba mức",
+        "Tăng bài để tận dụng sức nóng"
+      ],
+      "explanation": "Đáp án đúng là: Ưu tiên nghỉ hoặc quiz thay thế (Chủ đề: Nghỉ phục hồi).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q098_B",
+      "conceptId": "Q098",
+      "category": "NC",
+      "topic": "Nghỉ phục hồi",
+      "variant": "B",
+      "prompt": "Em vừa tập buổi chính. Còn nhiệm vụ game. Lựa chọn phù hợp?",
+      "correct": "Ưu tiên nghỉ hoặc quiz thay thế",
+      "distractors": [
+        "Bắt buộc làm cả ba mức",
+        "Tăng bài để tận dụng sức nóng"
+      ],
+      "explanation": "Trong tình huống Nghỉ phục hồi, lựa chọn đúng là: Ưu tiên nghỉ hoặc quiz thay thế.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q098_C",
+      "conceptId": "Q098",
+      "category": "NC",
+      "topic": "Nghỉ phục hồi",
+      "variant": "C",
+      "prompt": "“Ưu tiên nghỉ hoặc quiz thay thế” phù hợp nhất với chủ đề nào?",
+      "correct": "Nghỉ phục hồi",
+      "distractors": [
+        "Kiểm soát dữ liệu",
+        "Poomsae"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Nghỉ phục hồi.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q099_A",
+      "conceptId": "Q099",
+      "category": "NC",
+      "topic": "Kiểm soát dữ liệu",
+      "variant": "A",
+      "prompt": "Khi thấy kết quả năng lực có sai sót, em nên làm gì?",
+      "correct": "Yêu cầu kiểm tra lại bằng chứng",
+      "distractors": [
+        "Tự chỉnh điểm trên web",
+        "Mua trang bị để sửa radar"
+      ],
+      "explanation": "Đáp án đúng là: Yêu cầu kiểm tra lại bằng chứng (Chủ đề: Kiểm soát dữ liệu).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q099_B",
+      "conceptId": "Q099",
+      "category": "NC",
+      "topic": "Kiểm soát dữ liệu",
+      "variant": "B",
+      "prompt": "Radar hiển thị sai ngày đo. Em nên làm gì?",
+      "correct": "Yêu cầu kiểm tra lại bằng chứng",
+      "distractors": [
+        "Tự chỉnh điểm trên web",
+        "Mua trang bị để sửa radar"
+      ],
+      "explanation": "Trong tình huống Kiểm soát dữ liệu, lựa chọn đúng là: Yêu cầu kiểm tra lại bằng chứng.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q099_C",
+      "conceptId": "Q099",
+      "category": "NC",
+      "topic": "Kiểm soát dữ liệu",
+      "variant": "C",
+      "prompt": "“Yêu cầu kiểm tra lại bằng chứng” phù hợp nhất với chủ đề nào?",
+      "correct": "Kiểm soát dữ liệu",
+      "distractors": [
+        "Tự rèn",
+        "Kyorugi"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Kiểm soát dữ liệu.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q100_A",
+      "conceptId": "Q100",
+      "category": "NC",
+      "topic": "Tự rèn",
+      "variant": "A",
+      "prompt": "Khi đạt một cột mốc, bước tiếp theo nên dựa vào gì?",
+      "correct": "Khả năng và hướng dẫn phù hợp",
+      "distractors": [
+        "Phải tăng độ khó ngay",
+        "Phải tập thêm để giữ hạng"
+      ],
+      "explanation": "Đáp án đúng là: Khả năng và hướng dẫn phù hợp (Chủ đề: Tự rèn).",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q100_B",
+      "conceptId": "Q100",
+      "category": "NC",
+      "topic": "Tự rèn",
+      "variant": "B",
+      "prompt": "Em vừa đạt mục tiêu bài tập. Có cần tăng bài ngay không?",
+      "correct": "Khả năng và hướng dẫn phù hợp",
+      "distractors": [
+        "Phải tăng độ khó ngay",
+        "Phải tập thêm để giữ hạng"
+      ],
+      "explanation": "Trong tình huống Tự rèn, lựa chọn đúng là: Khả năng và hướng dẫn phù hợp.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q100_C",
+      "conceptId": "Q100",
+      "category": "NC",
+      "topic": "Tự rèn",
+      "variant": "C",
+      "prompt": "“Khả năng và hướng dẫn phù hợp” phù hợp nhất với chủ đề nào?",
+      "correct": "Tự rèn",
+      "distractors": [
+        "Poomsae",
+        "Ap chagi"
+      ],
+      "explanation": "Nội dung này thuộc chủ đề Tự rèn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q101_APP",
+      "conceptId": "Q101",
+      "category": "APP",
+      "topic": "Vận dụng",
+      "variant": "APP",
+      "prompt": "Bạn mệt sau buổi tập, còn nhiệm vụ 30đ. Chọn gì?",
+      "correct": "Nghỉ/chọn quiz thay.",
+      "distractors": [
+        "Tập nhanh cho xong",
+        "Tập thêm để đủ điểm"
+      ],
+      "explanation": "Giải thích vận dụng: Nghỉ/chọn quiz thay.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q102_APP",
+      "conceptId": "Q102",
+      "category": "APP",
+      "topic": "Vận dụng",
+      "variant": "APP",
+      "prompt": "Camera đếm thiếu do chân ra khỏi khung. Nên làm gì?",
+      "correct": "Dừng, chỉnh máy, thử khi an toàn.",
+      "distractors": [
+        "Nâng chân nhanh hơn",
+        "Nộp số tự đếm"
+      ],
+      "explanation": "Giải thích vận dụng: Dừng, chỉnh máy, thử khi an toàn.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q103_APP",
+      "conceptId": "Q103",
+      "category": "APP",
+      "topic": "Vận dụng",
+      "variant": "APP",
+      "prompt": "Bạn mới đứng quá gần khi tập đôi. Xử lý?",
+      "correct": "Dừng và giãn khoảng cách theo HLV.",
+      "distractors": [
+        "Đá nhẹ vẫn tiếp",
+        "Tự đổi kỹ thuật"
+      ],
+      "explanation": "Giải thích vận dụng: Dừng và giãn khoảng cách theo HLV.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q104_APP",
+      "conceptId": "Q104",
+      "category": "APP",
+      "topic": "Vận dụng",
+      "variant": "APP",
+      "prompt": "Điểm radar của bạn giảm sau một lần đo mệt.",
+      "correct": "Xem nguồn đo và đề nghị kiểm tra định kỳ.",
+      "distractors": [
+        "Tập lại ngay nhiều lần",
+        "Mua đồ để sửa radar"
+      ],
+      "explanation": "Giải thích vận dụng: Xem nguồn đo và đề nghị kiểm tra định kỳ.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q105_APP",
+      "conceptId": "Q105",
+      "category": "APP",
+      "topic": "Vận dụng",
+      "variant": "APP",
+      "prompt": "Bài quyền đúng động tác nhưng sai hướng. Cần sửa gì?",
+      "correct": "Trình tự và hướng theo HLV.",
+      "distractors": [
+        "Chỉ tăng lực",
+        "Chỉ tăng nhịp"
+      ],
+      "explanation": "Giải thích vận dụng: Trình tự và hướng theo HLV.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q106_APP",
+      "conceptId": "Q106",
+      "category": "APP",
+      "topic": "Vận dụng",
+      "variant": "APP",
+      "prompt": "Hai bạn có score80 ở hai bài đo khác nhau.",
+      "correct": "Không thể kết luận năng lực tuyệt đối bằng nhau.",
+      "distractors": [
+        "Chắc chắn ngang nhau",
+        "Bạn nhiều XP mạnh hơn"
+      ],
+      "explanation": "Giải thích vận dụng: Không thể kết luận năng lực tuyệt đối bằng nhau.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q107_APP",
+      "conceptId": "Q107",
+      "category": "APP",
+      "topic": "Vận dụng",
+      "variant": "APP",
+      "prompt": "HLV yêu cầu dừng khi đang tập đối kháng.",
+      "correct": "Dừng an toàn ngay theo hiệu lệnh.",
+      "distractors": [
+        "Đánh hết tổ hợp",
+        "Chờ người kia dừng"
+      ],
+      "explanation": "Giải thích vận dụng: Dừng an toàn ngay theo hiệu lệnh.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q108_APP",
+      "conceptId": "Q108",
+      "category": "APP",
+      "topic": "Vận dụng",
+      "variant": "APP",
+      "prompt": "Bài đá đã học nhưng em thấy đau bất thường.",
+      "correct": "Dừng và báo người lớn/HLV.",
+      "distractors": [
+        "Giảm đau bằng cố gắng",
+        "Tự tăng độ dẻo"
+      ],
+      "explanation": "Giải thích vận dụng: Dừng và báo người lớn/HLV.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q109_APP",
+      "conceptId": "Q109",
+      "category": "APP",
+      "topic": "Vận dụng",
+      "variant": "APP",
+      "prompt": "Em thấy bạn bị ngã khi tập.",
+      "correct": "Dừng, giữ khoảng trống và báo HLV.",
+      "distractors": [
+        "Kéo bạn đứng ngay",
+        "Tiếp tục sát bên"
+      ],
+      "explanation": "Giải thích vận dụng: Dừng, giữ khoảng trống và báo HLV.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q110_APP",
+      "conceptId": "Q110",
+      "category": "APP",
+      "topic": "Vận dụng",
+      "variant": "APP",
+      "prompt": "Đai của em cao hơn bạn mới. Trách nhiệm?",
+      "correct": "Tôn trọng, hỗ trợ theo hướng dẫn, không ép.",
+      "distractors": [
+        "Thách đấu để chứng minh",
+        "Tự ra bài khó cho bạn"
+      ],
+      "explanation": "Giải thích vận dụng: Tôn trọng, hỗ trợ theo hướng dẫn, không ép.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q111_APP",
+      "conceptId": "Q111",
+      "category": "APP",
+      "topic": "Vận dụng",
+      "variant": "APP",
+      "prompt": "Trên mạng có luật thi đấu khác điều HLV dạy.",
+      "correct": "Hỏi HLV và xem luật chính thức giải áp dụng.",
+      "distractors": [
+        "Tin clip mới nhất",
+        "Áp luật game vào trận thật"
+      ],
+      "explanation": "Giải thích vận dụng: Hỏi HLV và xem luật chính thức giải áp dụng.",
+      "reviewStatus": "PENDING_REVIEW"
+    },
+    {
+      "id": "Q112_APP",
+      "conceptId": "Q112",
+      "category": "APP",
+      "topic": "Vận dụng",
+      "variant": "APP",
+      "prompt": "Muốn tiến bộ trong tháng nhưng lịch có ngày nghỉ.",
+      "correct": "Giữ lịch phù hợp, nghỉ đủ, đánh giá lại theo cùng bài.",
+      "distractors": [
+        "Tập gấp đôi khi nghỉ",
+        "Đạt 100 điểm game mỗi ngày"
+      ],
+      "explanation": "Giải thích vận dụng: Giữ lịch phù hợp, nghỉ đủ, đánh giá lại theo cùng bài.",
+      "reviewStatus": "PENDING_REVIEW"
+    }
+  ]
+}

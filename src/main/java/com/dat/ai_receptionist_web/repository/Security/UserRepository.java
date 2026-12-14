@@ -104,6 +104,19 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             """, nativeQuery = true)
     List<UUID> findUserIdsByRoleCode(@Param("tenantId") UUID tenantId, @Param("roleCode") String roleCode);
 
+    @Query(value = """
+            SELECT DISTINCT ur.user_id
+            FROM security.user_role ur
+            JOIN security.role_permission rp
+              ON rp.tenant_id = ur.tenant_id
+             AND rp.role_id = ur.role_id
+            JOIN security.permission p
+              ON p.permission_id = rp.permission_id
+            WHERE ur.tenant_id = :tenantId
+              AND p.code = :permissionCode
+            """, nativeQuery = true)
+    List<UUID> findUserIdsByPermissionCode(@Param("tenantId") UUID tenantId, @Param("permissionCode") String permissionCode);
+
     interface AuthorizationRow {
         UUID getUserId();
         String getPhoneNumber();

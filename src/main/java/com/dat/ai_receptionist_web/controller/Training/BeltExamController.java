@@ -2,6 +2,7 @@ package com.dat.ai_receptionist_web.controller.Training;
 
 import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.dto.Training.BeltExamDTO;
+import com.dat.ai_receptionist_web.enums.Training.BeltExamType;
 import com.dat.ai_receptionist_web.service.Training.BeltExamService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -48,5 +49,23 @@ public class BeltExamController {
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).BELT_EXAM_DELETE.getCode())")
     public void delete(@PathVariable UUID id) {
         service.delete(id);
+    }
+
+    @PostMapping("/{id}/publish")
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).BELT_EXAM_UPDATE.getCode())")
+    public BeltExamDTO.Response publish(@PathVariable UUID id) {
+        return service.publishResult(id);
+    }
+
+    @PostMapping("/publish-batch")
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).BELT_EXAM_UPDATE.getCode())")
+    public PublishBatchResponse publishBatch(
+            @RequestParam Integer year,
+            @RequestParam Integer quarter,
+            @RequestParam(required = false) BeltExamType type) {
+        return new PublishBatchResponse(service.publishResultsBatch(year, quarter, type));
+    }
+
+    public record PublishBatchResponse(int publishedCount) {
     }
 }

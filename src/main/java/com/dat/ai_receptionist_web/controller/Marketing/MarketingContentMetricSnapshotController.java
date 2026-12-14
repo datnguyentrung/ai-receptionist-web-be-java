@@ -43,4 +43,13 @@ public class MarketingContentMetricSnapshotController {
             @RequestParam(required = false) LocalDateTime toDate) {
         return service.growth(id, fromDate, toDate);
     }
+
+    @GetMapping("/social-accounts/{id}/metrics/trend")
+    @PreAuthorize("hasAuthority('MARKETING_SOCIAL_ACCOUNT_READ') or hasAuthority('MARKETING_CONTENT_READ')")
+    public java.util.List<MarketingContentMetricSnapshotService.ChannelTrendPoint> channelViewsTrend(
+            @PathVariable UUID id,
+            @RequestParam(required = false) LocalDateTime fromDate,
+            @RequestParam(required = false) LocalDateTime toDate) {
+        return service.channelViewsTrend(id, fromDate, toDate);
+    }
 }

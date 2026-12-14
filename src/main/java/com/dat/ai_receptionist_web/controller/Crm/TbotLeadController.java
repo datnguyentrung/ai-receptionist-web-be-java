@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.UUID;
 
-/** Writes require BOTH the caller's LEAD_CREATE JWT and the trusted TBot service token. */
+/** Writes require BOTH the authenticated caller's JWT and the trusted TBot service token. */
 @RestController
 @RequiredArgsConstructor
 public class TbotLeadController {
@@ -22,7 +22,7 @@ public class TbotLeadController {
     private String internalToken;
 
     @PostMapping("/api/v1/leads/tbot")
-    @PreAuthorize("hasAuthority('LEAD_CREATE')")
+    @PreAuthorize("isAuthenticated()")
     public LeadDTO.TbotReceipt create(@Valid @RequestBody LeadDTO.TbotCreateRequest request,
         @RequestHeader(value="X-Internal-Service-Token",required=false) String provided,
         @RequestHeader("X-Tenant-Id") UUID tenant) {

@@ -1,0 +1,135 @@
+# TaekLink – Định nghĩa Notification (đề xuất Final Proposal).
+# Ghi chú nghiệp vụ là comment, không phải thuộc tính YAML runtime.
+# USER/PERMISSION và Type/Reference mới cần được BE-Java đối chiếu và tích hợp.
+notifications:
+
+  # ST04 | P1 | Job trước 30 phút, Tenant cấu hình; NS có phân công hợp lệ, buổi không hủy/hoãn.
+  COACH_SESSION_STARTING_SOON:
+    type: COACH_TIMESHEET
+    referenceType: CLASS_SESSION
+    recipientStrategy: PERSON
+    title: "Sắp đến giờ dạy"
+    body: "Bạn có buổi dạy {{courseName}} lúc {{startTime}} tại {{locationLabel}}."
+    requiredVariables:
+      - courseName
+      - startTime
+      - locationLabel
+    payload:
+      required:
+        - event
+        - personId
+        - classSessionId
+      optional:
+        - courseStaffAssignmentId
+        - branchId
+
+  # ST05 | P1 | Job trước 5 phút, lặp mỗi 5 phút (đề xuất); NS cần chấm công. Dừng khi check-in, phân công mất hiệu lực hoặc buổi kết thúc/hủy.
+  COACH_CHECK_IN_REQUIRED:
+    type: COACH_TIMESHEET
+    referenceType: CLASS_SESSION
+    recipientStrategy: PERSON
+    title: "Nhắc chấm công vào"
+    body: "Buổi dạy {{courseName}} bắt đầu lúc {{startTime}} nhưng chưa ghi nhận check-in của bạn. Vui lòng chấm công."
+    requiredVariables:
+      - courseName
+      - startTime
+    payload:
+      required:
+        - event
+        - personId
+        - classSessionId
+      optional:
+        - courseStaffAssignmentId
+        - coachTimesheetId
+
+  # ST06 | P0 | Job đúng giờ bắt đầu (Tenant cấu hình); QL đúng phạm vi. Không có assignment thì báo trực tiếp; có assignment thì ST05 trước. Nhắc 15 phút (đề xuất) đến khi có đủ HLV hoặc buổi kết thúc/hủy.
+  CLASS_SESSION_COACH_MISSING:
+    variants:
+      NO_ASSIGNMENT:
+        type: COACH_TIMESHEET
+        referenceType: CLASS_SESSION
+        recipientStrategy: PERMISSION
+        title: "Buổi học chưa có HLV phụ trách"
+        body: "Buổi {{courseName}} lúc {{startTime}} chưa có phân công HLV hợp lệ. Vui lòng bố trí nhân sự."
+        requiredVariables:
+          - courseName
+          - startTime
+        payload:
+          required:
+            - event
+            - classSessionId
+          optional:
+            - courseId
+            - branchId
+      NOT_CHECKED_IN:
+        type: COACH_TIMESHEET
+        referenceType: CLASS_SESSION
+        recipientStrategy: PERMISSION
+        title: "HLV chưa ghi nhận có mặt"
+        body: "Buổi {{courseName}} lúc {{startTime}} đã đến giờ bắt đầu nhưng chưa ghi nhận HLV phụ trách có mặt. Vui lòng kiểm\
+          \ tra."
+        requiredVariables:
+          - courseName
+          - startTime
+        payload:
+          required:
+            - event
+            - classSessionId
+          optional:
+            - courseId
+            - branchId
+
+  # ST07 | P1 | Job sau 15 phút, lặp 60 phút (đề xuất); đã check-in nhưng chưa check-out; dừng khi hoàn tất/xử lý ngoại lệ.
+  COACH_CHECK_OUT_REQUIRED:
+    type: COACH_TIMESHEET
+    referenceType: COACH_TIMESHEET
+    recipientStrategy: PERSON
+    title: "Bạn chưa chấm công ra"
+    body: "Buổi dạy {{courseName}} đã kết thúc. Vui lòng hoàn tất chấm công ra."
+    requiredVariables:
+      - courseName
+    payload:
+      required:
+        - event
+        - personId
+        - classSessionId
+        - coachTimesheetId
+      optional:
+        - courseStaffAssignmentId
+
+  # ST08 | P0 | Job sau 30 phút, lặp 60 phút (đề xuất); NS phụ trách có quyền chốt; dừng khi attendanceClosed hoặc không còn yêu cầu.
+  SESSION_ATTENDANCE_INCOMPLETE:
+    type: ATTENDANCE
+    referenceType: SESSION_ATTENDANCE_TASK
+    recipientStrategy: PERSON
+    title: "Điểm danh chưa hoàn thành"
+    body: "Buổi tập {{courseName}} ngày {{sessionDate}} đã kết thúc nhưng chưa được chốt điểm danh."
+    requiredVariables:
+      - courseName
+      - sessionDate
+    payload:
+      required:
+        - event
+        - classSessionId
+      optional:
+        - courseId
+        - branchId
+
+  # ST09 | P1 | Job sau 30 phút, lặp 120 phút (đề xuất); HLV có trách nhiệm, chỉ học viên cần đánh giá theo nghiệp vụ; dừng khi hoàn tất/được miễn.
+  SESSION_EVALUATION_INCOMPLETE:
+    type: CLASS_SESSION_REPORT
+    referenceType: SESSION_EVALUATION_TASK
+    recipientStrategy: PERSON
+    title: "Còn học viên chưa được đánh giá"
+    body: "Buổi tập {{courseName}} ngày {{sessionDate}} còn {{pendingCount}} học viên chưa được đánh giá. Vui lòng hoàn tất."
+    requiredVariables:
+      - courseName
+      - sessionDate
+      - pendingCount
+    payload:
+      required:
+        - event
+        - classSessionId
+      optional:
+        - courseId
+        - branchId

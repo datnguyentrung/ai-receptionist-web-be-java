@@ -1,0 +1,365 @@
+{
+  "version": "6.0.0",
+  "rarities": [
+    {
+      "rank": 1,
+      "code": "WHITE",
+      "name": "Trắng",
+      "color": "#B5BCC9",
+      "minRateBp": 400,
+      "maxRateBp": 580
+    },
+    {
+      "rank": 2,
+      "code": "GREEN",
+      "name": "Xanh",
+      "color": "#38B36E",
+      "minRateBp": 635,
+      "maxRateBp": 815
+    },
+    {
+      "rank": 3,
+      "code": "BLUE",
+      "name": "Lam",
+      "color": "#4A91E2",
+      "minRateBp": 870,
+      "maxRateBp": 1050
+    },
+    {
+      "rank": 4,
+      "code": "PURPLE",
+      "name": "Tím",
+      "color": "#9162D5",
+      "minRateBp": 1105,
+      "maxRateBp": 1285
+    },
+    {
+      "rank": 5,
+      "code": "ORANGE",
+      "name": "Cam",
+      "color": "#E19A36",
+      "minRateBp": 1340,
+      "maxRateBp": 1520
+    },
+    {
+      "rank": 6,
+      "code": "PINK",
+      "name": "Hồng",
+      "color": "#DB649C",
+      "minRateBp": 1575,
+      "maxRateBp": 1755
+    },
+    {
+      "rank": 7,
+      "code": "RED",
+      "name": "Đỏ",
+      "color": "#D84348",
+      "minRateBp": 1810,
+      "maxRateBp": 1990
+    }
+  ],
+  "sets": [
+    {
+      "setId": "KH",
+      "name": "Khởi hành",
+      "bonus2": "+2 điểm % né",
+      "bonus4": "Đầu trận khiên 8% HPmax"
+    },
+    {
+      "setId": "BV",
+      "name": "Bền bỉ",
+      "bonus2": "Giảm sát thương 3%",
+      "bonus4": "Giảm thêm 3% sát thương khi HP<50%"
+    },
+    {
+      "setId": "HL",
+      "name": "Hắc Long",
+      "bonus2": "+3 điểm % crit",
+      "bonus4": "Đòn thường ×1,10 khi địch HP<35%"
+    },
+    {
+      "setId": "PH",
+      "name": "Phong Hành",
+      "bonus2": "+3 điểm % né",
+      "bonus4": "Đòn thường đầu vòng 1,4,7… +8% sát thương"
+    },
+    {
+      "setId": "MS",
+      "name": "Mộc Sinh",
+      "bonus2": "Hồi từ thẻ do chỉ huy dùng ×1,08",
+      "bonus4": "Đầu vòng 3,6,9… tự hồi 4% HPmax"
+    },
+    {
+      "setId": "TV",
+      "name": "Thiết Vệ",
+      "bonus2": "Giảm sát thương 4%",
+      "bonus4": "Đầu vòng 1,4,7… tự khiên 6% HPmax"
+    }
+  ],
+  "items": [
+    {
+      "id": "E01",
+      "name": "Võ phục Trắng",
+      "setId": "KH",
+      "slot": "BODY",
+      "statKey": "HP",
+      "weightBp": 9357,
+      "costG": 300,
+      "unlockStage": 3,
+      "iconPath": "/equipment/01_khoi_hanh/E01_vo_phuc_trang.png"
+    },
+    {
+      "id": "E02",
+      "name": "Đai Khởi Hành",
+      "setId": "KH",
+      "slot": "BELT",
+      "statKey": "DEF",
+      "weightBp": 9250,
+      "costG": 300,
+      "unlockStage": 3,
+      "iconPath": "/equipment/01_khoi_hanh/E02_dai_khoi_hanh.png"
+    },
+    {
+      "id": "E03",
+      "name": "Găng Tập Luyện",
+      "setId": "KH",
+      "slot": "GLOVE",
+      "statKey": "ATK",
+      "weightBp": 9478,
+      "costG": 300,
+      "unlockStage": 3,
+      "iconPath": "/equipment/01_khoi_hanh/E03_gang_tap_luyen.png"
+    },
+    {
+      "id": "E04",
+      "name": "Giày Linh Hoạt",
+      "setId": "KH",
+      "slot": "SHOE",
+      "statKey": "SPD",
+      "weightBp": 9250,
+      "costG": 300,
+      "unlockStage": 3,
+      "iconPath": "/equipment/01_khoi_hanh/E04_giay_linh_hoat.png"
+    },
+    {
+      "id": "E05",
+      "name": "Võ phục Bền Bỉ",
+      "setId": "BV",
+      "slot": "BODY",
+      "statKey": "HP",
+      "weightBp": 9571,
+      "costG": 650,
+      "unlockStage": 10,
+      "iconPath": "/equipment/02_ben_bi/E05_vo_phuc_ben_bi.png"
+    },
+    {
+      "id": "E06",
+      "name": "Đai Hộ Thể",
+      "setId": "BV",
+      "slot": "BELT",
+      "statKey": "DEF",
+      "weightBp": 9475,
+      "costG": 650,
+      "unlockStage": 10,
+      "iconPath": "/equipment/02_ben_bi/E06_dai_ho_the.png"
+    },
+    {
+      "id": "E07",
+      "name": "Găng Phản Kích",
+      "setId": "BV",
+      "slot": "GLOVE",
+      "statKey": "ATK",
+      "weightBp": 9739,
+      "costG": 650,
+      "unlockStage": 10,
+      "iconPath": "/equipment/02_ben_bi/E07_gang_phan_kich.png"
+    },
+    {
+      "id": "E08",
+      "name": "Giày Lướt Gió",
+      "setId": "BV",
+      "slot": "SHOE",
+      "statKey": "SPD",
+      "weightBp": 9550,
+      "costG": 650,
+      "unlockStage": 10,
+      "iconPath": "/equipment/02_ben_bi/E08_giay_luot_gio.png"
+    },
+    {
+      "id": "E09",
+      "name": "Võ phục Hắc Long",
+      "setId": "HL",
+      "slot": "BODY",
+      "statKey": "HP",
+      "weightBp": 9829,
+      "costG": 1200,
+      "unlockStage": 20,
+      "iconPath": "/equipment/03_hac_long/E09_vo_phuc_hac_long.png"
+    },
+    {
+      "id": "E10",
+      "name": "Đai Thiết Vệ",
+      "setId": "HL",
+      "slot": "BELT",
+      "statKey": "DEF",
+      "weightBp": 9700,
+      "costG": 1200,
+      "unlockStage": 20,
+      "iconPath": "/equipment/03_hac_long/E10_dai_thiet_ve.png"
+    },
+    {
+      "id": "E11",
+      "name": "Găng Lôi Vũ",
+      "setId": "HL",
+      "slot": "GLOVE",
+      "statKey": "ATK",
+      "weightBp": 10000,
+      "costG": 1200,
+      "unlockStage": 20,
+      "iconPath": "/equipment/03_hac_long/E11_gang_loi_vu.png"
+    },
+    {
+      "id": "E12",
+      "name": "Giày Vân Hành",
+      "setId": "HL",
+      "slot": "SHOE",
+      "statKey": "SPD",
+      "weightBp": 9850,
+      "costG": 1200,
+      "unlockStage": 20,
+      "iconPath": "/equipment/03_hac_long/E12_giay_van_hanh.png"
+    },
+    {
+      "id": "E13",
+      "name": "Võ phục Phong Hành",
+      "setId": "PH",
+      "slot": "BODY",
+      "statKey": "HP",
+      "weightBp": 9314,
+      "costG": 800,
+      "unlockStage": 10,
+      "iconPath": "/equipment/04_phong_hanh/E13_vo_phuc_phong_hanh.png"
+    },
+    {
+      "id": "E14",
+      "name": "Đai Phong Hành",
+      "setId": "PH",
+      "slot": "BELT",
+      "statKey": "DEF",
+      "weightBp": 9175,
+      "costG": 800,
+      "unlockStage": 10,
+      "iconPath": "/equipment/04_phong_hanh/E14_dai_phong_hanh.png"
+    },
+    {
+      "id": "E15",
+      "name": "Găng Phong Hành",
+      "setId": "PH",
+      "slot": "GLOVE",
+      "statKey": "ATK",
+      "weightBp": 9348,
+      "costG": 800,
+      "unlockStage": 10,
+      "iconPath": "/equipment/04_phong_hanh/E15_gang_phong_hanh.png"
+    },
+    {
+      "id": "E16",
+      "name": "Giày Phong Hành",
+      "setId": "PH",
+      "slot": "SHOE",
+      "statKey": "SPD",
+      "weightBp": 10000,
+      "costG": 800,
+      "unlockStage": 10,
+      "iconPath": "/equipment/04_phong_hanh/E16_giay_phong_hanh.png"
+    },
+    {
+      "id": "E17",
+      "name": "Võ phục Mộc Sinh",
+      "setId": "MS",
+      "slot": "BODY",
+      "statKey": "HP",
+      "weightBp": 9743,
+      "costG": 1000,
+      "unlockStage": 15,
+      "iconPath": "/equipment/05_moc_sinh/E17_vo_phuc_moc_sinh.png"
+    },
+    {
+      "id": "E18",
+      "name": "Đai Mộc Sinh",
+      "setId": "MS",
+      "slot": "BELT",
+      "statKey": "DEF",
+      "weightBp": 9400,
+      "costG": 1000,
+      "unlockStage": 15,
+      "iconPath": "/equipment/05_moc_sinh/E18_dai_moc_sinh.png"
+    },
+    {
+      "id": "E19",
+      "name": "Găng Mộc Sinh",
+      "setId": "MS",
+      "slot": "GLOVE",
+      "statKey": "ATK",
+      "weightBp": 9413,
+      "costG": 1000,
+      "unlockStage": 15,
+      "iconPath": "/equipment/05_moc_sinh/E19_gang_moc_sinh.png"
+    },
+    {
+      "id": "E20",
+      "name": "Giày Mộc Sinh",
+      "setId": "MS",
+      "slot": "SHOE",
+      "statKey": "SPD",
+      "weightBp": 9400,
+      "costG": 1000,
+      "unlockStage": 15,
+      "iconPath": "/equipment/05_moc_sinh/E20_giay_moc_sinh.png"
+    },
+    {
+      "id": "E21",
+      "name": "Võ phục Thiết Vệ",
+      "setId": "TV",
+      "slot": "BODY",
+      "statKey": "HP",
+      "weightBp": 10000,
+      "costG": 1200,
+      "unlockStage": 20,
+      "iconPath": "/equipment/06_thiet_ve/E21_vo_phuc_thiet_ve.png"
+    },
+    {
+      "id": "E22",
+      "name": "Đai Thiết Giáp",
+      "setId": "TV",
+      "slot": "BELT",
+      "statKey": "DEF",
+      "weightBp": 10000,
+      "costG": 1200,
+      "unlockStage": 20,
+      "iconPath": "/equipment/06_thiet_ve/E22_dai_thiet_giap.png"
+    },
+    {
+      "id": "E23",
+      "name": "Găng Thiết Vệ",
+      "setId": "TV",
+      "slot": "GLOVE",
+      "statKey": "ATK",
+      "weightBp": 9283,
+      "costG": 1200,
+      "unlockStage": 20,
+      "iconPath": "/equipment/06_thiet_ve/E23_gang_thiet_ve.png"
+    },
+    {
+      "id": "E24",
+      "name": "Giày Thiết Vệ",
+      "setId": "TV",
+      "slot": "SHOE",
+      "statKey": "SPD",
+      "weightBp": 9250,
+      "costG": 1200,
+      "unlockStage": 20,
+      "iconPath": "/equipment/06_thiet_ve/E24_giay_thiet_ve.png"
+    }
+  ]
+}

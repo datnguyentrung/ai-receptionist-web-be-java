@@ -1,0 +1,39 @@
+# TaekLink – Định nghĩa Notification (đề xuất Final Proposal).
+# Ghi chú nghiệp vụ là comment, không phải thuộc tính YAML runtime.
+# USER/PERMISSION và Type/Reference mới cần được BE-Java đối chiếu và tích hợp.
+notifications:
+
+  # SE01 | P0 | Event đăng nhập thành công từ định danh thiết bị mới đáng tin cậy; chủ tài khoản. Không suy đoán từ deviceInfo thay đổi; dedup theo lần nhận diện thiết bị mới.
+  NEW_DEVICE_LOGIN:
+    type: SECURITY
+    referenceType: ACCOUNT_SECURITY
+    recipientStrategy: USER
+    title: "Phát hiện đăng nhập từ thiết bị mới"
+    body: "Tài khoản của bạn vừa đăng nhập trên một thiết bị mới. Nếu không phải bạn, vui lòng kiểm tra bảo mật tài khoản."
+    payload:
+      required:
+        - event
+      optional:
+        - authSessionId
+
+  # SE02 | P0 | Event đổi mật khẩu thành công sau commit; chủ tài khoản, bao gồm người thao tác; không đưa mật khẩu/token vào payload.
+  PASSWORD_CHANGED:
+    type: SECURITY
+    referenceType: ACCOUNT_SECURITY
+    recipientStrategy: USER
+    title: "Mật khẩu đã được thay đổi"
+    body: "Mật khẩu tài khoản của bạn vừa được cập nhật thành công. Nếu không phải bạn, vui lòng kiểm tra bảo mật tài khoản."
+    payload:
+      required:
+        - event
+
+  # SE03 | P0 | Event thay đổi quyền quan trọng thật sự, không chỉ authorizationVersion tăng kỹ thuật; User bị tác động. Không tiết lộ dữ liệu đã mất quyền; tránh trùng CO03 cùng sự kiện.
+  USER_ACCESS_CHANGED:
+    type: SECURITY
+    referenceType: ACCOUNT_SECURITY
+    recipientStrategy: USER
+    title: "Quyền truy cập đã thay đổi"
+    body: "Quyền truy cập một số chức năng của tài khoản bạn vừa được cập nhật. Vui lòng kiểm tra cài đặt tài khoản."
+    payload:
+      required:
+        - event

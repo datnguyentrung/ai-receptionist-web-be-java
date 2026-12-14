@@ -314,4 +314,6 @@ public interface StudentEnrollmentRepository extends JpaRepository<StudentEnroll
             @Param("self") boolean self,
             @Param("dependents") boolean dependents,
             @Param("assignedCourses") boolean assignedCourses);
+
+    List<StudentEnrollment> findByTenantIdAndStatus(UUID tenantId, com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus status);
 }

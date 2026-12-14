@@ -12,8 +12,16 @@ import com.dat.ai_receptionist_web.repository.Finance.WalletRepository;
 import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import com.dat.ai_receptionist_web.enums.Finance.WalletTransactionStatus;
 import com.dat.ai_receptionist_web.enums.Finance.WalletTransactionDirection;
+import com.dat.ai_receptionist_web.enums.Finance.WalletTransactionType;
+import com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationFormatters;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +36,8 @@ public class WalletTransactionService {
     private final UserRepository userRepository;
     private final CurrentAccessContextResolver accessContextResolver;
     private final WalletAccessPolicy accessPolicy;
+    @Autowired(required = false)
+    private NotificationEngine notificationEngine;
 
     /**
      * Tác dụng: Lấy danh sách bản ghi theo điều kiện phân trang.
@@ -97,6 +107,7 @@ public class WalletTransactionService {
     @Transactional
     public WalletTransactionDTO.Response update(UUID id, WalletTransactionDTO.UpdateRequest request) {
         var entity = find(id);
+        WalletTransactionStatus oldStatus = entity.getStatus();
         entity.setWallet(walletRepository.findById(request.walletId()).orElseThrow(() -> new ApiException(FinanceErrorCode.WALLET_NOT_FOUND)));
         entity.setCreatedByUser(userRepository.findById(request.createdByUserId()).orElseThrow(() -> new ApiException(SecurityErrorCode.USER_NOT_FOUND)));
 
@@ -104,7 +115,9 @@ public class WalletTransactionService {
             entity.setReviewedByUser(userRepository.findById(request.reviewedByUserId()).orElseThrow(() -> new ApiException(SecurityErrorCode.USER_NOT_FOUND)));
         }
         mapper.updateEntity(request, entity);
-        return mapper.toResponse(repository.save(entity));
+        WalletTransaction saved = repository.save(entity);
+        publishTransactionStatusNotification(saved, oldStatus);
+        return mapper.toResponse(saved);
     }
 
     /**
@@ -115,7 +128,54 @@ public class WalletTransactionService {
     @Transactional
     public void delete(UUID id) {
         var entity = find(id);
+        WalletTransactionStatus oldStatus = entity.getStatus();
         entity.setStatus(WalletTransactionStatus.REJECTED);
+        publishTransactionStatusNotification(entity, oldStatus);
+    }
+
+    private void publishTransactionStatusNotification(WalletTransaction tx, WalletTransactionStatus oldStatus) {
+        if (notificationEngine == null || tx.getWallet() == null || tx.getWallet().getPerson() == null) {
+            return;
+        }
+        UUID personId = tx.getWallet().getPerson().getPersonId();
+        String studentName = tx.getWallet().getPerson().getFullName();
+        if (tx.getStatus() == WalletTransactionStatus.REJECTED
+                && oldStatus != WalletTransactionStatus.REJECTED
+                && tx.getType() != WalletTransactionType.TOP_UP) {
+            notificationEngine.publish(new GenericNotificationCommand(
+                    NotificationEventCode.WALLET_TRANSACTION_REJECTED,
+                    null,
+                    tx.getWalletTransactionId().toString(),
+                    "FN07:" + tx.getWalletTransactionId(),
+                    NotificationRecipients.person(personId),
+                    Map.of(
+                            "transactionTypeLabel", tx.getType() != null ? tx.getType().name() : "GIAO_DICH",
+                            "studentName", studentName),
+                    Map.of(
+                            "walletTransactionId", tx.getWalletTransactionId(),
+                            "walletId", tx.getWallet().getWalletId(),
+                            "personId", personId),
+                    null));
+        } else if (tx.getStatus() == WalletTransactionStatus.APPROVED
+                && oldStatus != WalletTransactionStatus.APPROVED
+                && tx.getType() == WalletTransactionType.MANUAL_ADJUSTMENT) {
+            String dirLabel = tx.getDirection() == WalletTransactionDirection.CREDIT ? "Cộng" : "Trừ";
+            notificationEngine.publish(new GenericNotificationCommand(
+                    NotificationEventCode.WALLET_BALANCE_ADJUSTED,
+                    null,
+                    tx.getWalletTransactionId().toString(),
+                    "FN09:" + tx.getWalletTransactionId(),
+                    NotificationRecipients.person(personId),
+                    Map.of(
+                            "studentName", studentName,
+                            "amountLabel", NotificationFormatters.formatMoneyVnd(tx.getAmount()),
+                            "directionLabel", dirLabel),
+                    Map.of(
+                            "walletTransactionId", tx.getWalletTransactionId(),
+                            "walletId", tx.getWallet().getWalletId(),
+                            "personId", personId),
+                    null));
+        }
     }
 
     /**

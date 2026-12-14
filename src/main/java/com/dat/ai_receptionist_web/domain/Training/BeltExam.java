@@ -100,6 +100,24 @@ public class BeltExam extends TenantScopedEntity {
     @Column(name = "exam_date")
     private LocalDate examDate;
 
+    /** Đã công bố kết quả chính thức cho học viên/phụ huynh hay chưa. */
+    @Column(name = "published", nullable = false)
+    @Builder.Default
+    private boolean published = false;
+
+    /** Thời điểm công bố kết quả. */
+    @Column(name = "published_at")
+    private LocalDateTime publishedAt;
+
+    /** Người công bố kết quả. */
+    @Column(name = "published_by_user_id")
+    private UUID publishedByUserId;
+
+    /** Phiên bản công bố (tăng mỗi lần công bố / đính chính). */
+    @Column(name = "publication_version", nullable = false)
+    @Builder.Default
+    private int publicationVersion = 0;
+
     /** Kết quả hiện tại của kỳ thi. */
     @Builder.Default
     @Enumerated(EnumType.STRING)

@@ -32,4 +32,12 @@ public interface TrialRegistrationRepository extends JpaRepository<TrialRegistra
     Optional<TrialRegistration> findByTenantIdAndTrialRegistrationId(UUID tenantId, UUID trialRegistrationId);
 
     boolean existsByLead_LeadId(UUID leadId);
+
+    @EntityGraph(attributePaths = {"lead", "coachPerson", "classSession", "classSession.course"})
+    java.util.List<TrialRegistration> findByTenantIdAndStatusAndClassSession_SessionDate(
+            UUID tenantId, com.dat.ai_receptionist_web.enums.Crm.TrialRegistrationStatus status, java.time.LocalDate sessionDate);
+
+    @EntityGraph(attributePaths = {"lead", "coachPerson", "classSession", "classSession.course"})
+    java.util.List<TrialRegistration> findByTenantIdAndStatusAndCoachFeedbackIsNull(
+            UUID tenantId, com.dat.ai_receptionist_web.enums.Crm.TrialRegistrationStatus status);
 }

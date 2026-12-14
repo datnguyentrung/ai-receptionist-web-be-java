@@ -78,6 +78,8 @@ public interface UserRoleRepository extends JpaRepository<UserRole, UserRole.Key
 
     void deleteAllById_TenantIdAndId_UserId(UUID tenantId, UUID userId);
 
+    void deleteAllById_UserId(UUID userId);
+
     interface UserRoleRow {
         UUID getUserId();
         String getRoleCode();

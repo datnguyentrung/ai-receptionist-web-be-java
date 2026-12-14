@@ -1,0 +1,14 @@
+notifications:
+  DEVICE_ALERT:
+    type: DEVICE_ALERT
+    referenceType: DEVICE_ALERT
+    recipientStrategy: ROLE
+    title: "Cảnh báo thiết bị: {{deviceDisplayName}}"
+    body: "{{message}}"
+    requiredVariables:
+      - deviceDisplayName
+    optionalVariables:
+      - message
+    payload:
+      required:
+        - deviceCode

@@ -22,7 +22,13 @@ import com.dat.ai_receptionist_web.error.code.CatalogErrorCode;
 import com.dat.ai_receptionist_web.error.code.FinanceErrorCode;
 import com.dat.ai_receptionist_web.error.code.SecurityErrorCode;
 import com.dat.ai_receptionist_web.mapper.Finance.WalletCommandMapper;
+import com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationFormatters;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,6 +51,12 @@ public class WalletCommandService {
     private final UserRepository userRepository;
     private final PersonCodePolicy personCodePolicy;
     private final WalletCommandMapper walletCommandMapper;
+    @Autowired(required = false)
+    private NotificationEngine notificationEngine;
+    @Autowired(required = false)
+    private com.dat.ai_receptionist_web.repository.Crm.LeadRepository leadRepository;
+    @Autowired(required = false)
+    private com.dat.ai_receptionist_web.service.Marketing.MarketingReferralEventService marketingReferralEventService;
 
     /**
      * Tác dụng: Chuyển đổi dữ liệu sang kiểu kết quả phù hợp cho lớp đang xử lý.
@@ -119,7 +131,52 @@ public class WalletCommandService {
         enrollment.replaceSchedules(schedules);
         enrollment = enrollmentRepository.save(enrollment);
         wallet.setBalance(after);
+        publishPurchaseSucceeded(wallet, transaction, purchase, enrollment, plan);
+        publishReferralPaidEnrollmentIfApplicable(wallet, transaction, purchase, enrollment);
         return walletCommandMapper.toTransactionResponse(transaction, purchase, enrollment);
+    }
+
+    private void publishReferralPaidEnrollmentIfApplicable(
+            Wallet wallet, WalletTransaction tx, CoursePurchase purchase, StudentEnrollment enrollment) {
+        if (leadRepository == null || marketingReferralEventService == null || wallet.getPerson() == null) {
+            return;
+        }
+        UUID tenantId = com.dat.ai_receptionist_web.context.TenantContext.getTenantIdOrNull();
+        if (tenantId == null) return;
+        leadRepository.findFirstByTenantIdAndConvertedPerson_PersonId(tenantId, wallet.getPerson().getPersonId())
+                .filter(lead -> lead.getReferredByUser() != null)
+                .ifPresent(lead -> marketingReferralEventService.notifyPaidEnrollmentIfReferred(
+                        lead.getReferredByUser().getUserId(),
+                        lead.getLeadId(),
+                        enrollment.getStudentEnrollmentId(),
+                        purchase.getCoursePurchaseId(),
+                        tx.getWalletTransactionId()));
+    }
+
+    private void publishPurchaseSucceeded(
+            Wallet wallet, WalletTransaction tx, CoursePurchase purchase, StudentEnrollment enrollment, TrainingPlan plan) {
+        if (notificationEngine == null || wallet.getPerson() == null) {
+            return;
+        }
+        String planLabel = plan.getCourse() != null ? plan.getCourse().getName() : "Gói tập";
+        java.util.Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("walletTransactionId", tx.getWalletTransactionId());
+        payload.put("walletId", wallet.getWalletId());
+        payload.put("personId", wallet.getPerson().getPersonId());
+        payload.put("coursePurchaseId", purchase.getCoursePurchaseId());
+        payload.put("studentEnrollmentId", enrollment.getStudentEnrollmentId());
+        notificationEngine.publish(new GenericNotificationCommand(
+                NotificationEventCode.WALLET_PURCHASE_SUCCEEDED,
+                "TRAINING_PLAN_PURCHASE",
+                tx.getWalletTransactionId().toString(),
+                "FN06:" + tx.getWalletTransactionId(),
+                NotificationRecipients.person(wallet.getPerson().getPersonId()),
+                java.util.Map.of(
+                        "planLabel", planLabel,
+                        "studentName", wallet.getPerson().getFullName(),
+                        "amountLabel", NotificationFormatters.formatMoneyVnd(tx.getAmount())),
+                payload,
+                null));
     }
 
     private void requireStudentPurchaseScope(UUID studentPersonId) {
@@ -193,6 +250,22 @@ public class WalletCommandService {
                 amount, before, after, originalReference, actor, request.note()));
         revokeCourseEntitlement(original);
         wallet.setBalance(after);
+        if (notificationEngine != null && wallet.getPerson() != null) {
+            notificationEngine.publish(new GenericNotificationCommand(
+                    NotificationEventCode.WALLET_REFUND_SUCCEEDED,
+                    null,
+                    refund.getWalletTransactionId().toString(),
+                    "FN08:" + refund.getWalletTransactionId(),
+                    NotificationRecipients.person(wallet.getPerson().getPersonId()),
+                    java.util.Map.of(
+                            "amountLabel", NotificationFormatters.formatMoneyVnd(amount),
+                            "studentName", wallet.getPerson().getFullName()),
+                    java.util.Map.of(
+                            "walletTransactionId", refund.getWalletTransactionId(),
+                            "walletId", wallet.getWalletId(),
+                            "personId", wallet.getPerson().getPersonId()),
+                    null));
+        }
         return walletCommandMapper.toTransactionResponse(refund, null, null);
     }
 

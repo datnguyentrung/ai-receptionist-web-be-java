@@ -62,7 +62,8 @@ public final class ClassSessionDTO {
             LocalTime startTime,
             LocalTime endTime,
             String note,
-            LearningProgress learningProgress
+            LearningProgress learningProgress,
+            PersonDTO.SimpleResponse primaryCoach
     ) {
     }
 

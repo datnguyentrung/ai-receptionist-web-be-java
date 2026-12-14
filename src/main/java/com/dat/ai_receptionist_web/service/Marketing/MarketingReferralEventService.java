@@ -40,6 +40,8 @@ public class MarketingReferralEventService {
     private final RateLimitingService limiter;
     private final TransactionTemplate transactions;
     private final NamedParameterJdbcTemplate jdbc;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine notificationEngine;
     @Value("${python-backend.internal-token:${PYTHON_INTERNAL_AUTH_TOKEN:}}")
     private String internalToken;
     /** Bootstrap does not count a visit. Persist the returned capability before POST /visits. */
@@ -131,6 +133,42 @@ public class MarketingReferralEventService {
         UUID actual=lead.getReferredByUser()==null?null:lead.getReferredByUser().getUserId();
         if(!Objects.equals(expected,actual))throw invalid("Lead referrer differs from journey");
         insert(original,lead,MarketingReferralEventType.LEAD_CREATED,"LEAD_CREATED:"+lead.getLeadId());
+        if (notificationEngine != null && original.getReferrerUser() != null) {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("leadId", lead.getLeadId());
+            if (original.getMarketingTeam() != null) {
+                payload.put("marketingTeamId", original.getMarketingTeam().getMarketingTeamId());
+            }
+            notificationEngine.publish(new com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand(
+                    com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode.MARKETING_REFERRAL_LEAD_CREATED,
+                    null,
+                    lead.getLeadId().toString(),
+                    "MK07:" + lead.getLeadId(),
+                    com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients.user(original.getReferrerUser().getUserId()),
+                    Map.of(),
+                    payload,
+                    null));
+        }
+    }
+
+    public void notifyPaidEnrollmentIfReferred(UUID referrerUserId, UUID leadId, UUID enrollmentId, UUID purchaseId, UUID txId) {
+        if (notificationEngine == null || referrerUserId == null || leadId == null || enrollmentId == null) {
+            return;
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("leadId", leadId);
+        payload.put("studentEnrollmentId", enrollmentId);
+        if (purchaseId != null) payload.put("coursePurchaseId", purchaseId);
+        if (txId != null) payload.put("walletTransactionId", txId);
+        notificationEngine.publish(new com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificationCommand(
+                com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode.MARKETING_REFERRAL_PAID_ENROLLMENT,
+                null,
+                enrollmentId.toString(),
+                "MK08:" + enrollmentId,
+                com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients.user(referrerUserId),
+                Map.of(),
+                payload,
+                null));
     }
     @Transactional(readOnly=true)
     public PageResponse<MarketingReferralEventDTO.Response> events(Pageable page) {

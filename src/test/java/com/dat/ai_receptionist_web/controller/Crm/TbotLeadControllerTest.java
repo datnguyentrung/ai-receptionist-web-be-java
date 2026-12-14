@@ -28,6 +28,6 @@ class TbotLeadControllerTest {
         when(service.createFromTbot(null)).thenReturn(lead);
         assertThat(controller.create(null,"service-secret",tenant).leadId()).isEqualTo(id);
         var method=TbotLeadController.class.getMethod("create",LeadDTO.TbotCreateRequest.class,String.class,UUID.class);
-        assertThat(method.getAnnotation(PreAuthorize.class).value()).contains("LEAD_CREATE");
+        assertThat(method.getAnnotation(PreAuthorize.class).value()).isEqualTo("isAuthenticated()");
     }
 }

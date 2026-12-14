@@ -20,6 +20,7 @@ public class MarketingContentMetricSnapshotService {
     private final MarketingContentMetricSnapshotMapper mapper;
     private final MarketingContentMapper contentMapper;
     private final MarketingAccessService access;
+    private final MarketingSocialAccountService socialAccountService;
     public MarketingContentDTO.Response latest(UUID id) {
         return contentMapper.toResponse(access.content(id));
     }
@@ -46,6 +47,19 @@ public class MarketingContentMetricSnapshotService {
     public record Growth(MarketingContentMetricSnapshotDTO.Response first,MarketingContentMetricSnapshotDTO.Response last,
     Long viewGrowth,Long likeGrowth,Long commentGrowth,Long shareGrowth,Long reachGrowth,Double viewGrowthPercentage,
     String status) {
+    }
+    public record ChannelTrendPoint(String date, Long views) {
+    }
+    public List<ChannelTrendPoint> channelViewsTrend(UUID socialAccountId, LocalDateTime from, LocalDateTime to) {
+        socialAccountService.get(socialAccountId);
+        var end = to == null ? LocalDateTime.now().plusSeconds(1) : to;
+        var start = from == null ? end.minusDays(30) : from;
+        if (!end.isAfter(start) || java.time.temporal.ChronoUnit.DAYS.between(start, end) > 366) {
+            throw MarketingAccessService.invalid("Metric history must be within 366 days");
+        }
+        return repository.channelViewsTrend(access.tenant(), socialAccountId, start, end).stream()
+                .map(row -> new ChannelTrendPoint(String.valueOf(row[0]), ((Number) row[1]).longValue()))
+                .toList();
     }
     public Growth growth(UUID id,LocalDateTime from,LocalDateTime to) {
         access.content(id);

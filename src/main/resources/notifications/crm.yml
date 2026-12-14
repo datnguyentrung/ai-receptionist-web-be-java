@@ -1,0 +1,222 @@
+# TaekLink – Định nghĩa Notification (đề xuất Final Proposal).
+# Ghi chú nghiệp vụ là comment, không phải thuộc tính YAML runtime.
+# USER/PERMISSION và Type/Reference mới cần được BE-Java đối chiếu và tích hợp.
+notifications:
+
+  # CR01 | P0 | Event Lead hợp lệ mới; assignedUser hoặc QL hàng chờ đúng quyền. Không gửi người giới thiệu từ CR01 (MK07 xử lý). Gộp CR02 nếu phân công cùng giao dịch.
+  LEAD_CREATED:
+    type: CRM
+    referenceType: LEAD
+    recipientStrategy: USER
+    title: "Có khách hàng ghi danh mới"
+    body: "Có một khách hàng mới đang chờ được tư vấn. Vui lòng kiểm tra thông tin khách hàng."
+    payload:
+      required:
+        - event
+        - leadId
+
+  # CR02 | P0 | Event assignedUser thay đổi thực sự; người mới; không gửi trùng CR01; dừng reminder người cũ.
+  LEAD_ASSIGNED:
+    type: CRM
+    referenceType: LEAD
+    recipientStrategy: USER
+    title: "Bạn được giao khách hàng mới"
+    body: "Bạn vừa được phân công chăm sóc một khách hàng. Vui lòng kiểm tra và cập nhật kế hoạch liên hệ."
+    payload:
+      required:
+        - event
+        - leadId
+
+  # CR03 | P1 | Job: sau 30 phút theo thời gian thực cả ngoài giờ; lặp 60 phút (đề xuất). Người phụ trách hoặc hàng chờ; dừng khi có liên hệ hợp lệ hoặc Lead kết thúc.
+  LEAD_FIRST_CONTACT_OVERDUE:
+    variants:
+      DEFAULT:
+        type: CRM
+        referenceType: LEAD
+        recipientStrategy: USER
+        title: "Khách hàng chưa được liên hệ"
+        body: "Lead mới đã chờ {{overdueMinutes}} phút nhưng chưa được ghi nhận liên hệ. Vui lòng xử lý."
+        requiredVariables:
+          - overdueMinutes
+        payload:
+          required:
+            - event
+            - leadId
+      QUEUE:
+        type: CRM
+        referenceType: LEAD
+        recipientStrategy: PERMISSION
+        title: "Khách hàng chưa được liên hệ"
+        body: "Lead mới đã chờ {{overdueMinutes}} phút nhưng chưa được ghi nhận liên hệ. Vui lòng xử lý."
+        requiredVariables:
+          - overdueMinutes
+        payload:
+          required:
+            - event
+            - leadId
+
+  # CR04 | P0 | Job đúng nextFollowUpAt; assignedUser; một lần/mốc. Chỉ Lead còn cần chăm sóc.
+  LEAD_FOLLOW_UP_DUE:
+    type: CRM
+    referenceType: LEAD
+    recipientStrategy: USER
+    title: "Đến lịch chăm sóc khách hàng"
+    body: "Bạn có khách hàng cần liên hệ tư vấn vào {{followUpTimeLabel}}. Vui lòng cập nhật kết quả chăm sóc."
+    requiredVariables:
+      - followUpTimeLabel
+    payload:
+      required:
+        - event
+        - leadId
+        - nextFollowUpAt
+
+  # CR05 | P1 | Job: NS quá hạn nhắc mỗi 60 phút sau CR04 (đề xuất); quản lý sau 2 giờ (Tenant cấu hình/tắt), lặp 120 phút (đề xuất). Dừng khi hoàn tất/hủy/đổi lịch hoặc đổi người phụ trách.
+  LEAD_FOLLOW_UP_OVERDUE:
+    variants:
+      ASSIGNEE:
+        type: CRM
+        referenceType: LEAD
+        recipientStrategy: USER
+        title: "Quá hạn chăm sóc khách hàng"
+        body: "Lịch chăm sóc khách hàng lúc {{followUpTimeLabel}} đã quá hạn. Vui lòng kiểm tra và xử lý."
+        requiredVariables:
+          - followUpTimeLabel
+        payload:
+          required:
+            - event
+            - leadId
+            - nextFollowUpAt
+      MANAGER:
+        type: CRM
+        referenceType: LEAD
+        recipientStrategy: USER
+        title: "Cần hỗ trợ xử lý khách hàng quá hạn"
+        body: "Có khách hàng đã quá hạn chăm sóc {{overdueMinutes}} phút. Vui lòng kiểm tra tiến độ xử lý."
+        requiredVariables:
+          - overdueMinutes
+        payload:
+          required:
+            - event
+            - leadId
+            - nextFollowUpAt
+
+  # CR06 | P1 | Event Trial BOOKED; HLV thực tế phụ trách, coachPerson hoặc assignment hợp lệ.
+  TRIAL_REGISTRATION_CREATED:
+    type: CRM
+    referenceType: TRIAL_REGISTRATION
+    recipientStrategy: PERSON
+    title: "Có học viên đăng ký tập thử"
+    body: "Lớp {{courseName}} của bạn có học viên đăng ký tập thử vào {{trialTimeLabel}}."
+    requiredVariables:
+      - courseName
+      - trialTimeLabel
+    payload:
+      required:
+        - event
+        - trialRegistrationId
+        - leadId
+        - classSessionId
+
+  # CR07 | P1 | Job trước 30 phút (đề xuất); Trial BOOKED, buổi còn hiệu lực; HLV phụ trách; một lần/booking/mốc.
+  TRIAL_SESSION_STARTING_SOON:
+    type: CRM
+    referenceType: TRIAL_REGISTRATION
+    recipientStrategy: PERSON
+    title: "Sắp đến buổi tập thử"
+    body: "Học viên tập thử sẽ tham gia lớp {{courseName}} lúc {{startTime}}. Vui lòng chuẩn bị."
+    requiredVariables:
+      - courseName
+      - startTime
+    payload:
+      required:
+        - event
+        - trialRegistrationId
+        - leadId
+        - classSessionId
+
+  # CR08 | P0/P1 | Event ATTENDED/NO_SHOW chính thức; CRM phụ trách. Không suy đoán NO_SHOW chỉ vì trễ giờ.
+  TRIAL_REGISTRATION_OUTCOME:
+    variants:
+      ATTENDED:
+        type: CRM
+        referenceType: TRIAL_REGISTRATION
+        recipientStrategy: USER
+        title: "Học viên đã đến tập thử"
+        body: "Khách hàng đã được ghi nhận tham gia buổi tập thử tại lớp {{courseName}}."
+        requiredVariables:
+          - courseName
+        payload:
+          required:
+            - event
+            - trialRegistrationId
+            - leadId
+            - classSessionId
+            - trialStatus
+      NO_SHOW:
+        type: CRM
+        referenceType: TRIAL_REGISTRATION
+        recipientStrategy: USER
+        title: "Học viên không đến tập thử"
+        body: "Khách hàng được ghi nhận không đến buổi tập thử tại lớp {{courseName}}. Vui lòng kiểm tra và liên hệ nếu cần."
+        requiredVariables:
+          - courseName
+        payload:
+          required:
+            - event
+            - trialRegistrationId
+            - leadId
+            - classSessionId
+            - trialStatus
+
+  # CR09 | P1 | Job: ATTENDED, sau buổi 30 phút, coachFeedback còn thiếu; HLV; nhắc mỗi 120 phút (đề xuất) đến khi có feedback/không còn yêu cầu.
+  TRIAL_FEEDBACK_REQUIRED:
+    type: CRM
+    referenceType: TRIAL_REGISTRATION
+    recipientStrategy: PERSON
+    title: "Chưa có phản hồi tập thử"
+    body: "Vui lòng cập nhật nhận xét về học viên vừa tham gia tập thử tại lớp {{courseName}}."
+    requiredVariables:
+      - courseName
+    payload:
+      required:
+        - event
+        - trialRegistrationId
+        - leadId
+        - classSessionId
+
+  # CR10 | P0 | Event đổi/hủy lịch thực tế; HLV cũ và mới (resolve Person sang User), CRM, quản lý nếu cần xử lý. RESCHEDULED là variant không phải TrialRegistrationStatus. Kiểm tra quyền cho người nhận cũ.
+  TRIAL_REGISTRATION_CHANGED:
+    variants:
+      RESCHEDULED:
+        type: CRM
+        referenceType: TRIAL_REGISTRATION
+        recipientStrategy: USER
+        title: "Lịch tập thử đã thay đổi"
+        body: "Lịch tập thử của khách hàng được chuyển từ {{oldTrialTimeLabel}} sang {{newTrialTimeLabel}}."
+        requiredVariables:
+          - oldTrialTimeLabel
+          - newTrialTimeLabel
+        payload:
+          required:
+            - event
+            - trialRegistrationId
+            - leadId
+            - classSessionId
+          optional:
+            - previousClassSessionId
+      CANCELLED:
+        type: CRM
+        referenceType: TRIAL_REGISTRATION
+        recipientStrategy: USER
+        title: "Lịch tập thử đã được hủy"
+        body: "Lịch tập thử của khách hàng vào {{trialTimeLabel}} đã được hủy. Vui lòng kiểm tra kế hoạch liên quan."
+        requiredVariables:
+          - trialTimeLabel
+        payload:
+          required:
+            - event
+            - trialRegistrationId
+            - leadId
+            - classSessionId
+          optional:
+            - previousClassSessionId

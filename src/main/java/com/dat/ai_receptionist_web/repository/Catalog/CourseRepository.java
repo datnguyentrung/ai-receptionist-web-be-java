@@ -36,4 +36,6 @@ public interface CourseRepository extends JpaRepository<Course, UUID> {
             @Param("threshold") LocalDate threshold
     );
 
+    List<Course> findAllByTenantIdAndStatus(UUID tenantId, CourseStatus status);
+
 }

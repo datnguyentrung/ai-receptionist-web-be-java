@@ -99,4 +99,25 @@ public interface UserPersonRepository extends JpaRepository<UserPerson, UUID> {
               and up.active = true
             """)
     List<UserPerson> findActiveByPersonIds(@Param("personIds") Set<UUID> personIds);
+
+    @EntityGraph(attributePaths = {"user", "person"})
+    @Query("""
+            select up
+            from UserPerson up
+            join TenantMembership tm
+              on tm.user = up.user
+             and tm.tenantId = :tenantId
+             and tm.status = com.dat.ai_receptionist_web.enums.Core.TenantMembershipStatus.ACTIVE
+            where up.tenantId = :tenantId
+              and up.person.tenantId = :tenantId
+              and up.person.personId in :personIds
+              and up.active = true
+              and up.user.status = com.dat.ai_receptionist_web.enums.Security.UserStatus.ACTIVE
+            """)
+    List<UserPerson> findActiveByPersonIdsAndTenantId(
+            @Param("personIds") Set<UUID> personIds,
+            @Param("tenantId") UUID tenantId
+    );
+
+    void deleteAllByUser_UserId(UUID userId);
 }

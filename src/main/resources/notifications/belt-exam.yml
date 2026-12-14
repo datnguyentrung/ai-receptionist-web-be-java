@@ -1,0 +1,219 @@
+# TaekLink – Định nghĩa Notification (đề xuất Final Proposal).
+# Ghi chú nghiệp vụ là comment, không phải thuộc tính YAML runtime.
+# USER/PERMISSION và Type/Reference mới cần được BE-Java đối chiếu và tích hợp.
+notifications:
+
+  # BE01 | P1 | Event khi đăng ký kỳ thi hợp lệ; HV/PH. Xác minh nghiệp vụ tạo BeltExam có thực sự là đăng ký.
+  BELT_EXAM_REGISTERED:
+    variants:
+      PROMOTION:
+        type: BELT_EXAM
+        referenceType: BELT_EXAM
+        recipientStrategy: PERSON
+        title: "Đã đăng ký thi nâng đai"
+        body: "{{studentName}} đã được đăng ký thi từ {{fromBeltLabel}} lên {{targetBeltLabel}}, ngày {{examDateLabel}}."
+        requiredVariables:
+          - studentName
+          - fromBeltLabel
+          - targetBeltLabel
+          - examDateLabel
+        payload:
+          required:
+            - event
+            - beltExamId
+            - personId
+          optional:
+            - examType
+      MOCK:
+        type: BELT_EXAM
+        referenceType: BELT_EXAM
+        recipientStrategy: PERSON
+        title: "Đã đăng ký thi thử"
+        body: "{{studentName}} đã được đăng ký thi thử ngày {{examDateLabel}}."
+        requiredVariables:
+          - studentName
+          - examDateLabel
+        payload:
+          required:
+            - event
+            - beltExamId
+            - personId
+          optional:
+            - examType
+
+  # BE02 | P1 | Job trước 7 và 1 ngày (đề xuất), chỉ bản ghi thi hợp lệ còn chờ diễn ra; HV/PH. Source mới có examDate, không suy đoán giờ/địa điểm thi.
+  BELT_EXAM_STARTING_SOON:
+    variants:
+      PROMOTION:
+        type: BELT_EXAM
+        referenceType: BELT_EXAM
+        recipientStrategy: PERSON
+        title: "Sắp đến ngày thi nâng đai"
+        body: "{{studentName}} có lịch thi nâng đai ngày {{examDateLabel}}. Vui lòng chuẩn bị."
+        requiredVariables:
+          - studentName
+          - examDateLabel
+        payload:
+          required:
+            - event
+            - beltExamId
+            - personId
+          optional:
+            - examType
+      MOCK:
+        type: BELT_EXAM
+        referenceType: BELT_EXAM
+        recipientStrategy: PERSON
+        title: "Sắp đến ngày thi thử"
+        body: "{{studentName}} có lịch thi thử ngày {{examDateLabel}}. Vui lòng chuẩn bị."
+        requiredVariables:
+          - studentName
+          - examDateLabel
+        payload:
+          required:
+            - event
+            - beltExamId
+            - personId
+          optional:
+            - examType
+
+  # BE03 | P0 | Event/Manual: chỉ khi quản lý có quyền công bố sau commit, từng học viên hoặc hàng loạt; không gửi PENDING hoặc lúc chỉ nhập kết quả. Nếu cập nhật đai cùng nghiệp vụ dùng WITH_BELT và không phát BE04. Không cập nhật đai từ MOCK. Cần metadata/phiên bản công bố nếu chưa có.
+  BELT_EXAM_RESULT_PUBLISHED:
+    variants:
+      MOCK_PASSED:
+        type: BELT_EXAM
+        referenceType: BELT_EXAM
+        recipientStrategy: PERSON
+        title: "Kết quả thi thử: Đạt"
+        body: "{{studentName}} đã đạt kết quả thi thử. Đây không phải kết quả nâng đai chính thức."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - beltExamId
+            - personId
+            - result
+            - examType
+          optional:
+            - publicationVersion
+      MOCK_FAILED:
+        type: BELT_EXAM
+        referenceType: BELT_EXAM
+        recipientStrategy: PERSON
+        title: "Kết quả thi thử: Chưa đạt"
+        body: "{{studentName}} chưa đạt kết quả thi thử. Vui lòng xem chi tiết để chuẩn bị cho lần thi tiếp theo."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - beltExamId
+            - personId
+            - result
+            - examType
+          optional:
+            - publicationVersion
+      MOCK_ABSENT:
+        type: BELT_EXAM
+        referenceType: BELT_EXAM
+        recipientStrategy: PERSON
+        title: "Kết quả thi thử: Vắng mặt"
+        body: "{{studentName}} được ghi nhận vắng mặt trong kỳ thi thử."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - beltExamId
+            - personId
+            - result
+            - examType
+          optional:
+            - publicationVersion
+      PROMOTION_PASSED:
+        type: BELT_EXAM
+        referenceType: BELT_EXAM
+        recipientStrategy: PERSON
+        title: "Kết quả thi nâng đai: Đạt"
+        body: "{{studentName}} đã đạt kỳ thi nâng đai chính thức."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - beltExamId
+            - personId
+            - result
+            - examType
+          optional:
+            - publicationVersion
+      PROMOTION_PASSED_WITH_BELT:
+        type: BELT_EXAM
+        referenceType: BELT_EXAM
+        recipientStrategy: PERSON
+        title: "Chúc mừng học viên nâng đai"
+        body: "{{studentName}} đã đạt kỳ thi nâng đai chính thức và được cập nhật cấp đai {{newBeltLabel}}."
+        requiredVariables:
+          - studentName
+          - newBeltLabel
+        payload:
+          required:
+            - event
+            - beltExamId
+            - personId
+            - result
+            - examType
+          optional:
+            - publicationVersion
+      PROMOTION_FAILED:
+        type: BELT_EXAM
+        referenceType: BELT_EXAM
+        recipientStrategy: PERSON
+        title: "Kết quả thi nâng đai: Chưa đạt"
+        body: "{{studentName}} chưa đạt kết quả thi nâng đai chính thức. Vui lòng xem chi tiết."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - beltExamId
+            - personId
+            - result
+            - examType
+          optional:
+            - publicationVersion
+      PROMOTION_ABSENT:
+        type: BELT_EXAM
+        referenceType: BELT_EXAM
+        recipientStrategy: PERSON
+        title: "Kết quả thi nâng đai: Vắng mặt"
+        body: "{{studentName}} được ghi nhận vắng mặt trong kỳ thi nâng đai chính thức."
+        requiredVariables:
+          - studentName
+        payload:
+          required:
+            - event
+            - beltExamId
+            - personId
+            - result
+            - examType
+          optional:
+            - publicationVersion
+
+  # BE04 | P1 | Event cập nhật cấp đai thực tế độc lập; HV/PH; không gửi cùng BE03 nếu cùng nghiệp vụ.
+  STUDENT_BELT_UPDATED:
+    type: BELT_EXAM
+    referenceType: PERSON_PROFILE
+    recipientStrategy: PERSON
+    title: "Cấp đai đã được cập nhật"
+    body: "Cấp đai hiện tại của {{studentName}} đã được cập nhật thành {{newBeltLabel}}."
+    requiredVariables:
+      - studentName
+      - newBeltLabel
+    payload:
+      required:
+        - event
+        - personId
+      optional:
+        - beltExamId

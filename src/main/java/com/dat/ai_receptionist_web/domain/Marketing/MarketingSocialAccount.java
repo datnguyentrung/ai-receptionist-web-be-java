@@ -78,6 +78,16 @@ public class MarketingSocialAccount extends TenantScopedEntity {
     @Builder.Default
     private boolean active = true;
 
+    @Column(name = "token_expires_at")
+    private LocalDateTime tokenExpiresAt;
+
+    @Column(name = "consecutive_sync_failures", nullable = false)
+    @Builder.Default
+    private int consecutiveSyncFailures = 0;
+
+    @Column(name = "last_sync_error_code", length = 80)
+    private String lastSyncErrorCode;
+
     /**
      * Thời điểm bản ghi được tạo.
      */

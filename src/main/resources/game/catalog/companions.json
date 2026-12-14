@@ -1,0 +1,210 @@
+{
+  "version": "6.0.0",
+  "commander": {
+    "gameplayId": "CH",
+    "visuals": [
+      {
+        "visualId": "P01",
+        "name": "Chỉ huy Nam",
+        "gender": "MALE",
+        "assetDir": "p01_commander_male"
+      },
+      {
+        "visualId": "P02",
+        "name": "Chỉ huy Nữ",
+        "gender": "FEMALE",
+        "assetDir": "p02_commander_female"
+      }
+    ],
+    "baseFormulas": {
+      "hp": "550 + 5 * max(20, e)",
+      "atk": "120 + 3 * max(20, s)",
+      "def": "30 + floor(0.6 * max(20, k))",
+      "spd": "35 + floor(0.5 * max(20, v))",
+      "critPct": "5 + 0.12 * max(20, t)",
+      "evadePct": "2 + 0.10 * max(20, f)"
+    },
+    "accountLevelCap": 50
+  },
+  "levelCapsByStage": [
+    {
+      "minStageCleared": 0,
+      "maxLevel": 3
+    },
+    {
+      "minStageCleared": 5,
+      "maxLevel": 6
+    },
+    {
+      "minStageCleared": 10,
+      "maxLevel": 10
+    },
+    {
+      "minStageCleared": 20,
+      "maxLevel": 15
+    },
+    {
+      "minStageCleared": 30,
+      "maxLevel": 20
+    }
+  ],
+  "companions": [
+    {
+      "id": "H01",
+      "name": "Minh Phong",
+      "rarity": "WHITE",
+      "role": "ATTACKER",
+      "baseHp": 520,
+      "atkWeight": 82,
+      "baseDef": 30,
+      "baseSpd": 65,
+      "unlockStage": 0,
+      "costG": 0,
+      "assetDir": "h01_minh_phong",
+      "passiveKey": "H01_BASIC_DMG_15",
+      "passiveDesc": "Đòn thường ×1,15; không áp lên thẻ."
+    },
+    {
+      "id": "H02",
+      "name": "Thiết Sơn",
+      "rarity": "WHITE",
+      "role": "GUARDIAN",
+      "baseHp": 850,
+      "atkWeight": 55,
+      "baseDef": 65,
+      "baseSpd": 30,
+      "unlockStage": 0,
+      "costG": 0,
+      "assetDir": "h02_thiet_son",
+      "passiveKey": "H02_FRONT_DR15_GUARD_LINK",
+      "passiveDesc": "Hàng trước giảm 15% sát thương; đòn thường gắn bảo vệ đồng minh HP% thấp nhất (1 hit, chuyển 30%)."
+    },
+    {
+      "id": "H03",
+      "name": "Thanh Vân",
+      "rarity": "WHITE",
+      "role": "SUPPORT",
+      "baseHp": 580,
+      "atkWeight": 60,
+      "baseDef": 40,
+      "baseSpd": 48,
+      "unlockStage": 0,
+      "costG": 0,
+      "assetDir": "h03_thanh_van",
+      "passiveKey": "H03_END_ROUND_HEAL_4",
+      "passiveDesc": "Cuối vòng hồi 4% HPmax cho đồng minh sống thấp HP%."
+    },
+    {
+      "id": "H04",
+      "name": "Lam Vũ",
+      "rarity": "GREEN",
+      "role": "SPEED",
+      "baseHp": 560,
+      "atkWeight": 88,
+      "baseDef": 35,
+      "baseSpd": 72,
+      "unlockStage": 5,
+      "costG": 1500,
+      "assetDir": "h04_lam_vu",
+      "passiveKey": "H04_BASIC_CRIT_12",
+      "passiveDesc": "Đòn thường +12 điểm % crit; không cộng trên thẻ."
+    },
+    {
+      "id": "H05",
+      "name": "Bạch Ngọc",
+      "rarity": "BLUE",
+      "role": "GUARDIAN",
+      "baseHp": 880,
+      "atkWeight": 60,
+      "baseDef": 68,
+      "baseSpd": 34,
+      "unlockStage": 5,
+      "costG": 2200,
+      "assetDir": "h05_bach_ngoc",
+      "passiveKey": "H05_ROUND_1_4_7_FRONT_SHIELD_8",
+      "passiveDesc": "Đầu vòng 1,4,7…: khiên 8% HPmax cho từng đồng minh hàng trước còn sống."
+    },
+    {
+      "id": "H06",
+      "name": "Hỏa Linh",
+      "rarity": "PURPLE",
+      "role": "FINISHER",
+      "baseHp": 610,
+      "atkWeight": 102,
+      "baseDef": 38,
+      "baseSpd": 55,
+      "unlockStage": 10,
+      "costG": 3200,
+      "assetDir": "h06_hoa_linh",
+      "passiveKey": "H06_BASIC_EXECUTE_35_DMG_20",
+      "passiveDesc": "Đòn thường +20% nếu đối thủ dưới 35% HP."
+    },
+    {
+      "id": "H07",
+      "name": "Mộc An",
+      "rarity": "PURPLE",
+      "role": "HEALER",
+      "baseHp": 670,
+      "atkWeight": 65,
+      "baseDef": 48,
+      "baseSpd": 45,
+      "unlockStage": 10,
+      "costG": 3200,
+      "assetDir": "h07_moc_an",
+      "passiveKey": "H07_CARD_HEAL_MULT_20",
+      "passiveDesc": "Hồi từ thẻ do mình dùng ×1,20, không tăng nội tại khác."
+    },
+    {
+      "id": "H08",
+      "name": "Lôi Khang",
+      "rarity": "ORANGE",
+      "role": "CONTROL",
+      "baseHp": 650,
+      "atkWeight": 96,
+      "baseDef": 42,
+      "baseSpd": 68,
+      "unlockStage": 15,
+      "costG": 4800,
+      "assetDir": "h08_loi_khang",
+      "passiveKey": "H08_BASIC_ATK_DOWN_8",
+      "passiveDesc": "Đòn thường gắn suy yếu ATK địch 8% đến cuối vòng (không SPD)."
+    },
+    {
+      "id": "H09",
+      "name": "Nguyệt Chi",
+      "rarity": "PINK",
+      "role": "SUPPORT",
+      "baseHp": 700,
+      "atkWeight": 76,
+      "baseDef": 50,
+      "baseSpd": 58,
+      "unlockStage": 15,
+      "costG": 5800,
+      "assetDir": "h09_nguyet_chi",
+      "passiveKey": "H09_ROUND_3_5_7_TEAM_SHIELD_5",
+      "passiveDesc": "Đầu vòng 3,5,7… khiên 5% HPmax mỗi đồng minh sống."
+    }
+  ],
+  "defaultFormation": [
+    {
+      "slot": 0,
+      "row": "FRONT",
+      "unitId": "H02"
+    },
+    {
+      "slot": 1,
+      "row": "FRONT",
+      "unitId": "CH"
+    },
+    {
+      "slot": 2,
+      "row": "BACK",
+      "unitId": "H01"
+    },
+    {
+      "slot": 3,
+      "row": "BACK",
+      "unitId": "H03"
+    }
+  ]
+}

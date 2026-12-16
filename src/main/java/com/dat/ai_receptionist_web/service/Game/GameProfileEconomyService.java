@@ -215,12 +215,16 @@ public class GameProfileEconomyService {
     @Transactional
     public GameWallet applyLedgerMutation(UUID studentId, String currency, int delta, String reason, String refId) {
         UUID tenantId = TenantContext.requireTenantId();
-        Optional<GameWalletLedger> existing = ledgerRepo.findByTenantIdAndStudentIdAndCurrencyAndReasonAndRefId(
-                tenantId, studentId, currency, reason, refId);
-        GameWallet wallet = walletRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseThrow();
-        if (existing.isPresent()) {
-            return wallet; // idempotent
-        }
+        GameWallet wallet = walletRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseGet(() -> {
+            GameWallet w = new GameWallet();
+            w.setId(UUID.randomUUID());
+            w.setTenantId(tenantId);
+            w.setStudentId(studentId);
+            w.setGoldG(500);
+            w.setAttendanceJ(0);
+            w.setCardFragments(0);
+            return walletRepo.save(w);
+        });
         int balanceAfter = switch (currency) {
             case "G" -> wallet.getGoldG() + delta;
             case "J" -> wallet.getAttendanceJ() + delta;
@@ -230,31 +234,42 @@ public class GameProfileEconomyService {
         if (balanceAfter < 0) {
             throw new IllegalStateException("INSUFFICIENT_" + currency);
         }
+        int inserted = ledgerRepo.insertIgnore(
+                UUID.randomUUID(),
+                tenantId,
+                studentId,
+                currency,
+                delta,
+                balanceAfter,
+                reason,
+                refId,
+                null,
+                Instant.now()
+        );
+        if (inserted == 0) {
+            return wallet; // idempotent replay via ON CONFLICT DO NOTHING
+        }
         switch (currency) {
             case "G" -> wallet.setGoldG(balanceAfter);
             case "J" -> wallet.setAttendanceJ(balanceAfter);
             case "FRAGMENTS" -> wallet.setCardFragments(balanceAfter);
         }
         wallet.setUpdatedAt(Instant.now());
-        walletRepo.save(wallet);
-
-        GameWalletLedger entry = new GameWalletLedger();
-        entry.setId(UUID.randomUUID());
-        entry.setTenantId(tenantId);
-        entry.setStudentId(studentId);
-        entry.setCurrency(currency);
-        entry.setDeltaAmount(delta);
-        entry.setBalanceAfter(balanceAfter);
-        entry.setReason(reason);
-        entry.setRefId(refId);
-        ledgerRepo.save(entry);
-        return wallet;
+        return walletRepo.save(wallet);
     }
 
     @Transactional
     public GameProfile grantAccountXp(UUID studentId, int deltaXp) {
         UUID tenantId = TenantContext.requireTenantId();
-        GameProfile profile = profileRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseThrow();
+        GameProfile profile = profileRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseGet(() -> {
+            GameProfile p = new GameProfile();
+            p.setId(UUID.randomUUID());
+            p.setTenantId(tenantId);
+            p.setStudentId(studentId);
+            p.setVisualId("P01");
+            p.setActiveCatalogVersion(catalog.getCatalogVersion());
+            return profileRepo.save(p);
+        });
         if (deltaXp <= 0) {
             return profile;
         }

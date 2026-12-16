@@ -21,5 +21,10 @@ public class GameMissionAssignment extends TenantScopedEntity {
     @Column(name = "quiz_attempts_used", nullable = false) private int quizAttemptsUsed = 0;
     @Column(name = "move_attempts_used", nullable = false) private int moveAttemptsUsed = 0;
     @Column(name = "catalog_version", nullable = false) private String catalogVersion = "6.0.0";
+    @Column(name = "business_date") private LocalDate businessDate;
+    @Column(name = "swap_used", nullable = false) private boolean swapUsed = false;
+    @Column(name = "standard_completed_count", nullable = false) private int standardCompletedCount = 0;
+    @Column(name = "milestones_claimed_json", nullable = false, columnDefinition = "TEXT") private String milestonesClaimedJson = "[]";
+    @Column(name = "daily_duration_used_sec", nullable = false) private int dailyDurationUsedSec = 0;
     @Version private int version;
 }

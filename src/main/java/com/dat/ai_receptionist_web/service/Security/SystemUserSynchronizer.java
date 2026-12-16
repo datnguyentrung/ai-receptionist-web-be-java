@@ -18,13 +18,13 @@ import com.dat.ai_receptionist_web.repository.Core.UserPersonRepository;
 import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import com.dat.ai_receptionist_web.util.PhoneNumberUtil;
 import com.dat.ai_receptionist_web.util.converter.NameConverter;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.util.*;
@@ -33,7 +33,6 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Component
-@RequiredArgsConstructor
 @Order(5)
 public class SystemUserSynchronizer implements ApplicationRunner {
     private final BootstrapUserProperties bootstrapUserProperties;
@@ -44,13 +43,53 @@ public class SystemUserSynchronizer implements ApplicationRunner {
     private final TenantMembershipRepository tenantMembershipRepository;
     private final UserService userService;
     private final UserRoleService userRoleService;
+    private final TransactionTemplate transactionTemplate;
+
+    public SystemUserSynchronizer(
+            BootstrapUserProperties bootstrapUserProperties,
+            UserRepository userRepository,
+            PersonRepository personRepository,
+            PositionRepository positionRepository,
+            UserPersonRepository userPersonRepository,
+            TenantMembershipRepository tenantMembershipRepository,
+            UserService userService,
+            UserRoleService userRoleService) {
+        this(bootstrapUserProperties, userRepository, personRepository, positionRepository,
+                userPersonRepository, tenantMembershipRepository, userService, userRoleService, null);
+    }
+
+    @Autowired
+    public SystemUserSynchronizer(
+            BootstrapUserProperties bootstrapUserProperties,
+            UserRepository userRepository,
+            PersonRepository personRepository,
+            PositionRepository positionRepository,
+            UserPersonRepository userPersonRepository,
+            TenantMembershipRepository tenantMembershipRepository,
+            UserService userService,
+            UserRoleService userRoleService,
+            TransactionTemplate transactionTemplate) {
+        this.bootstrapUserProperties = bootstrapUserProperties;
+        this.userRepository = userRepository;
+        this.personRepository = personRepository;
+        this.positionRepository = positionRepository;
+        this.userPersonRepository = userPersonRepository;
+        this.tenantMembershipRepository = tenantMembershipRepository;
+        this.userService = userService;
+        this.userRoleService = userRoleService;
+        this.transactionTemplate = transactionTemplate;
+    }
 
     @Override
-    @Transactional
     public void run(ApplicationArguments args) {
-        SyncResult result = TenantContext.runWithTenant(
-                TenantContext.DEFAULT_TENANT_ID,
-                () -> syncAll(bootstrapUserProperties.getUsers())
+        SyncResult result = Objects.requireNonNullElseGet(
+                TenantContext.runWithTenant(
+                        TenantContext.DEFAULT_TENANT_ID,
+                        () -> transactionTemplate != null
+                                ? transactionTemplate.execute(status -> syncAll(bootstrapUserProperties.getUsers()))
+                                : syncAll(bootstrapUserProperties.getUsers())
+                ),
+                () -> new SyncResult(0, 0, 0, 0, 0)
         );
 
         log.info(

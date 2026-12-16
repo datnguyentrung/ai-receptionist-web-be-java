@@ -53,9 +53,18 @@ public class TenantDataSourceConfig implements BeanPostProcessor {
                 return;
             }
             UUID tenantId = TenantContext.getTenantIdOrNull();
-            String value = tenantId != null ? tenantId.toString() : "";
-            try (PreparedStatement ps = connection.prepareStatement("SELECT set_config('app.tenant_id', ?, true)")) {
-                ps.setString(1, value);
+            UUID preauthUserId = TenantContext.getPreauthUserIdOrNull();
+            String preauthTokenHash = TenantContext.getPreauthTokenHashOrNull();
+            String preauthNextTokenHash = TenantContext.getPreauthNextTokenHashOrNull();
+            try (PreparedStatement ps = connection.prepareStatement(
+                    "SELECT set_config('app.tenant_id', ?, true), " +
+                            "set_config('app.preauth_user_id', ?, true), " +
+                            "set_config('app.preauth_token_hash', ?, true), " +
+                            "set_config('app.preauth_next_token_hash', ?, true)")) {
+                ps.setString(1, tenantId != null ? tenantId.toString() : "");
+                ps.setString(2, preauthUserId != null ? preauthUserId.toString() : "");
+                ps.setString(3, preauthTokenHash != null ? preauthTokenHash : "");
+                ps.setString(4, preauthNextTokenHash != null ? preauthNextTokenHash : "");
                 ps.execute();
             }
         }

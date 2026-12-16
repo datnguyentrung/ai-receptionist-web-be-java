@@ -28,7 +28,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -52,6 +54,8 @@ public class AuthSessionService {
     private AuthAccessStateCacheService authAccessStateCacheService;
     @Autowired(required = false)
     private com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine notificationEngine;
+    @Autowired(required = false)
+    private PlatformTransactionManager transactionManager;
 
     @Transactional(readOnly = true)
     public PageResponse<AuthSessionDTO.SimpleResponse> list(Pageable pageable) {
@@ -187,46 +191,61 @@ public class AuthSessionService {
         sessionRepository.findAllByUser_UserIdAndRevokedFalse(userId).forEach(this::revoke);
     }
 
-    @Transactional
     public TenantSwitchResult selectTenant(UUID userId, UUID sessionId, UUID targetTenantId) {
-        AuthSession session = sessionRepository.findById(sessionId)
-                .filter(value -> value.getUser().getUserId().equals(userId)
-                        && !value.isRevoked()
-                        && value.getExpiresAt().isAfter(LocalDateTime.now()))
-                .orElseThrow(() -> new ApiException(SecurityErrorCode.SESSION_NOT_ACTIVE));
+        Tenant tenant = executeWrite(() -> {
+            AuthSession session = sessionRepository.findById(sessionId)
+                    .filter(value -> value.getUser().getUserId().equals(userId)
+                            && !value.isRevoked()
+                            && value.getExpiresAt().isAfter(LocalDateTime.now()))
+                    .orElseThrow(() -> new ApiException(SecurityErrorCode.SESSION_NOT_ACTIVE));
 
-        Tenant tenant = tenantRepository.findById(targetTenantId)
-                .orElseThrow(() -> new ApiException(SecurityErrorCode.TENANT_NOT_FOUND));
-        if (tenant.getStatus() != TenantStatus.ACTIVE) {
-            throw new ApiException(SecurityErrorCode.TENANT_INACTIVE);
-        }
+            Tenant target = tenantRepository.findById(targetTenantId)
+                    .orElseThrow(() -> new ApiException(SecurityErrorCode.TENANT_NOT_FOUND));
+            if (target.getStatus() != TenantStatus.ACTIVE) {
+                throw new ApiException(SecurityErrorCode.TENANT_INACTIVE);
+            }
 
-        TenantMembership membership = tenantMembershipRepository.findByTenantIdAndUser_UserId(targetTenantId, userId)
-                .orElseThrow(() -> new ApiException(SecurityErrorCode.TENANT_ACCESS_DENIED));
-        if (membership.getStatus() != TenantMembershipStatus.ACTIVE) {
-            throw new ApiException(SecurityErrorCode.TENANT_MEMBERSHIP_REVOKED);
-        }
+            TenantMembership membership = tenantMembershipRepository.findByTenantIdAndUser_UserId(targetTenantId, userId)
+                    .orElseThrow(() -> new ApiException(SecurityErrorCode.TENANT_ACCESS_DENIED));
+            if (membership.getStatus() != TenantMembershipStatus.ACTIVE) {
+                throw new ApiException(SecurityErrorCode.TENANT_MEMBERSHIP_REVOKED);
+            }
 
-        session.setTenantId(targetTenantId);
+            session.setTenantId(targetTenantId);
+            return target;
+        });
 
         List<LoginRes.UserContextRes> availableContexts = TenantContext.runWithTenant(
                 targetTenantId,
-                () -> contexts(userId, targetTenantId));
+                () -> executeWrite(() -> {
+                    List<LoginRes.UserContextRes> ctxs = contexts(userId, targetTenantId);
+                    LoginRes.UserContextRes activeCtx = ctxs.size() == 1 ? ctxs.getFirst() : null;
+                    AuthSession session = sessionRepository.findById(sessionId)
+                            .orElseThrow(() -> new ApiException(SecurityErrorCode.SESSION_NOT_ACTIVE));
+                    if (activeCtx == null) {
+                        session.setActiveUserPerson(null);
+                    } else {
+                        UserPerson activeEntity = userPersonRepository
+                                .findByUserPersonIdAndTenantIdAndUser_UserIdAndActiveTrue(
+                                        activeCtx.userPersonId(), targetTenantId, userId)
+                                .orElse(null);
+                        session.setActiveUserPerson(activeEntity);
+                    }
+                    return ctxs;
+                }));
         LoginRes.UserContextRes activeContext = availableContexts.size() == 1 ? availableContexts.getFirst() : null;
-        if (activeContext == null) {
-            session.setActiveUserPerson(null);
-        } else {
-            UserPerson activeEntity = userPersonRepository
-                    .findByUserPersonIdAndTenantIdAndUser_UserIdAndActiveTrue(
-                            activeContext.userPersonId(), targetTenantId, userId)
-                    .orElse(null);
-            session.setActiveUserPerson(activeEntity);
-        }
 
         List<LoginRes.TenantRes> availableTenants = tenants(userId);
         LoginRes.TenantRes activeTenant = toTenantRes(tenant);
         evictSessionAfterCommit(sessionId, userId);
         return new TenantSwitchResult(activeTenant, availableTenants, activeContext, availableContexts);
+    }
+
+    private <T> T executeWrite(java.util.function.Supplier<T> action) {
+        if (transactionManager == null) {
+            return action.get();
+        }
+        return new TransactionTemplate(transactionManager).execute(status -> action.get());
     }
 
     @Transactional

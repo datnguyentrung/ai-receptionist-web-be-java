@@ -1,23 +1,23 @@
 package com.dat.ai_receptionist_web.service.Core;
 
 import com.dat.ai_receptionist_web.repository.Core.PositionRepository;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.dat.ai_receptionist_web.context.TenantContext;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /** Ensures system-owned business positions are restored after data resets. */
 @Slf4j
 @Component
 @Order(4)
-@RequiredArgsConstructor
 public class SystemPositionSynchronizer implements ApplicationRunner {
     static final UUID STUDENT_POSITION_ID = UUID.fromString("00000000-0000-0000-0000-000000090000");
     static final String STUDENT_CODE = "STUDENT";
@@ -43,13 +43,27 @@ public class SystemPositionSynchronizer implements ApplicationRunner {
     );
 
     private final PositionRepository positionRepository;
+    private final TransactionTemplate transactionTemplate;
+
+    public SystemPositionSynchronizer(PositionRepository positionRepository) {
+        this(positionRepository, null);
+    }
+
+    @Autowired
+    public SystemPositionSynchronizer(PositionRepository positionRepository, TransactionTemplate transactionTemplate) {
+        this.positionRepository = positionRepository;
+        this.transactionTemplate = transactionTemplate;
+    }
 
     @Override
-    @Transactional
     public void run(ApplicationArguments args) {
-        int createdCount = com.dat.ai_receptionist_web.context.TenantContext.runWithTenant(
-                com.dat.ai_receptionist_web.context.TenantContext.DEFAULT_TENANT_ID,
-                this::syncSystemPositions);
+        int createdCount = Objects.requireNonNullElse(
+                TenantContext.runWithTenant(
+                        TenantContext.DEFAULT_TENANT_ID,
+                        () -> transactionTemplate != null
+                                ? transactionTemplate.execute(status -> syncSystemPositions())
+                                : syncSystemPositions()),
+                0);
         log.info("System position sync completed: total={}, created={}", SYSTEM_POSITIONS.size(), createdCount);
     }
 

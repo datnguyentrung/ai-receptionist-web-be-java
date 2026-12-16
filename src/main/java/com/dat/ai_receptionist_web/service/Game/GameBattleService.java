@@ -10,6 +10,7 @@ import com.dat.ai_receptionist_web.service.Game.engine.HmacDeterministicRng;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,42 +27,37 @@ public class GameBattleService {
     private final GameCatalogService catalog;
     private final GameCombatEngine combatEngine;
     private final GameProfileEconomyService economyService;
-    private final GameProfileRepository profileRepo;
-    private final GameBattleRepository battleRepo;
-    private final GameBattleCommandReceiptRepository receiptRepo;
-    private final GameOwnedHeroRepository heroRepo;
-    private final GameOwnedCardRepository cardRepo;
-    private final GameOwnedEquipmentRepository equipRepo;
-    private final GameDeckRepository deckRepo;
-    private final GameFormationRepository formationRepo;
-    private final GameCommanderAxisScoreRepository axisRepo;
-    private final GameStageFirstClearRepository firstClearRepo;
+    private final GamePlayerRepository playerRepo;
+    private final GamePlayerStatsRepository statsRepo;
+    private final GameInventoryRepository inventoryRepo;
+    private final GamePlaySessionRepository sessionRepo;
+    private final GamePlayEventRepository eventRepo;
     private final ObjectMapper objectMapper;
 
     @Transactional
     public Map<String, Object> startBattle(UUID studentId, String mode, String targetId, String difficulty, String idempotencyKey) {
         UUID tenantId = TenantContext.requireTenantId();
-        List<GameBattle> active = battleRepo.findByTenantIdAndStudentIdAndStatusIn(tenantId, studentId, List.of("PLAN", "PAUSED"));
+        List<GamePlaySession> active = sessionRepo.findByTenantIdAndStudentIdAndSessionTypeAndStatusIn(
+                tenantId, studentId, GamePlaySession.TYPE_BATTLE, List.of("PLAN", "PAUSED"));
         if (!active.isEmpty()) {
-            GameBattle existing = active.getFirst();
-            return Map.of("battleId", existing.getId(), "snapshot", readSnapshot(existing.getSnapshotJson()), "reused", true);
+            GamePlaySession existing = active.getFirst();
+            return Map.of("battleId", existing.getId(), "snapshot", readBattleSnapshot(existing), "reused", true);
         }
 
-        GameProfile profile = profileRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseThrow();
+        GamePlayer player = playerRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseThrow();
         int stCost = "BOSS_EVENT".equals(mode) ? 0 : ("CAMPAIGN".equals(mode) && catalog.getStage(Integer.parseInt(targetId)).get("isChapterBoss").asBoolean() ? 20 : 10);
         if (!economyService.debitStamina(studentId, stCost)) {
             throw new IllegalStateException("INSUFFICIENT_ST");
         }
 
-        // Build combat units from Commander radar, equipment, companions, formation
-        List<CombatUnit> units = buildPlayerUnits(tenantId, studentId, profile);
+        List<CombatUnit> units = buildPlayerUnits(tenantId, studentId, player);
         CombatUnit enemy = buildEnemyUnit(mode, targetId, difficulty);
         units.add(enemy);
 
-        List<String> deckCards = resolveActiveDeckCards(tenantId, studentId, profile);
+        List<String> deckCards = resolveActiveDeckCards(player);
         Map<String, Integer> cardLevels = new HashMap<>();
-        for (GameOwnedCard oc : cardRepo.findByTenantIdAndStudentId(tenantId, studentId)) {
-            cardLevels.put(oc.getCardId(), oc.getLevel());
+        for (GameInventory oc : inventoryRepo.findByTenantIdAndStudentIdAndItemType(tenantId, studentId, GameInventory.TYPE_CARD)) {
+            cardLevels.put(oc.getItemCode(), oc.getLevel());
         }
 
         byte[] seed = new byte[16];
@@ -99,43 +95,48 @@ public class GameBattleService {
                 .build();
 
         EngineStepResult startRes = combatEngine.startRound(snap, rng);
+        BattleSnapshot startedSnap = startRes.getSnapshot();
 
-        GameBattle entity = new GameBattle();
-        entity.setId(battleId);
-        entity.setTenantId(tenantId);
-        entity.setStudentId(studentId);
-        entity.setMode(mode);
-        entity.setTargetId(targetId);
-        entity.setDifficulty(snap.getDifficulty());
-        entity.setStatus(startRes.getSnapshot().getPhase().name());
-        entity.setCurrentRound(startRes.getSnapshot().getRound());
-        entity.setStateVersion(startRes.getSnapshot().getStateVersion());
-        entity.setLastSeq(startRes.getSnapshot().getLastSeq());
-        entity.setRngSeedEnc(seedHex);
-        entity.setRngCursor(startRes.getSnapshot().getRngCursor());
-        entity.setCatalogVersion(catalog.getCatalogVersion());
-        entity.setStSpent(stCost);
-        entity.setSnapshotJson(writeSnapshot(startRes.getSnapshot()));
-        battleRepo.save(entity);
+        GamePlaySession session = new GamePlaySession();
+        session.setId(battleId);
+        session.setTenantId(tenantId);
+        session.setStudentId(studentId);
+        session.setSessionType(GamePlaySession.TYPE_BATTLE);
+        session.setMode(mode);
+        session.setTargetId(targetId);
+        session.setDifficulty(startedSnap.getDifficulty());
+        session.setCatalogVersion(catalog.getCatalogVersion());
+        session.setStatus(startedSnap.getPhase().name());
+        session.setStateVersion(startedSnap.getStateVersion());
+        session.setLastSeq(startedSnap.getLastSeq());
+        session.setStateJson(writeBattleState(startedSnap.getRound(), seedHex, startedSnap.getRngCursor(), startedSnap, null, stCost, "NONE"));
+        session.setStartedAt(Instant.now());
+        session.setUpdatedAt(Instant.now());
+        sessionRepo.save(session);
 
-        return Map.of("battleId", battleId, "snapshot", startRes.getSnapshot(), "events", startRes.getEvents());
+        return Map.of("battleId", battleId, "snapshot", startedSnap, "events", startRes.getEvents());
     }
 
     @Transactional
     public EngineStepResult handleCommand(UUID studentId, UUID battleId, UUID actionId, String commandType, int expectedVersion, Map<String, Object> payload) {
         UUID tenantId = TenantContext.requireTenantId();
-        GameBattle battle = battleRepo.findByIdAndTenantIdAndStudentId(battleId, tenantId, studentId).orElseThrow();
+        GamePlaySession session = sessionRepo.findByIdAndTenantIdAndStudentIdAndSessionType(
+                battleId, tenantId, studentId, GamePlaySession.TYPE_BATTLE).orElseThrow();
 
-        Optional<GameBattleCommandReceipt> dup = receiptRepo.findByBattleIdAndActionId(battleId, actionId);
+        Optional<GamePlayEvent> dup = eventRepo.findBySessionIdAndEventKindAndActionId(
+                battleId, GamePlayEvent.KIND_COMMAND_RECEIPT, actionId);
         if (dup.isPresent()) {
-            return EngineStepResult.builder().snapshot(readSnapshot(battle.getSnapshotJson())).events(List.of()).accepted(true).build();
+            return EngineStepResult.builder().snapshot(readBattleSnapshot(session)).events(List.of()).accepted(true).build();
         }
-        if (battle.getStateVersion() != expectedVersion && !"PAUSE".equals(commandType)) {
-            return EngineStepResult.builder().snapshot(readSnapshot(battle.getSnapshotJson())).events(List.of()).accepted(false).errorCode("STALE_VERSION").errorMessage("Version mismatch").build();
+        if (session.getStateVersion() != expectedVersion && !"PAUSE".equals(commandType)) {
+            return EngineStepResult.builder().snapshot(readBattleSnapshot(session)).events(List.of()).accepted(false).errorCode("STALE_VERSION").errorMessage("Version mismatch").build();
         }
 
-        BattleSnapshot snap = readSnapshot(battle.getSnapshotJson());
-        HmacDeterministicRng rng = HmacDeterministicRng.fromHexSeed(battle.getRngSeedEnc(), battle.getRngCursor());
+        ObjectNode state = readStateNode(session);
+        BattleSnapshot snap = readBattleSnapshotFromState(state);
+        String rngSeedEnc = state.path("rngSeedEnc").asText("");
+        long rngCursor = state.path("rngCursor").asLong(0L);
+        HmacDeterministicRng rng = HmacDeterministicRng.fromHexSeed(rngSeedEnc, rngCursor);
 
         EngineStepResult res = switch (commandType) {
             case "SELECT_CARD" -> combatEngine.selectCard(
@@ -163,73 +164,83 @@ public class GameBattleService {
 
         if (res.isAccepted()) {
             BattleSnapshot next = res.getSnapshot();
-            battle.setStatus(next.getPhase().name());
-            battle.setCurrentRound(next.getRound());
-            battle.setStateVersion(next.getStateVersion());
-            battle.setLastSeq(next.getLastSeq());
-            battle.setRngCursor(next.getRngCursor());
-            battle.setSnapshotJson(writeSnapshot(next));
-            battle.setUpdatedAt(Instant.now());
-
-            if (next.getPhase() == BattlePhase.TERMINAL && "NONE".equals(battle.getRewardStatus())) {
-                grantTerminalRewardsAtomic(tenantId, studentId, battle, next);
+            session.setStatus(next.getPhase().name());
+            session.setStateVersion(next.getStateVersion());
+            session.setLastSeq(next.getLastSeq());
+            if (next.getPhase() == BattlePhase.TERMINAL) {
+                session.setOutcome(next.getOutcome() != null ? next.getOutcome().name() : null);
+                session.setEndedAt(Instant.now());
             }
-            battleRepo.save(battle);
+            session.setUpdatedAt(Instant.now());
 
-            GameBattleCommandReceipt rec = new GameBattleCommandReceipt();
+            int stSpent = state.path("stSpent").asInt(0);
+            String rewardStatus = state.path("rewardStatus").asText("NONE");
+            String writerLeaseId = state.hasNonNull("writerLeaseId") ? state.get("writerLeaseId").asText() : null;
+
+            if (next.getPhase() == BattlePhase.TERMINAL && "NONE".equals(rewardStatus)) {
+                rewardStatus = grantTerminalRewardsAtomic(tenantId, studentId, session, stSpent, next);
+            }
+
+            session.setStateJson(writeBattleState(next.getRound(), rngSeedEnc, next.getRngCursor(), next, writerLeaseId, stSpent, rewardStatus));
+            sessionRepo.save(session);
+
+            GamePlayEvent rec = new GamePlayEvent();
             rec.setId(UUID.randomUUID());
             rec.setTenantId(tenantId);
-            rec.setBattleId(battleId);
+            rec.setSessionId(battleId);
+            rec.setStudentId(studentId);
+            rec.setEventKind(GamePlayEvent.KIND_COMMAND_RECEIPT);
             rec.setActionId(actionId);
-            rec.setCommandType(commandType);
+            rec.setEventType(commandType);
             rec.setAcceptedVersion(next.getStateVersion());
-            receiptRepo.save(rec);
+            rec.setPayloadJson("{}");
+            rec.setCreatedAt(Instant.now());
+            eventRepo.save(rec);
         }
         return res;
     }
 
-    private void grantTerminalRewardsAtomic(UUID tenantId, UUID studentId, GameBattle battle, BattleSnapshot snap) {
-        if (snap.getOutcome() == BattleOutcome.LOSS && battle.getStSpent() > 0) {
-            economyService.creditStaminaRefund(studentId, (int) Math.floor(battle.getStSpent() * 0.5));
-            battle.setRewardStatus("REFUNDED");
-            return;
+    private String grantTerminalRewardsAtomic(UUID tenantId, UUID studentId, GamePlaySession session, int stSpent, BattleSnapshot snap) {
+        if (snap.getOutcome() == BattleOutcome.LOSS && stSpent > 0) {
+            economyService.creditStaminaRefund(studentId, (int) Math.floor(stSpent * 0.5));
+            return "REFUNDED";
         }
-        if (snap.getOutcome() == BattleOutcome.WIN && "CAMPAIGN".equals(battle.getMode())) {
-            int stageNum = Integer.parseInt(battle.getTargetId());
+        if (snap.getOutcome() == BattleOutcome.WIN && "CAMPAIGN".equals(session.getMode())) {
+            int stageNum = Integer.parseInt(session.getTargetId());
             JsonNode stage = catalog.getStage(stageNum);
-            Optional<GameStageFirstClear> fc = firstClearRepo.findByTenantIdAndStudentIdAndStageNumber(tenantId, studentId, stageNum);
-            if (fc.isEmpty()) {
-                GameStageFirstClear newFc = new GameStageFirstClear();
-                newFc.setId(UUID.randomUUID());
-                newFc.setTenantId(tenantId);
-                newFc.setStudentId(studentId);
-                newFc.setStageNumber(stageNum);
-                newFc.setBestStandardStars("STANDARD".equals(snap.getDifficulty()) ? snap.getStars() : 0);
-                firstClearRepo.save(newFc);
+            GamePlayer player = playerRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseThrow();
+            Map<String, Integer> stageClears = readStageClears(player.getStageClears());
+            String stageKey = String.valueOf(stageNum);
+            Integer existingStars = stageClears.get(stageKey);
 
-                economyService.applyLedgerMutation(studentId, "G", stage.get("firstClearG").asInt(), "STAGE_FIRST_CLEAR", "S" + stageNum);
+            if (existingStars == null) {
+                stageClears.put(stageKey, "STANDARD".equals(snap.getDifficulty()) ? snap.getStars() : 0);
+                player.setStageClears(writeJson(stageClears));
+                player.setHighestStageCleared(Math.max(player.getHighestStageCleared(), stageNum));
+                player.setUpdatedAt(Instant.now());
+                playerRepo.save(player);
+
+                economyService.applyLedgerMutation(studentId, "G", stage.get("firstClearG").asInt(), "STAGE_FIRST_CLEAR", "S" + stageNum, session.getId());
                 int firstClearXp = stage != null && stage.has("firstClearXp") ? stage.get("firstClearXp").asInt(10) : 10;
-                GameProfile prof = economyService.grantAccountXp(studentId, firstClearXp);
-                prof.setHighestStageCleared(Math.max(prof.getHighestStageCleared(), stageNum));
-                profileRepo.save(prof);
-                battle.setRewardStatus("GRANTED");
+                economyService.grantAccountXp(studentId, firstClearXp);
+                return "GRANTED";
             } else {
-                if ("STANDARD".equals(snap.getDifficulty()) && snap.getStars() > fc.get().getBestStandardStars()) {
-                    fc.get().setBestStandardStars(snap.getStars());
-                    firstClearRepo.save(fc.get());
+                if ("STANDARD".equals(snap.getDifficulty()) && snap.getStars() > existingStars) {
+                    stageClears.put(stageKey, snap.getStars());
+                    player.setStageClears(writeJson(stageClears));
+                    player.setUpdatedAt(Instant.now());
+                    playerRepo.save(player);
                 }
                 int replayG = (int) Math.floor(stage.get("firstClearG").asInt() * 0.10);
-                economyService.applyLedgerMutation(studentId, "G", replayG, "STAGE_REPLAY", battle.getId().toString());
-                battle.setRewardStatus("GRANTED");
+                economyService.applyLedgerMutation(studentId, "G", replayG, "STAGE_REPLAY", session.getId().toString(), session.getId());
+                return "GRANTED";
             }
         }
+        return "NONE";
     }
 
-    private List<CombatUnit> buildPlayerUnits(UUID tenantId, UUID studentId, GameProfile profile) {
-        Map<String, Integer> scores = new HashMap<>();
-        for (GameCommanderAxisScore as : axisRepo.findByTenantIdAndStudentId(tenantId, studentId)) {
-            if (as.getConfirmedScoreB() != null) scores.put(as.getAxis(), as.getConfirmedScoreB());
-        }
+    private List<CombatUnit> buildPlayerUnits(UUID tenantId, UUID studentId, GamePlayer player) {
+        Map<String, Integer> scores = readConfirmedAxisScores(tenantId, studentId);
         int s = GameFormulaMath.effectiveScore(scores.get("STRENGTH"));
         int v = GameFormulaMath.effectiveScore(scores.get("SPEED"));
         int f = GameFormulaMath.effectiveScore(scores.get("FLEXIBILITY"));
@@ -246,27 +257,33 @@ public class GameBattleService {
 
         List<String> equippedSets = new ArrayList<>();
         long hpBonusCenti = 0, atkBonusCenti = 0, defBonusCenti = 0, spdBonusCenti = 0;
-        for (GameOwnedEquipment eq : equipRepo.findByTenantIdAndStudentIdAndEquippedSlotIsNotNull(tenantId, studentId)) {
-            JsonNode eqCat = catalog.getEquipment(eq.getEquipmentId());
+        for (GameInventory eq : inventoryRepo.findByTenantIdAndStudentIdAndItemType(tenantId, studentId, GameInventory.TYPE_EQUIPMENT)) {
+            if (eq.getEquippedSlot() == null || eq.getEquippedSlot().isBlank()) continue;
+            JsonNode eqCat = catalog.getEquipment(eq.getItemCode());
             if (eqCat == null) continue;
             equippedSets.add(eqCat.get("setId").asText());
             int wbp = eqCat.get("weightBp").asInt();
+            int rarityRank = eq.getRarityRank() != null ? eq.getRarityRank() : 1;
             switch (eqCat.get("statKey").asText()) {
-                case "HP" -> hpBonusCenti += GameFormulaMath.equipmentBonusCenti(cmdBaseHp * 100L, eq.getRarityRank(), eq.getLevel(), wbp);
-                case "ATK" -> atkBonusCenti += GameFormulaMath.equipmentBonusCenti(cmdBaseAtk, eq.getRarityRank(), eq.getLevel(), wbp);
-                case "DEF" -> defBonusCenti += GameFormulaMath.equipmentBonusCenti(cmdBaseDef, eq.getRarityRank(), eq.getLevel(), wbp);
-                case "SPD" -> spdBonusCenti += GameFormulaMath.equipmentBonusCenti(cmdBaseSpd, eq.getRarityRank(), eq.getLevel(), wbp);
+                case "HP" -> hpBonusCenti += GameFormulaMath.equipmentBonusCenti(cmdBaseHp * 100L, rarityRank, eq.getLevel(), wbp);
+                case "ATK" -> atkBonusCenti += GameFormulaMath.equipmentBonusCenti(cmdBaseAtk, rarityRank, eq.getLevel(), wbp);
+                case "DEF" -> defBonusCenti += GameFormulaMath.equipmentBonusCenti(cmdBaseDef, rarityRank, eq.getLevel(), wbp);
+                case "SPD" -> spdBonusCenti += GameFormulaMath.equipmentBonusCenti(cmdBaseSpd, rarityRank, eq.getLevel(), wbp);
             }
         }
         int cmdHp = (int) Math.floor((cmdBaseHp * 100L + hpBonusCenti) / 100.0);
 
         Map<String, Integer> heroLevels = new HashMap<>();
-        for (GameOwnedHero h : heroRepo.findByTenantIdAndStudentId(tenantId, studentId)) heroLevels.put(h.getHeroId(), h.getLevel());
+        for (GameInventory h : inventoryRepo.findByTenantIdAndStudentIdAndItemType(tenantId, studentId, GameInventory.TYPE_HERO)) {
+            heroLevels.put(h.getItemCode(), h.getLevel());
+        }
 
         List<CombatUnit> units = new ArrayList<>();
         try {
-            String slotsJson = formationRepo.findByTenantIdAndStudentId(tenantId, studentId).map(GameFormation::getSlotsJson)
-                    .orElse(objectMapper.writeValueAsString(catalog.getCompanionsCatalog().get("defaultFormation")));
+            String slotsJson = player.getFormation();
+            if (slotsJson == null || slotsJson.isBlank() || "[]".equals(slotsJson.trim())) {
+                slotsJson = objectMapper.writeValueAsString(catalog.getCompanionsCatalog().get("defaultFormation"));
+            }
             List<Map<String, Object>> slots = objectMapper.readValue(slotsJson, new TypeReference<>() {});
             for (Map<String, Object> sl : slots) {
                 int slot = ((Number) sl.get("slot")).intValue();
@@ -274,7 +291,7 @@ public class GameBattleService {
                 String uid = String.valueOf(sl.get("unitId"));
                 if ("CH".equals(uid)) {
                     units.add(CombatUnit.builder()
-                            .slot(slot).unitId("CH").visualId(profile.getVisualId()).name("Chỉ huy")
+                            .slot(slot).unitId("CH").visualId(player.getVisualId()).name("Chỉ huy")
                             .isPlayer(true).isCommander(true).row(row).hp(cmdHp).hpMax(cmdHp)
                             .baseAtkCenti(cmdBaseAtk + atkBonusCenti).baseDefCenti(cmdBaseDef + defBonusCenti).baseSpdCenti(cmdBaseSpd + spdBonusCenti)
                             .baseCritBp(cmdCrit).baseEvadeBp(cmdEvade).cardHealFactorBp(10000).alive(true).equippedSetIds(equippedSets)
@@ -300,6 +317,31 @@ public class GameBattleService {
             throw new IllegalStateException(e1);
         }
         return units;
+    }
+
+    private Map<String, Integer> readConfirmedAxisScores(UUID tenantId, UUID studentId) {
+        Map<String, Integer> scores = new HashMap<>();
+        Optional<GamePlayerStats> statsOpt = statsRepo.findByTenantIdAndStudentId(tenantId, studentId);
+        if (statsOpt.isEmpty() || statsOpt.get().getAxisScores() == null || statsOpt.get().getAxisScores().isBlank()) {
+            return scores;
+        }
+        try {
+            JsonNode root = objectMapper.readTree(statsOpt.get().getAxisScores());
+            if (root.isObject()) {
+                Iterator<Map.Entry<String, JsonNode>> fields = root.fields();
+                while (fields.hasNext()) {
+                    Map.Entry<String, JsonNode> entry = fields.next();
+                    JsonNode val = entry.getValue();
+                    if (val.isObject() && val.hasNonNull("confirmedScoreB")) {
+                        scores.put(entry.getKey(), val.get("confirmedScoreB").asInt());
+                    } else if (val.isNumber()) {
+                        scores.put(entry.getKey(), val.asInt());
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return scores;
     }
 
     private CombatUnit buildEnemyUnit(String mode, String targetId, String difficulty) {
@@ -330,11 +372,16 @@ public class GameBattleService {
         return catalog.getStage(Integer.parseInt(targetId)).get("aiPattern").asText();
     }
 
-    private List<String> resolveActiveDeckCards(UUID tenantId, UUID studentId, GameProfile profile) {
+    private List<String> resolveActiveDeckCards(GamePlayer player) {
         try {
-            List<GameDeck> decks = deckRepo.findByTenantIdAndStudentId(tenantId, studentId);
-            if (!decks.isEmpty()) {
-                return objectMapper.readValue(decks.getFirst().getCardIdsJson(), new TypeReference<>() {});
+            if (player.getDecks() != null && !player.getDecks().isBlank()) {
+                JsonNode decks = objectMapper.readTree(player.getDecks());
+                if (decks.isArray() && !decks.isEmpty()) {
+                    JsonNode first = decks.get(0);
+                    if (first.has("cardIds") && first.get("cardIds").isArray()) {
+                        return objectMapper.convertValue(first.get("cardIds"), new TypeReference<>() {});
+                    }
+                }
             }
         } catch (Exception ignored) {}
         List<String> starter = new ArrayList<>();
@@ -344,17 +391,84 @@ public class GameBattleService {
 
     public BattleSnapshot getSnapshot(UUID studentId, UUID battleId) {
         UUID tenantId = TenantContext.requireTenantId();
-        GameBattle b = battleRepo.findByIdAndTenantIdAndStudentId(battleId, tenantId, studentId).orElseThrow();
-        return readSnapshot(b.getSnapshotJson());
+        GamePlaySession session = sessionRepo.findByIdAndTenantIdAndStudentIdAndSessionType(
+                battleId, tenantId, studentId, GamePlaySession.TYPE_BATTLE).orElseThrow();
+        return readBattleSnapshot(session);
     }
 
-    private BattleSnapshot readSnapshot(String json) {
-        try { return objectMapper.readValue(json, BattleSnapshot.class); }
-        catch (Exception e) { throw new IllegalStateException(e); }
+    private ObjectNode readStateNode(GamePlaySession session) {
+        try {
+            JsonNode node = objectMapper.readTree(session.getStateJson() != null ? session.getStateJson() : "{}");
+            return node.isObject() ? (ObjectNode) node : objectMapper.createObjectNode();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
-    private String writeSnapshot(BattleSnapshot snap) {
-        try { return objectMapper.writeValueAsString(snap); }
-        catch (Exception e) { throw new IllegalStateException(e); }
+    private BattleSnapshot readBattleSnapshot(GamePlaySession session) {
+        return readBattleSnapshotFromState(readStateNode(session));
+    }
+
+    private BattleSnapshot readBattleSnapshotFromState(ObjectNode state) {
+        try {
+            JsonNode snapNode = state.get("snapshot");
+            return objectMapper.treeToValue(snapNode, BattleSnapshot.class);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private String writeBattleState(
+            int currentRound,
+            String rngSeedEnc,
+            long rngCursor,
+            BattleSnapshot snap,
+            String writerLeaseId,
+            int stSpent,
+            String rewardStatus
+    ) {
+        try {
+            ObjectNode node = objectMapper.createObjectNode();
+            node.put("currentRound", currentRound);
+            node.put("rngSeedEnc", rngSeedEnc);
+            node.put("rngCursor", rngCursor);
+            node.set("snapshot", objectMapper.valueToTree(snap));
+            if (writerLeaseId != null) node.put("writerLeaseId", writerLeaseId);
+            else node.putNull("writerLeaseId");
+            node.put("stSpent", stSpent);
+            node.put("rewardStatus", rewardStatus);
+            return objectMapper.writeValueAsString(node);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private Map<String, Integer> readStageClears(String json) {
+        Map<String, Integer> map = new LinkedHashMap<>();
+        if (json == null || json.isBlank()) return map;
+        try {
+            JsonNode root = objectMapper.readTree(json);
+            if (root.isObject()) {
+                Iterator<Map.Entry<String, JsonNode>> fields = root.fields();
+                while (fields.hasNext()) {
+                    Map.Entry<String, JsonNode> e = fields.next();
+                    if (e.getValue().isNumber()) {
+                        map.put(e.getKey(), e.getValue().asInt());
+                    } else if (e.getValue().isObject() && e.getValue().has("bestStandardStars")) {
+                        map.put(e.getKey(), e.getValue().get("bestStandardStars").asInt());
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return map;
+    }
+
+    private String writeJson(Object obj) {
+        try {
+            return objectMapper.writeValueAsString(obj);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

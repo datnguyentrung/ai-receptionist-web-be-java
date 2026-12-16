@@ -23,32 +23,32 @@ public class GameProfileEconomyService {
     private static final int STAMINA_REGEN_SEC = 360;
 
     private final GameCatalogService catalog;
-    private final GameProfileRepository profileRepo;
+    private final GamePlayerRepository playerRepo;
+    private final GamePlayerStatsRepository statsRepo;
     private final GameWalletRepository walletRepo;
-    private final GameWalletLedgerRepository ledgerRepo;
-    private final GameStaminaStateRepository staminaRepo;
+    private final GameInventoryRepository inventoryRepo;
+    private final GameRewardLedgerRepository ledgerRepo;
     private final GameParentPolicyRepository policyRepo;
-    private final GameOwnedHeroRepository heroRepo;
-    private final GameOwnedCardRepository cardRepo;
-    private final GameOwnedEquipmentRepository equipRepo;
-    private final GameDeckRepository deckRepo;
-    private final GameFormationRepository formationRepo;
     private final ObjectMapper objectMapper;
 
     @Transactional
-    public Map<String, Object> bootstrapOrGetProfile(UUID studentId, String visualId) {
-        UUID tenantId = TenantContext.requireTenantId();
-        GameProfile profile = profileRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseGet(() -> {
-            GameProfile p = new GameProfile();
+    public GamePlayer getOrCreatePlayer(UUID tenantId, UUID studentId, String visualId) {
+        return playerRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseGet(() -> {
+            GamePlayer p = new GamePlayer();
             p.setId(UUID.randomUUID());
             p.setTenantId(tenantId);
             p.setStudentId(studentId);
             p.setVisualId("P02".equals(visualId) ? "P02" : "P01");
             p.setActiveCatalogVersion(catalog.getCatalogVersion());
-            return profileRepo.save(p);
+            p.setDecks(buildStarterDecksJson(p));
+            p.setFormation(buildDefaultFormationJson());
+            return playerRepo.save(p);
         });
+    }
 
-        GameWallet wallet = walletRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseGet(() -> {
+    @Transactional
+    public GameWallet getOrCreateWallet(UUID tenantId, UUID studentId) {
+        return walletRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseGet(() -> {
             GameWallet w = new GameWallet();
             w.setId(UUID.randomUUID());
             w.setTenantId(tenantId);
@@ -56,22 +56,26 @@ public class GameProfileEconomyService {
             w.setGoldG(500);
             w.setAttendanceJ(0);
             w.setCardFragments(0);
+            w.setSavedStamina(STAMINA_CAP);
+            w.setAnchorEpochSec(Instant.now().getEpochSecond());
             return walletRepo.save(w);
         });
+    }
 
-        GameStaminaState stamina = staminaRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseGet(() -> {
-            GameStaminaState s = new GameStaminaState();
-            s.setId(UUID.randomUUID());
-            s.setTenantId(tenantId);
-            s.setStudentId(studentId);
-            s.setSavedStamina(STAMINA_CAP);
-            s.setAnchorEpochSec(Instant.now().getEpochSecond());
-            return staminaRepo.save(s);
-        });
-        int currentSt = recomputeLazyStamina(stamina, Instant.now().getEpochSecond());
-        staminaRepo.save(stamina);
+    @Transactional
+    public Map<String, Object> bootstrapOrGetProfile(UUID studentId, String visualId) {
+        UUID tenantId = TenantContext.requireTenantId();
+        GamePlayer player = getOrCreatePlayer(tenantId, studentId, visualId);
+        GameWallet wallet = getOrCreateWallet(tenantId, studentId);
 
-        policyRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseGet(() -> {
+        int prevSt = wallet.getSavedStamina();
+        long prevAnchor = wallet.getAnchorEpochSec();
+        int currentSt = recomputeLazyStamina(wallet, Instant.now().getEpochSecond());
+        if (currentSt != prevSt || (prevSt < STAMINA_CAP && wallet.getAnchorEpochSec() != prevAnchor)) {
+            walletRepo.save(wallet);
+        }
+
+        GameParentPolicy policy = policyRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseGet(() -> {
             GameParentPolicy pol = new GameParentPolicy();
             pol.setId(UUID.randomUUID());
             pol.setTenantId(tenantId);
@@ -79,98 +83,83 @@ public class GameProfileEconomyService {
             return policyRepo.save(pol);
         });
 
-        if (heroRepo.findByTenantIdAndStudentId(tenantId, studentId).isEmpty()) {
-            for (String hid : List.of("H01", "H02", "H03")) {
-                GameOwnedHero h = new GameOwnedHero();
-                h.setId(UUID.randomUUID());
-                h.setTenantId(tenantId);
-                h.setStudentId(studentId);
-                h.setHeroId(hid);
-                heroRepo.save(h);
-            }
-        }
-        if (cardRepo.findByTenantIdAndStudentId(tenantId, studentId).isEmpty()) {
-            for (int i = 1; i <= 12; i++) {
-                GameOwnedCard c = new GameOwnedCard();
-                c.setId(UUID.randomUUID());
-                c.setTenantId(tenantId);
-                c.setStudentId(studentId);
-                c.setCardId(String.format("C%02d", i));
-                cardRepo.save(c);
-            }
-        }
-        if (deckRepo.findByTenantIdAndStudentId(tenantId, studentId).isEmpty()) {
-            try {
-                List<String> starter = new ArrayList<>();
-                for (int i = 1; i <= 12; i++) starter.add(String.format("C%02d", i));
-                GameDeck d = new GameDeck();
-                d.setId(UUID.randomUUID());
-                d.setTenantId(tenantId);
-                d.setStudentId(studentId);
-                d.setPresetIndex(1);
-                d.setName("Tân thủ");
-                d.setCardIdsJson(objectMapper.writeValueAsString(starter));
-                deckRepo.save(d);
-                profile.setActiveDeckId(d.getId());
-                profileRepo.save(profile);
-            } catch (Exception e) {
-                throw new IllegalStateException(e);
-            }
-        }
-        if (formationRepo.findByTenantIdAndStudentId(tenantId, studentId).isEmpty()) {
-            try {
-                GameFormation f = new GameFormation();
-                f.setId(UUID.randomUUID());
-                f.setTenantId(tenantId);
-                f.setStudentId(studentId);
-                f.setSlotsJson(objectMapper.writeValueAsString(catalog.getCompanionsCatalog().get("defaultFormation")));
-                formationRepo.save(f);
-            } catch (Exception e) {
-                throw new IllegalStateException(e);
-            }
-        }
+        ensureStarterInventory(tenantId, studentId);
+
+        GamePlayerStats stats = statsRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseGet(() -> {
+            GamePlayerStats s = new GamePlayerStats();
+            s.setId(UUID.randomUUID());
+            s.setTenantId(tenantId);
+            s.setStudentId(studentId);
+            return statsRepo.save(s);
+        });
 
         Map<String, Object> res = new LinkedHashMap<>();
-        res.put("profile", profile);
+        res.put("profile", player);
+        res.put("player", player);
         res.put("wallet", wallet);
         res.put("stamina", currentSt);
-        res.put("staminaAnchorEpochSec", stamina.getAnchorEpochSec());
+        res.put("staminaAnchorEpochSec", wallet.getAnchorEpochSec());
+        res.put("stats", stats);
+        res.put("parentPolicy", policy);
+        res.put("catalogVersion", catalog.getCatalogVersion());
+        res.put("catalogHash", catalog.getCatalogHash());
         return res;
     }
 
-    public int recomputeLazyStamina(GameStaminaState st, long nowEpochSec) {
-        if (st.getSavedStamina() >= STAMINA_CAP) {
-            st.setSavedStamina(STAMINA_CAP);
-            st.setAnchorEpochSec(nowEpochSec);
+    @Transactional(readOnly = true)
+    public List<GameInventory> getInventory(UUID studentId, String itemType) {
+        UUID tenantId = TenantContext.requireTenantId();
+        if (itemType != null && !itemType.isBlank()) {
+            return inventoryRepo.findByTenantIdAndStudentIdAndItemType(
+                    tenantId, studentId, itemType.trim().toUpperCase(Locale.ROOT));
+        }
+        return inventoryRepo.findByTenantIdAndStudentId(tenantId, studentId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<GameRewardLedger> getRecentLedger(UUID studentId, String entryType) {
+        UUID tenantId = TenantContext.requireTenantId();
+        if (entryType != null && !entryType.isBlank()) {
+            return ledgerRepo.findTop20ByTenantIdAndStudentIdAndEntryTypeOrderByCreatedAtDesc(
+                    tenantId, studentId, entryType.trim().toUpperCase(Locale.ROOT));
+        }
+        return ledgerRepo.findTop20ByTenantIdAndStudentIdOrderByCreatedAtDesc(tenantId, studentId);
+    }
+
+    public int recomputeLazyStamina(GameWallet wallet, long nowEpochSec) {
+        if (wallet.getSavedStamina() >= STAMINA_CAP) {
+            wallet.setSavedStamina(STAMINA_CAP);
+            wallet.setAnchorEpochSec(nowEpochSec);
             return STAMINA_CAP;
         }
-        long elapsed = Math.max(0, nowEpochSec - st.getAnchorEpochSec());
+        long elapsed = Math.max(0, nowEpochSec - wallet.getAnchorEpochSec());
         int gained = (int) (elapsed / STAMINA_REGEN_SEC);
         if (gained > 0) {
-            int next = Math.min(STAMINA_CAP, st.getSavedStamina() + gained);
-            st.setSavedStamina(next);
+            int next = Math.min(STAMINA_CAP, wallet.getSavedStamina() + gained);
+            wallet.setSavedStamina(next);
             if (next >= STAMINA_CAP) {
-                st.setAnchorEpochSec(nowEpochSec);
+                wallet.setAnchorEpochSec(nowEpochSec);
             } else {
-                st.setAnchorEpochSec(st.getAnchorEpochSec() + (long) gained * STAMINA_REGEN_SEC);
+                wallet.setAnchorEpochSec(wallet.getAnchorEpochSec() + (long) gained * STAMINA_REGEN_SEC);
             }
         }
-        return st.getSavedStamina();
+        return wallet.getSavedStamina();
     }
 
     @Transactional
     public boolean debitStamina(UUID studentId, int cost) {
         if (cost <= 0) return true;
         UUID tenantId = TenantContext.requireTenantId();
-        GameStaminaState st = staminaRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseThrow();
+        GameWallet wallet = walletRepo.findByTenantIdAndStudentIdForUpdate(tenantId, studentId).orElseThrow();
         long now = Instant.now().getEpochSecond();
-        int cur = recomputeLazyStamina(st, now);
+        int cur = recomputeLazyStamina(wallet, now);
         if (cur < cost) return false;
         if (cur == STAMINA_CAP) {
-            st.setAnchorEpochSec(now);
+            wallet.setAnchorEpochSec(now);
         }
-        st.setSavedStamina(cur - cost);
-        staminaRepo.save(st);
+        wallet.setSavedStamina(cur - cost);
+        wallet.setUpdatedAt(Instant.now());
+        walletRepo.save(wallet);
         return true;
     }
 
@@ -178,53 +167,51 @@ public class GameProfileEconomyService {
     public int creditStaminaRefund(UUID studentId, int amount) {
         if (amount <= 0) return 0;
         UUID tenantId = TenantContext.requireTenantId();
-        GameStaminaState st = staminaRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseThrow();
+        GameWallet wallet = walletRepo.findByTenantIdAndStudentIdForUpdate(tenantId, studentId).orElseThrow();
         long now = Instant.now().getEpochSecond();
-        int cur = recomputeLazyStamina(st, now);
+        int cur = recomputeLazyStamina(wallet, now);
         int next = Math.min(STAMINA_CAP, cur + amount);
-        st.setSavedStamina(next);
-        if (next >= STAMINA_CAP) st.setAnchorEpochSec(now);
-        staminaRepo.save(st);
+        wallet.setSavedStamina(next);
+        if (next >= STAMINA_CAP) wallet.setAnchorEpochSec(now);
+        wallet.setUpdatedAt(Instant.now());
+        walletRepo.save(wallet);
         return next - cur;
     }
 
     @Transactional
     public int useStaminaPotion(UUID studentId, int potionAmount) {
         UUID tenantId = TenantContext.requireTenantId();
-        GameStaminaState st = staminaRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseThrow();
+        GameWallet wallet = walletRepo.findByTenantIdAndStudentIdForUpdate(tenantId, studentId).orElseThrow();
         LocalDate today = LocalDate.now(VN_ZONE);
-        if (!today.equals(st.getDailyPotionDate())) {
-            st.setDailyPotionDate(today);
-            st.setDailyPotionCount(0);
+        if (!today.equals(wallet.getDailyPotionDate())) {
+            wallet.setDailyPotionDate(today);
+            wallet.setDailyPotionCount(0);
         }
-        if (st.getDailyPotionCount() >= 2) {
+        if (wallet.getDailyPotionCount() >= 2) {
             throw new IllegalStateException("POTION_DAILY_CAP_REACHED");
         }
         long now = Instant.now().getEpochSecond();
-        int cur = recomputeLazyStamina(st, now);
+        int cur = recomputeLazyStamina(wallet, now);
         if (cur + potionAmount > STAMINA_CAP) {
             throw new IllegalStateException("STAMINA_OVERFLOW_REJECTED");
         }
-        st.setSavedStamina(cur + potionAmount);
-        st.setDailyPotionCount(st.getDailyPotionCount() + 1);
-        if (st.getSavedStamina() >= STAMINA_CAP) st.setAnchorEpochSec(now);
-        staminaRepo.save(st);
-        return st.getSavedStamina();
+        wallet.setSavedStamina(cur + potionAmount);
+        wallet.setDailyPotionCount(wallet.getDailyPotionCount() + 1);
+        if (wallet.getSavedStamina() >= STAMINA_CAP) wallet.setAnchorEpochSec(now);
+        wallet.setUpdatedAt(Instant.now());
+        walletRepo.save(wallet);
+        return wallet.getSavedStamina();
     }
 
     @Transactional
     public GameWallet applyLedgerMutation(UUID studentId, String currency, int delta, String reason, String refId) {
+        return applyLedgerMutation(studentId, currency, delta, reason, refId, null);
+    }
+
+    @Transactional
+    public GameWallet applyLedgerMutation(UUID studentId, String currency, int delta, String reason, String refId, UUID sessionId) {
         UUID tenantId = TenantContext.requireTenantId();
-        GameWallet wallet = walletRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseGet(() -> {
-            GameWallet w = new GameWallet();
-            w.setId(UUID.randomUUID());
-            w.setTenantId(tenantId);
-            w.setStudentId(studentId);
-            w.setGoldG(500);
-            w.setAttendanceJ(0);
-            w.setCardFragments(0);
-            return walletRepo.save(w);
-        });
+        GameWallet wallet = getOrCreateWallet(tenantId, studentId);
         int balanceAfter = switch (currency) {
             case "G" -> wallet.getGoldG() + delta;
             case "J" -> wallet.getAttendanceJ() + delta;
@@ -234,16 +221,21 @@ public class GameProfileEconomyService {
         if (balanceAfter < 0) {
             throw new IllegalStateException("INSUFFICIENT_" + currency);
         }
+        String operationKey = "WALLET:" + reason + ":" + (refId != null ? refId : UUID.randomUUID()) + ":" + currency;
         int inserted = ledgerRepo.insertIgnore(
                 UUID.randomUUID(),
                 tenantId,
                 studentId,
+                GameRewardLedger.ENTRY_WALLET_TX,
+                operationKey,
                 currency,
                 delta,
                 balanceAfter,
+                0,
                 reason,
                 refId,
-                null,
+                sessionId,
+                "{}",
                 Instant.now()
         );
         if (inserted == 0) {
@@ -258,36 +250,102 @@ public class GameProfileEconomyService {
         return walletRepo.save(wallet);
     }
 
+    public record RewardClaimItem(String claimKey, String rewardType, int coins, int exp) {}
+    public record BatchRewardResult(int awardedCoins, int awardedExp, boolean anyAwarded) {}
+
     @Transactional
-    public GameProfile grantAccountXp(UUID studentId, int deltaXp) {
-        UUID tenantId = TenantContext.requireTenantId();
-        GameProfile profile = profileRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseGet(() -> {
-            GameProfile p = new GameProfile();
-            p.setId(UUID.randomUUID());
-            p.setTenantId(tenantId);
-            p.setStudentId(studentId);
-            p.setVisualId("P01");
-            p.setActiveCatalogVersion(catalog.getCatalogVersion());
-            return profileRepo.save(p);
-        });
-        if (deltaXp <= 0) {
-            return profile;
+    public BatchRewardResult applyRewardClaimsBatch(
+            UUID tenantId,
+            UUID studentId,
+            GamePlayer player,
+            GameWallet wallet,
+            UUID sessionId,
+            List<RewardClaimItem> items,
+            boolean savePlayer
+    ) {
+        if (items == null || items.isEmpty()) {
+            return new BatchRewardResult(0, 0, false);
         }
-        int nextXp = profile.getAccountXp() + deltaXp;
-        profile.setAccountXp(nextXp);
-        profile.setAccountLevel(GameAccountProgression.levelForTotalXp(nextXp));
-        profile.setUpdatedAt(Instant.now());
-        return profileRepo.save(profile);
+        List<String> keys = items.stream().map(RewardClaimItem::claimKey).distinct().toList();
+        Set<String> existingKeys = new HashSet<>(ledgerRepo.findExistingOperationKeys(tenantId, studentId, keys));
+
+        int runningGold = wallet.getGoldG();
+        int totalCoins = 0;
+        int totalExp = 0;
+        boolean anyAwarded = false;
+        Instant now = Instant.now();
+
+        for (RewardClaimItem item : items) {
+            if (item == null || existingKeys.contains(item.claimKey())) {
+                continue;
+            }
+            existingKeys.add(item.claimKey());
+            int nextBalance = runningGold + item.coins();
+            int inserted = ledgerRepo.insertIgnore(
+                    UUID.randomUUID(),
+                    tenantId,
+                    studentId,
+                    GameRewardLedger.ENTRY_REWARD_CLAIM,
+                    item.claimKey(),
+                    "G",
+                    item.coins(),
+                    nextBalance,
+                    item.exp(),
+                    item.rewardType(),
+                    item.claimKey(),
+                    sessionId,
+                    "{}",
+                    now
+            );
+            if (inserted > 0) {
+                anyAwarded = true;
+                runningGold = nextBalance;
+                totalCoins += item.coins();
+                totalExp += item.exp();
+            }
+        }
+
+        if (totalCoins > 0) {
+            wallet.setGoldG(runningGold);
+            wallet.setUpdatedAt(now);
+            walletRepo.save(wallet);
+        }
+        if (totalExp > 0) {
+            int nextXp = player.getAccountXp() + totalExp;
+            player.setAccountXp(nextXp);
+            player.setAccountLevel(GameAccountProgression.levelForTotalXp(nextXp));
+            player.setUpdatedAt(now);
+            if (savePlayer) {
+                playerRepo.save(player);
+            }
+        }
+        return new BatchRewardResult(totalCoins, totalExp, anyAwarded);
     }
 
     @Transactional
-    public GameOwnedHero upgradeHero(UUID studentId, String heroId, String idempotencyKey) {
+    public GamePlayer grantAccountXp(UUID studentId, int deltaXp) {
         UUID tenantId = TenantContext.requireTenantId();
-        GameProfile profile = profileRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseThrow();
-        GameOwnedHero hero = heroRepo.findByTenantIdAndStudentIdAndHeroId(tenantId, studentId, heroId).orElseThrow();
+        GamePlayer player = getOrCreatePlayer(tenantId, studentId, "P01");
+        if (deltaXp <= 0) {
+            return player;
+        }
+        int nextXp = player.getAccountXp() + deltaXp;
+        player.setAccountXp(nextXp);
+        player.setAccountLevel(GameAccountProgression.levelForTotalXp(nextXp));
+        player.setUpdatedAt(Instant.now());
+        return playerRepo.save(player);
+    }
+
+    @Transactional
+    public GameInventory upgradeHero(UUID studentId, String heroId, String idempotencyKey) {
+        UUID tenantId = TenantContext.requireTenantId();
+        GamePlayer player = playerRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseThrow();
+        GameInventory hero = inventoryRepo
+                .findByTenantIdAndStudentIdAndItemTypeAndItemCode(tenantId, studentId, GameInventory.TYPE_HERO, heroId)
+                .orElseThrow();
         int cap = 3;
         for (JsonNode tier : catalog.getCompanionsCatalog().get("levelCapsByStage")) {
-            if (profile.getHighestStageCleared() >= tier.get("minStageCleared").asInt()) {
+            if (player.getHighestStageCleared() >= tier.get("minStageCleared").asInt()) {
                 cap = tier.get("maxLevel").asInt();
             }
         }
@@ -295,33 +353,97 @@ public class GameProfileEconomyService {
         int costG = GameFormulaMath.companionUpgradeCostG(hero.getLevel());
         applyLedgerMutation(studentId, "G", -costG, "HERO_UPGRADE_" + heroId, idempotencyKey);
         hero.setLevel(hero.getLevel() + 1);
-        return heroRepo.save(hero);
+        hero.setUpdatedAt(Instant.now());
+        return inventoryRepo.save(hero);
     }
 
     @Transactional
-    public GameOwnedEquipment upgradeEquipment(UUID studentId, String equipId, String idempotencyKey) {
+    public GameInventory upgradeEquipment(UUID studentId, String equipId, String idempotencyKey) {
         UUID tenantId = TenantContext.requireTenantId();
-        GameOwnedEquipment eq = equipRepo.findByTenantIdAndStudentIdAndEquipmentId(tenantId, studentId, equipId).orElseThrow();
+        GameInventory eq = inventoryRepo
+                .findByTenantIdAndStudentIdAndItemTypeAndItemCode(tenantId, studentId, GameInventory.TYPE_EQUIPMENT, equipId)
+                .orElseThrow();
         if (eq.getLevel() >= 10) throw new IllegalStateException("EQUIP_BREAKTHROUGH_REQUIRED");
-        int costG = GameFormulaMath.equipmentUpgradeCostG(eq.getLevel(), eq.getRarityRank());
+        int rarity = eq.getRarityRank() != null ? eq.getRarityRank() : 1;
+        int costG = GameFormulaMath.equipmentUpgradeCostG(eq.getLevel(), rarity);
         applyLedgerMutation(studentId, "G", -costG, "EQUIP_UPGRADE_" + equipId, idempotencyKey);
         eq.setLevel(eq.getLevel() + 1);
-        return equipRepo.save(eq);
+        eq.setUpdatedAt(Instant.now());
+        return inventoryRepo.save(eq);
     }
 
     @Transactional
-    public GameOwnedEquipment breakthroughEquipment(UUID studentId, String equipId, String idempotencyKey) {
+    public GameInventory breakthroughEquipment(UUID studentId, String equipId, String idempotencyKey) {
         UUID tenantId = TenantContext.requireTenantId();
-        GameOwnedEquipment eq = equipRepo.findByTenantIdAndStudentIdAndEquipmentId(tenantId, studentId, equipId).orElseThrow();
-        if (eq.getLevel() != 10 || eq.getRarityRank() >= 7) {
+        GameInventory eq = inventoryRepo
+                .findByTenantIdAndStudentIdAndItemTypeAndItemCode(tenantId, studentId, GameInventory.TYPE_EQUIPMENT, equipId)
+                .orElseThrow();
+        int rarity = eq.getRarityRank() != null ? eq.getRarityRank() : 1;
+        if (eq.getLevel() != 10 || rarity >= 7) {
             throw new IllegalStateException("EQUIP_BREAKTHROUGH_INVALID");
         }
-        int costG = GameFormulaMath.equipmentBreakthroughCostG(eq.getRarityRank());
-        int costJ = GameFormulaMath.equipmentBreakthroughCostJ(eq.getRarityRank());
+        int costG = GameFormulaMath.equipmentBreakthroughCostG(rarity);
+        int costJ = GameFormulaMath.equipmentBreakthroughCostJ(rarity);
         applyLedgerMutation(studentId, "G", -costG, "EQUIP_BT_G_" + equipId, idempotencyKey);
         applyLedgerMutation(studentId, "J", -costJ, "EQUIP_BT_J_" + equipId, idempotencyKey);
-        eq.setRarityRank(eq.getRarityRank() + 1);
+        eq.setRarityRank(rarity + 1);
         eq.setLevel(1);
-        return equipRepo.save(eq);
+        eq.setUpdatedAt(Instant.now());
+        return inventoryRepo.save(eq);
+    }
+
+    private void ensureStarterInventory(UUID tenantId, UUID studentId) {
+        List<GameInventory> toCreate = new ArrayList<>();
+        if (!inventoryRepo.existsByTenantIdAndStudentIdAndItemType(tenantId, studentId, GameInventory.TYPE_HERO)) {
+            for (String hid : List.of("H01", "H02", "H03")) {
+                GameInventory h = new GameInventory();
+                h.setId(UUID.randomUUID());
+                h.setTenantId(tenantId);
+                h.setStudentId(studentId);
+                h.setItemType(GameInventory.TYPE_HERO);
+                h.setItemCode(hid);
+                toCreate.add(h);
+            }
+        }
+        if (!inventoryRepo.existsByTenantIdAndStudentIdAndItemType(tenantId, studentId, GameInventory.TYPE_CARD)) {
+            for (int i = 1; i <= 12; i++) {
+                GameInventory c = new GameInventory();
+                c.setId(UUID.randomUUID());
+                c.setTenantId(tenantId);
+                c.setStudentId(studentId);
+                c.setItemType(GameInventory.TYPE_CARD);
+                c.setItemCode(String.format("C%02d", i));
+                toCreate.add(c);
+            }
+        }
+        if (!toCreate.isEmpty()) {
+            inventoryRepo.saveAll(toCreate);
+        }
+    }
+
+    private String buildStarterDecksJson(GamePlayer player) {
+        try {
+            List<String> starterCards = new ArrayList<>();
+            for (int i = 1; i <= 12; i++) starterCards.add(String.format("C%02d", i));
+            UUID deckId = UUID.randomUUID();
+            player.setActiveDeckId(deckId);
+            Map<String, Object> deck = new LinkedHashMap<>();
+            deck.put("deckId", deckId.toString());
+            deck.put("presetIndex", 1);
+            deck.put("name", "Tân thủ");
+            deck.put("cardIds", starterCards);
+            return objectMapper.writeValueAsString(List.of(deck));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private String buildDefaultFormationJson() {
+        try {
+            JsonNode defaultFormation = catalog.getCompanionsCatalog().get("defaultFormation");
+            return defaultFormation != null ? objectMapper.writeValueAsString(defaultFormation) : "[]";
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

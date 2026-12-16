@@ -34,6 +34,9 @@ public class CorsConfig {
                 "X-User-Id",
                 "X-Request-ID",
                 "x-no-retry",
+                "X-Game-Catalog-Version",
+                "X-Game-Contract-Version",
+                "Idempotency-Key",
                 "ngrok-skip-browser-warning"
         ));
 

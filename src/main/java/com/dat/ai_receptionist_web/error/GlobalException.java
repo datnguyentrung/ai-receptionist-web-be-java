@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -16,8 +17,10 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -43,6 +46,16 @@ public class GlobalException {
                 exception.getCode(), exception.getStatus().value(), correlationId());
         ErrorCode errorCode = errorResponseFactory.legacy(exception.getCode(), exception.getStatus(),
                 exception.getCode(), exception.getMessage());
+        return errorResponseFactory.response(errorCode, request);
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ProblemDetail> handleOptimisticLockingFailure(
+            OptimisticLockingFailureException exception, HttpServletRequest request) {
+        log.warn("Optimistic locking conflict correlationId={}: {}",
+                correlationId(), exception.getClass().getSimpleName());
+        ErrorCode errorCode = errorResponseFactory.legacy("REVISION_CONFLICT", HttpStatus.CONFLICT,
+                "Revision conflict", "Concurrent modification detected, please retry");
         return errorResponseFactory.response(errorCode, request);
     }
 
@@ -154,6 +167,20 @@ public class GlobalException {
                                                                      HttpServletRequest request) {
         log.warn("Max upload size exceeded correlationId={}", correlationId());
         return errorResponseFactory.response(GeneralErrorCode.FILE_TOO_LARGE, request);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ProblemDetail> handleTypeMismatch(
+            MethodArgumentTypeMismatchException exception, HttpServletRequest request) {
+        log.warn("Invalid request parameter '{}' correlationId={}", exception.getName(), correlationId());
+        return errorResponseFactory.response(GeneralErrorCode.INVALID_REQUEST_PARAMETER, request);
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ProblemDetail> handleMissingParameter(
+            MissingServletRequestParameterException exception, HttpServletRequest request) {
+        log.warn("Missing request parameter '{}' correlationId={}", exception.getParameterName(), correlationId());
+        return errorResponseFactory.response(GeneralErrorCode.INVALID_REQUEST_PARAMETER, request);
     }
 
     @ExceptionHandler(Exception.class)

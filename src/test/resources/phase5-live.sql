@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 BEGIN;
 DO $$ BEGIN
- IF current_database() !~ '^taeklink_v7_test_' OR inet_server_addr() <> '127.0.0.1' THEN
+ IF current_database() !~ '^taeklink_test_' OR inet_server_addr() <> '127.0.0.1' THEN
   RAISE EXCEPTION 'Dedicated loopback test database required';
  END IF;
 END $$;
@@ -14,10 +14,10 @@ SELECT gen_random_uuid(),:'tenant',user_id FROM security.users WHERE phone_numbe
 INSERT INTO security.role(tenant_id,role_id,name) VALUES (:'tenant','COACH','Test coach'),(:'tenant','STUDENT','Test student') ON CONFLICT DO NOTHING;
 INSERT INTO security.user_role(tenant_id,user_id,role_id)
 SELECT :'tenant',user_id,CASE WHEN phone_number=:'coach' THEN 'COACH' ELSE 'STUDENT' END FROM security.users WHERE phone_number IN (:'student',:'coach');
-INSERT INTO game.game_v7_quiz_question(question_id,tenant_id,group_name,question_type,difficulty,prompt,options_json,correct_answer_json,approval_status)
+INSERT INTO game.game_quiz_question(question_id,tenant_id,group_name,question_type,difficulty,prompt,options_json,correct_answer_json,approval_status)
 SELECT gen_random_uuid(),:'tenant','CENTER_KNOWLEDGE','TRUE_FALSE','EASY','[TEST] ' || n || ' = ' || n || '?',
 '[{"id":"TRUE","label":"True"},{"id":"FALSE","label":"False"}]','{"optionId":"TRUE"}','APPROVED'
-FROM generate_series(1,3) n WHERE NOT EXISTS (SELECT 1 FROM game.game_v7_quiz_question WHERE tenant_id=:'tenant' AND prompt LIKE '[TEST]%');
+FROM generate_series(1,3) n WHERE NOT EXISTS (SELECT 1 FROM game.game_quiz_question WHERE tenant_id=:'tenant' AND prompt LIKE '[TEST]%');
 SELECT gen_random_uuid() schedule,gen_random_uuid() course,gen_random_uuid() link,gen_random_uuid() session, (random()*100000000)::bigint branch \gset
 INSERT INTO core.branch(branch_id,tenant_id,name,address,opened_date,status,created_at,updated_at)
 VALUES (:branch,:'tenant','TEST '||:branch,'TEST',current_date,'OPERATING',now(),now());

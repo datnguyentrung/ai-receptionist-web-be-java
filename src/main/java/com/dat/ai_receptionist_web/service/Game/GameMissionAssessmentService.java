@@ -1,9 +1,15 @@
 package com.dat.ai_receptionist_web.service.Game;
 
 import com.dat.ai_receptionist_web.context.TenantContext;
-import com.dat.ai_receptionist_web.domain.Game.*;
-import com.dat.ai_receptionist_web.repository.Game.*;
+import com.dat.ai_receptionist_web.domain.Game.GameAssessmentEvidence;
+import com.dat.ai_receptionist_web.domain.Game.GameMissionDay;
+import com.dat.ai_receptionist_web.domain.Game.GamePlayerStats;
+import com.dat.ai_receptionist_web.repository.Game.GameAssessmentEvidenceRepository;
+import com.dat.ai_receptionist_web.repository.Game.GameMissionDayRepository;
+import com.dat.ai_receptionist_web.repository.Game.GamePlayerStatsRepository;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,31 +26,32 @@ public class GameMissionAssessmentService {
 
     private final GameCatalogService catalog;
     private final GameProfileEconomyService economyService;
-    private final GameMissionAssignmentRepository assignmentRepo;
-    private final GameCommanderAxisScoreRepository axisRepo;
+    private final GameMissionDayRepository missionDayRepo;
+    private final GamePlayerStatsRepository statsRepo;
     private final GameAssessmentEvidenceRepository evidenceRepo;
+    private final ObjectMapper objectMapper;
 
     @Transactional
-    public List<GameMissionAssignment> getOrCreateDailyMissions(UUID studentId) {
+    public List<GameMissionDay> getOrCreateDailyMissions(UUID studentId) {
         UUID tenantId = TenantContext.requireTenantId();
         LocalDate today = LocalDate.now(VN_ZONE);
-        List<GameMissionAssignment> list = assignmentRepo.findByTenantIdAndStudentIdAndLocalDate(tenantId, studentId, today);
+        List<GameMissionDay> list = missionDayRepo.findByTenantIdAndStudentIdAndBusinessDate(tenantId, studentId, today);
         if (!list.isEmpty()) return list;
 
-        List<GameMissionAssignment> created = new ArrayList<>();
+        List<GameMissionDay> created = new ArrayList<>();
         for (JsonNode g : catalog.getMissionsCatalog().get("groups")) {
             String grp = g.get("group").asText();
-            GameMissionAssignment a = new GameMissionAssignment();
-            a.setId(UUID.randomUUID());
-            a.setTenantId(tenantId);
-            a.setStudentId(studentId);
-            a.setLocalDate(today);
-            a.setMissionGroup(grp);
-            a.setTemplateId(grp.startsWith("MOVE_") ? "V01" : grp);
-            a.setParamsJson("{}");
-            a.setStatus("LOGIN".equals(grp) ? "PASS" : "AVAILABLE");
-            a.setCatalogVersion(catalog.getCatalogVersion());
-            created.add(assignmentRepo.save(a));
+            GameMissionDay d = new GameMissionDay();
+            d.setId(UUID.randomUUID());
+            d.setTenantId(tenantId);
+            d.setStudentId(studentId);
+            d.setBusinessDate(today);
+            d.setMissionGroup(grp);
+            d.setTemplateId(grp.startsWith("MOVE_") ? "V01" : grp);
+            d.setParamsJson("{}");
+            d.setStatus("LOGIN".equals(grp) ? "PASS" : "AVAILABLE");
+            d.setCatalogVersion(catalog.getCatalogVersion());
+            created.add(missionDayRepo.save(d));
         }
         // Grant LOGIN reward idempotently
         economyService.applyLedgerMutation(studentId, "G", 20, "DAILY_LOGIN", today.toString());
@@ -56,7 +63,8 @@ public class GameMissionAssessmentService {
     public Map<String, Object> submitQuiz(UUID studentId, String group, List<Map<String, String>> answers, String idempotencyKey) {
         UUID tenantId = TenantContext.requireTenantId();
         LocalDate today = LocalDate.now(VN_ZONE);
-        GameMissionAssignment assign = assignmentRepo.findByTenantIdAndStudentIdAndLocalDateAndMissionGroup(tenantId, studentId, today, group)
+        GameMissionDay assign = missionDayRepo
+                .findByTenantIdAndStudentIdAndBusinessDateAndMissionGroup(tenantId, studentId, today, group)
                 .orElseThrow();
         if ("PASS".equals(assign.getStatus())) {
             return Map.of("status", "PASS", "alreadyPassed", true);
@@ -97,7 +105,8 @@ public class GameMissionAssessmentService {
             economyService.applyLedgerMutation(studentId, "G", rewardG, "DAILY_MISSION_" + group, today + "_" + group);
             economyService.grantAccountXp(studentId, resolveMissionRewardXp(group));
         }
-        assignmentRepo.save(assign);
+        assign.setUpdatedAt(Instant.now());
+        missionDayRepo.save(assign);
         return Map.of("passed", passed, "correct", correct, "required", required, "explanations", explanations);
     }
 
@@ -118,7 +127,7 @@ public class GameMissionAssessmentService {
     }
 
     @Transactional
-    public GameCommanderAxisScore recordConfirmedAssessmentB(UUID studentId, String axis, String protocolId, double rawValue, double low, double target, boolean higherIsBetter, String sessionRef, UUID coachUserId) {
+    public Map<String, Object> recordConfirmedAssessmentB(UUID studentId, String axis, String protocolId, double rawValue, double low, double target, boolean higherIsBetter, String sessionRef, UUID coachUserId) {
         UUID tenantId = TenantContext.requireTenantId();
         double r = higherIsBetter ? rawValue : -rawValue;
         double l = higherIsBetter ? low : -low;
@@ -139,25 +148,80 @@ public class GameMissionAssessmentService {
         ev.setRecordedByUserId(coachUserId);
         evidenceRepo.save(ev);
 
-        GameCommanderAxisScore axisScore = axisRepo.findByTenantIdAndStudentIdAndAxis(tenantId, studentId, axis).orElseGet(() -> {
-            GameCommanderAxisScore s = new GameCommanderAxisScore();
+        GamePlayerStats stats = statsRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseGet(() -> {
+            GamePlayerStats s = new GamePlayerStats();
             s.setId(UUID.randomUUID());
             s.setTenantId(tenantId);
             s.setStudentId(studentId);
-            s.setAxis(axis);
             return s;
         });
-        if (axisScore.getConfirmedScoreB() != null && score < axisScore.getConfirmedScoreB() - 10) {
-            axisScore.setReviewRequired(true);
+
+        ObjectNode axisScores = readObjectNode(stats.getAxisScores());
+        ObjectNode axisEntry = axisScores.has(axis) && axisScores.get(axis).isObject()
+                ? (ObjectNode) axisScores.get(axis)
+                : objectMapper.createObjectNode();
+
+        Integer prevConfirmed = axisEntry.hasNonNull("confirmedScoreB") ? axisEntry.get("confirmedScoreB").asInt() : null;
+        boolean reviewRequired;
+        int effectiveConfirmed;
+        if (prevConfirmed != null && score < prevConfirmed - 10) {
+            reviewRequired = true;
+            effectiveConfirmed = prevConfirmed;
         } else {
-            axisScore.setConfirmedScoreB(score);
-            axisScore.setReviewRequired(false);
+            reviewRequired = false;
+            effectiveConfirmed = score;
+            axisEntry.put("confirmedScoreB", score);
         }
-        axisScore.setLastMeasuredAt(Instant.now());
-        return axisRepo.save(axisScore);
+        axisEntry.put("axis", axis);
+        axisEntry.put("reviewRequired", reviewRequired);
+        Instant now = Instant.now();
+        axisEntry.put("lastMeasuredAt", now.toString());
+        axisScores.set(axis, axisEntry);
+
+        try {
+            stats.setAxisScores(objectMapper.writeValueAsString(axisScores));
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to serialize axisScores", e);
+        }
+        stats.setUpdatedAt(now);
+        statsRepo.save(stats);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("axis", axis);
+        result.put("confirmedScoreB", effectiveConfirmed);
+        result.put("reviewRequired", reviewRequired);
+        result.put("lastMeasuredAt", now);
+        return result;
     }
 
-    public List<GameCommanderAxisScore> getRadar(UUID studentId) {
-        return axisRepo.findByTenantIdAndStudentId(TenantContext.requireTenantId(), studentId);
+    public List<Map<String, Object>> getRadar(UUID studentId) {
+        UUID tenantId = TenantContext.requireTenantId();
+        return statsRepo.findByTenantIdAndStudentId(tenantId, studentId)
+                .map(stats -> {
+                    ObjectNode obj = readObjectNode(stats.getAxisScores());
+                    List<Map<String, Object>> out = new ArrayList<>();
+                    obj.fields().forEachRemaining(e -> {
+                        Map<String, Object> item = new LinkedHashMap<>();
+                        item.put("axis", e.getKey());
+                        JsonNode v = e.getValue();
+                        if (v.hasNonNull("confirmedScoreB")) item.put("confirmedScoreB", v.get("confirmedScoreB").asInt());
+                        if (v.hasNonNull("provisionalScoreA")) item.put("provisionalScoreA", v.get("provisionalScoreA").asInt());
+                        item.put("reviewRequired", v.path("reviewRequired").asBoolean(false));
+                        if (v.hasNonNull("lastMeasuredAt")) item.put("lastMeasuredAt", v.get("lastMeasuredAt").asText());
+                        out.add(item);
+                    });
+                    return out;
+                })
+                .orElseGet(List::of);
+    }
+
+    private ObjectNode readObjectNode(String json) {
+        if (json == null || json.isBlank()) return objectMapper.createObjectNode();
+        try {
+            JsonNode n = objectMapper.readTree(json);
+            return n instanceof ObjectNode o ? o : objectMapper.createObjectNode();
+        } catch (Exception e) {
+            return objectMapper.createObjectNode();
+        }
     }
 }

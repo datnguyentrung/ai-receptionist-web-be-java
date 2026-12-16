@@ -84,15 +84,16 @@ public class AuthenticationController {
 
     @GetMapping("/tenants")
     public List<LoginRes.TenantRes> tenants() {
-        return sessionService.tenants(currentUserId());
+        UUID userId = currentUserId();
+        return TenantContext.runWithPreauthUser(userId, () -> sessionService.tenants(userId));
     }
 
     @PostMapping("/tenants/select")
     public LoginRes selectTenant(@Valid @RequestBody LoginReq.SelectTenantReq request) {
         UUID userId = currentUserId();
         UUID sessionId = currentSessionId();
-        AuthSessionService.TenantSwitchResult switched =
-                sessionService.selectTenant(userId, sessionId, request.getTenantId());
+        AuthSessionService.TenantSwitchResult switched = TenantContext.runWithPreauthUser(
+                userId, () -> sessionService.selectTenant(userId, sessionId, request.getTenantId()));
         AuthorizationSnapshot snapshot = authorizationService.loadSnapshot(userId, request.getTenantId());
         UUID activePersonId = switched.activeContext() == null ? null : switched.activeContext().userPersonId();
         String accessToken = securityUtil.createAccessToken(sessionId, snapshot, activePersonId);
@@ -117,7 +118,8 @@ public class AuthenticationController {
     public LoginRes account() {
         UUID userId = currentUserId();
         UUID tenantId = SecurityUtil.getCurrentTenantId().orElse(null);
-        List<LoginRes.TenantRes> availableTenants = sessionService.tenants(userId);
+        List<LoginRes.TenantRes> availableTenants =
+                TenantContext.runWithPreauthUser(userId, () -> sessionService.tenants(userId));
         LoginRes.TenantRes activeTenant = tenantById(availableTenants, tenantId);
         AuthorizationSnapshot snapshot = authorizationService.loadSnapshot(userId, tenantId);
         List<LoginRes.UserContextRes> contexts = tenantId == null
@@ -141,7 +143,8 @@ public class AuthenticationController {
         UUID tenantId = TenantContext.requireTenantId();
         AuthSessionService.ContextSwitchResult switched =
                 sessionService.switchContext(userId, sessionId, request.getUserPersonId());
-        List<LoginRes.TenantRes> availableTenants = sessionService.tenants(userId);
+        List<LoginRes.TenantRes> availableTenants =
+                TenantContext.runWithPreauthUser(userId, () -> sessionService.tenants(userId));
         LoginRes.TenantRes activeTenant = tenantById(availableTenants, tenantId);
         AuthorizationSnapshot snapshot = authorizationService.loadSnapshot(userId, tenantId);
         return authenticationMapper.toResponse(
@@ -157,7 +160,8 @@ public class AuthenticationController {
 
     @GetMapping("/sessions")
     public List<SessionRes> sessions() {
-        return sessionService.sessions(currentUserId()).stream()
+        UUID userId = currentUserId();
+        return TenantContext.runWithPreauthUser(userId, () -> sessionService.sessions(userId)).stream()
                 .sorted(Comparator.comparing(AuthSession::getCreatedAt).reversed())
                 .map(SessionRes::from).toList();
     }
@@ -165,19 +169,23 @@ public class AuthenticationController {
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(
             @CookieValue(name = REFRESH_COOKIE, defaultValue = "") String rawToken) {
-        sessionService.revokeByRawToken(rawToken);
+        String hash = rawToken == null || rawToken.isBlank() ? null : RefreshTokenUtil.sha256(rawToken);
+        TenantContext.runWithPreauthTokenHashes(hash, null, () -> sessionService.revokeByRawToken(rawToken));
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, deleteRefreshCookie().toString()).build();
     }
 
     @PostMapping("/mobile/logout")
     public void mobileLogout(@Valid @RequestBody LoginReq.RefreshTokenRequest request) {
-        sessionService.revokeByRawToken(request.getRefreshToken());
+        String rawToken = request.getRefreshToken();
+        String hash = rawToken == null || rawToken.isBlank() ? null : RefreshTokenUtil.sha256(rawToken);
+        TenantContext.runWithPreauthTokenHashes(hash, null, () -> sessionService.revokeByRawToken(rawToken));
     }
 
     @PostMapping("/logout-all")
     public ResponseEntity<Void> logoutAll() {
-        sessionService.revokeAll(currentUserId());
+        UUID userId = currentUserId();
+        TenantContext.runWithPreauthUser(userId, () -> sessionService.revokeAll(userId));
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, deleteRefreshCookie().toString()).build();
     }
@@ -243,7 +251,8 @@ public class AuthenticationController {
         if (principal.getStatus() != UserStatus.ACTIVE) throw new DisabledException("User is not active");
 
         UUID userId = principal.getUserId();
-        List<LoginRes.TenantRes> availableTenants = sessionService.tenants(userId);
+        List<LoginRes.TenantRes> availableTenants =
+                TenantContext.runWithPreauthUser(userId, () -> sessionService.tenants(userId));
         if (availableTenants.isEmpty()) {
             throw new ApiException(SecurityErrorCode.TENANT_ACCESS_DENIED);
         }
@@ -258,14 +267,23 @@ public class AuthenticationController {
         LoginRes.UserContextRes active = contexts.size() == 1 ? contexts.getFirst() : null;
 
         String rawRefreshToken = RefreshTokenUtil.generateRawToken();
-        AuthSession session = sessionService.create(
-                userId,
-                selectedTenantId,
-                rawRefreshToken,
-                request.getIdDevice(),
-                platform,
-                request.getFcmToken(),
-                active == null ? null : active.userPersonId());
+        AuthSession session = selectedTenantId != null
+                ? TenantContext.runWithTenant(selectedTenantId, () -> sessionService.create(
+                        userId,
+                        selectedTenantId,
+                        rawRefreshToken,
+                        request.getIdDevice(),
+                        platform,
+                        request.getFcmToken(),
+                        active == null ? null : active.userPersonId()))
+                : TenantContext.runWithPreauthUser(userId, () -> sessionService.create(
+                        userId,
+                        null,
+                        rawRefreshToken,
+                        request.getIdDevice(),
+                        platform,
+                        request.getFcmToken(),
+                        null));
         userService.updateLastLogin(userId);
         String accessToken = securityUtil.createAccessToken(
                 session.getAuthSessionId(),
@@ -288,20 +306,24 @@ public class AuthenticationController {
             throw new ApiException(SecurityErrorCode.MISSING_REFRESH_TOKEN);
         }
         String nextRawToken = RefreshTokenUtil.generateRawToken();
-        AuthSession session = sessionService.rotate(currentRawToken, nextRawToken);
+        AuthSession session = TenantContext.runWithPreauthTokenHashes(
+                RefreshTokenUtil.sha256(currentRawToken),
+                RefreshTokenUtil.sha256(nextRawToken),
+                () -> sessionService.rotate(currentRawToken, nextRawToken));
         UUID userId = session.getUser().getUserId();
         UUID tenantId = session.getTenantId();
 
-        List<LoginRes.TenantRes> availableTenants = sessionService.tenants(userId);
+        List<LoginRes.TenantRes> availableTenants =
+                TenantContext.runWithPreauthUser(userId, () -> sessionService.tenants(userId));
         LoginRes.TenantRes activeTenant = tenantById(availableTenants, tenantId);
         if (tenantId != null && activeTenant == null) {
-            sessionService.revoke(session.getAuthSessionId());
+            TenantContext.runWithPreauthUser(userId, () -> sessionService.revoke(session.getAuthSessionId()));
             throw new ApiException(SecurityErrorCode.TENANT_MEMBERSHIP_REVOKED);
         }
 
         AuthorizationSnapshot snapshot = authorizationService.loadSnapshot(userId, tenantId);
         if (snapshot.userStatus() != UserStatus.ACTIVE) {
-            sessionService.revoke(session.getAuthSessionId());
+            TenantContext.runWithPreauthUser(userId, () -> sessionService.revoke(session.getAuthSessionId()));
             throw new ApiException(SecurityErrorCode.USER_NOT_ACTIVE);
         }
 
@@ -312,7 +334,7 @@ public class AuthenticationController {
                 ? null : session.getActiveUserPerson().getUserPersonId();
         LoginRes.UserContextRes active = contextById(contexts, activeId);
         if (activeId != null && active == null) {
-            sessionService.revoke(session.getAuthSessionId());
+            TenantContext.runWithPreauthUser(userId, () -> sessionService.revoke(session.getAuthSessionId()));
             throw new ApiException(SecurityErrorCode.ACTIVE_CONTEXT_UNAVAILABLE);
         }
         String accessToken = securityUtil.createAccessToken(session.getAuthSessionId(), snapshot, activeId);

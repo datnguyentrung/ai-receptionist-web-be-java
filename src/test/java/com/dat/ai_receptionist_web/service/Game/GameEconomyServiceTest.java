@@ -1,6 +1,6 @@
 package com.dat.ai_receptionist_web.service.Game;
 
-import com.dat.ai_receptionist_web.domain.Game.GameStaminaState;
+import com.dat.ai_receptionist_web.domain.Game.GameWallet;
 import com.dat.ai_receptionist_web.service.Game.engine.GameFormulaMath;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -14,19 +14,19 @@ class GameEconomyServiceTest {
         GameCatalogService cat = new GameCatalogService(new ObjectMapper());
         cat.loadAll();
         GameProfileEconomyService svc = new GameProfileEconomyService(
-                cat, null, null, null, null, null, null, null, null, null, null, new ObjectMapper());
+                cat, null, null, null, null, null, null, new ObjectMapper());
 
-        GameStaminaState st = new GameStaminaState();
-        st.setSavedStamina(60);
-        st.setAnchorEpochSec(1000L);
+        GameWallet wallet = new GameWallet();
+        wallet.setSavedStamina(60);
+        wallet.setAnchorEpochSec(1000L);
 
         // 60 minutes = 3600s -> +10 ST => 70 ST, anchor advances by 3600s
-        int after = svc.recomputeLazyStamina(st, 1000L + 3600L);
+        int after = svc.recomputeLazyStamina(wallet, 1000L + 3600L);
         assertEquals(70, after);
-        assertEquals(4600L, st.getAnchorEpochSec());
+        assertEquals(4600L, wallet.getAnchorEpochSec());
 
         // Capped at 100
-        int capped = svc.recomputeLazyStamina(st, 1000L + 360000L);
+        int capped = svc.recomputeLazyStamina(wallet, 1000L + 360000L);
         assertEquals(100, capped);
     }
 

@@ -27,9 +27,24 @@ public class GameController {
         return Map.of("version", catalog.getCatalogVersion(), "hash", catalog.getCatalogHash());
     }
 
+    @GetMapping("/bootstrap")
+    public Map<String, Object> bootstrap(@RequestParam(required = false) String visualId) {
+        return economyService.bootstrapOrGetProfile(currentStudentId(), visualId);
+    }
+
     @GetMapping("/profile")
     public Map<String, Object> getProfile(@RequestParam(required = false) String visualId) {
         return economyService.bootstrapOrGetProfile(currentStudentId(), visualId);
+    }
+
+    @GetMapping("/inventory")
+    public Object getInventory(@RequestParam(required = false) String itemType) {
+        return economyService.getInventory(currentStudentId(), itemType);
+    }
+
+    @GetMapping("/ledger")
+    public Object getLedger(@RequestParam(required = false) String entryType) {
+        return economyService.getRecentLedger(currentStudentId(), entryType);
     }
 
     @GetMapping("/daily")

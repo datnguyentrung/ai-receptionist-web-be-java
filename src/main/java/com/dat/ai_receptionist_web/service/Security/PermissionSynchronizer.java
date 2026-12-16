@@ -1,17 +1,19 @@
 package com.dat.ai_receptionist_web.service.Security;
 
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Security.Permission;
 import com.dat.ai_receptionist_web.enums.Security.PermissionDefinition;
+import com.dat.ai_receptionist_web.repository.Core.TenantRepository;
 import com.dat.ai_receptionist_web.repository.Security.PermissionRepository;
 import com.dat.ai_receptionist_web.repository.Security.RolePermissionRepository;
 import com.dat.ai_receptionist_web.repository.Security.RoleRepository;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.*;
 import java.util.function.Function;
@@ -19,13 +21,35 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Component
-@RequiredArgsConstructor
 @Order(1)
 public class PermissionSynchronizer implements ApplicationRunner {
 
     private final PermissionRepository permissionRepository;
     private final RolePermissionRepository rolePermissionRepository;
     private final RoleRepository roleRepository;
+    private final TenantRepository tenantRepository;
+    private final TransactionTemplate transactionTemplate;
+
+    public PermissionSynchronizer(
+            PermissionRepository permissionRepository,
+            RolePermissionRepository rolePermissionRepository,
+            RoleRepository roleRepository) {
+        this(permissionRepository, rolePermissionRepository, roleRepository, null, null);
+    }
+
+    @Autowired
+    public PermissionSynchronizer(
+            PermissionRepository permissionRepository,
+            RolePermissionRepository rolePermissionRepository,
+            RoleRepository roleRepository,
+            TenantRepository tenantRepository,
+            TransactionTemplate transactionTemplate) {
+        this.permissionRepository = permissionRepository;
+        this.rolePermissionRepository = rolePermissionRepository;
+        this.roleRepository = roleRepository;
+        this.tenantRepository = tenantRepository;
+        this.transactionTemplate = transactionTemplate;
+    }
 
     /**
      * Tác dụng: Chạy tác vụ khởi động hoặc đồng bộ dữ liệu theo ngữ cảnh của lớp.
@@ -33,8 +57,21 @@ public class PermissionSynchronizer implements ApplicationRunner {
      * Output: Không trả về dữ liệu; cập nhật trạng thái hoặc ném lỗi khi xử lý thất bại.
      */
     @Override
-    @Transactional
     public void run(ApplicationArguments args) {
+        if (transactionTemplate != null) {
+            Set<String> obsoleteCodes = transactionTemplate.execute(status -> syncDefinitions());
+            if (obsoleteCodes != null && !obsoleteCodes.isEmpty()) {
+                deleteObsoletePermissions(obsoleteCodes);
+            }
+            return;
+        }
+        Set<String> obsoleteCodes = syncDefinitions();
+        if (!obsoleteCodes.isEmpty()) {
+            deleteObsoletePermissions(obsoleteCodes);
+        }
+    }
+
+    private Set<String> syncDefinitions() {
 
         Map<String, Permission> dbPermissions =
                 permissionRepository.findAll().stream()
@@ -93,26 +130,49 @@ public class PermissionSynchronizer implements ApplicationRunner {
             permissionRepository.saveAll(toSave);
         }
 
-        // DELETE permission khÃ´ng cÃ²n trong enum
+        // DELETE permission không còn trong enum
         Set<String> obsoleteCodes = dbPermissions.keySet().stream()
                 .filter(code -> !definitions.containsKey(code))
                 .collect(Collectors.toSet());
 
-        int deleted = 0;
-
-        if (!obsoleteCodes.isEmpty()) {
-            rolePermissionRepository.incrementAffectedRoleVersionsByPermissionCodeIn(obsoleteCodes);
-            rolePermissionRepository.deleteByPermissionCodeIn(obsoleteCodes);
-            deleted = permissionRepository.deleteByCodes(obsoleteCodes);
+        if (obsoleteCodes.isEmpty()) {
+            log.info(
+                    "Permission sync completed: total={}, inserted={}, updated={}, deleted=0",
+                    definitions.size(),
+                    inserted,
+                    updated
+            );
+        } else {
+            log.info(
+                    "Permission upsert completed: total={}, inserted={}, updated={}, obsolete={}",
+                    definitions.size(),
+                    inserted,
+                    updated,
+                    obsoleteCodes.size()
+            );
         }
+        return obsoleteCodes;
+    }
 
-        log.info(
-                "Permission sync completed: total={}, inserted={}, updated={}, deleted={}",
-                definitions.size(),
-                inserted,
-                updated,
-                deleted
-        );
+    private void deleteObsoletePermissions(Set<String> obsoleteCodes) {
+        if (tenantRepository != null && transactionTemplate != null) {
+            for (var tenant : tenantRepository.findAll()) {
+                TenantContext.runWithTenant(tenant.getTenantId(), () ->
+                        transactionTemplate.executeWithoutResult(status -> {
+                            rolePermissionRepository.incrementAffectedRoleVersionsByPermissionCodeIn(obsoleteCodes);
+                            rolePermissionRepository.deleteByPermissionCodeIn(obsoleteCodes);
+                        }));
+            }
+            int deleted = Objects.requireNonNullElse(
+                    transactionTemplate.execute(status -> permissionRepository.deleteByCodes(obsoleteCodes)),
+                    0);
+            log.info("Permission obsolete cleanup completed: deleted={}", deleted);
+            return;
+        }
+        rolePermissionRepository.incrementAffectedRoleVersionsByPermissionCodeIn(obsoleteCodes);
+        rolePermissionRepository.deleteByPermissionCodeIn(obsoleteCodes);
+        int deleted = permissionRepository.deleteByCodes(obsoleteCodes);
+        log.info("Permission obsolete cleanup completed: deleted={}", deleted);
     }
 }
 

@@ -1,5 +1,6 @@
 package com.dat.ai_receptionist_web.service.Security;
 
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.enums.Core.TenantMembershipStatus;
 import com.dat.ai_receptionist_web.enums.Core.TenantStatus;
 import com.dat.ai_receptionist_web.enums.Security.PermissionDefinition;
@@ -13,7 +14,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -30,10 +32,13 @@ public class AuthorizationService {
     private final AuthSessionRepository authSessionRepository;
     @Autowired(required = false)
     private AuthAccessStateCacheService accessStateCacheService;
+    @Autowired(required = false)
+    private PlatformTransactionManager transactionManager;
 
-    @Transactional(readOnly = true)
     public AuthorizationSnapshot loadSnapshot(UUID userId, UUID tenantId) {
-        List<UserRepository.AuthorizationRow> rows = userRepository.findAuthorizationRows(userId, tenantId);
+        List<UserRepository.AuthorizationRow> rows = tenantId != null
+                ? TenantContext.runWithTenant(tenantId, () -> readRows(userId, tenantId))
+                : TenantContext.runWithPreauthUser(userId, () -> readRows(userId, null));
         if (rows.isEmpty()) {
             throw new ApiException(SecurityErrorCode.USER_NOT_FOUND);
         }
@@ -65,15 +70,27 @@ public class AuthorizationService {
         );
     }
 
+    private List<UserRepository.AuthorizationRow> readRows(UUID userId, UUID tenantId) {
+        if (transactionManager == null) {
+            return userRepository.findAuthorizationRows(userId, tenantId);
+        }
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        tx.setReadOnly(true);
+        return tx.execute(status -> userRepository.findAuthorizationRows(userId, tenantId));
+    }
+
     public VerifiedAccessState validateAccessToken(Jwt jwt) {
         UUID userId = UUID.fromString(jwt.getSubject());
         UUID sessionId = UUID.fromString(jwt.getClaimAsString("authSessionId"));
+        UUID tokenTenantId = optionalUuid(jwt.getClaimAsString("tenantId"));
 
         AuthAccessStateCacheService.CachedAccessState state = accessStateCacheService != null
                 ? accessStateCacheService.get(sessionId, userId).orElse(null)
                 : null;
         if (state == null) {
-            state = loadAndCacheAccessState(sessionId, userId);
+            state = tokenTenantId != null
+                    ? TenantContext.runWithTenant(tokenTenantId, () -> loadAndCacheAccessState(sessionId, userId))
+                    : TenantContext.runWithPreauthUser(userId, () -> loadAndCacheAccessState(sessionId, userId));
         }
 
         if (state.revoked() || !state.expiresAt().isAfter(LocalDateTime.now())) {
@@ -86,7 +103,6 @@ public class AuthorizationService {
             throw new StaleAccessTokenException("User authorization version changed");
         }
 
-        UUID tokenTenantId = optionalUuid(jwt.getClaimAsString("tenantId"));
         if (!Objects.equals(tokenTenantId, state.tenantId())) {
             throw new StaleAccessTokenException("Session tenant changed");
         }

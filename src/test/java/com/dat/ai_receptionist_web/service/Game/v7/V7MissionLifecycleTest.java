@@ -79,13 +79,17 @@ class V7MissionLifecycleTest {
     void setUp() {
         objectMapper = new ObjectMapper();
         V7ExperimentalProperties props = new V7ExperimentalProperties();
+        props.setAcceptanceEnabled(true);
         flagsService = new V7ExperimentalFeatureFlagsService(props);
+        var quizBank = mock(V7QuizBankService.class);
+        lenient().when(quizBank.getApprovedPool(eq(TENANT_ID), any(), eq("EASY")))
+                .thenReturn(Collections.nCopies(10, null));
 
         support = new V7MissionSupport(
                 objectMapper, assignmentRepo, attemptRepo, slotRepo, entitlementRepo, templateRepo);
         assignmentService = new V7MissionAssignmentService(
                 assignmentRepo, slotRepo, entitlementRepo, templateRepo, unlockRepo,
-                support, statFormService, flagsService, objectMapper);
+                support, statFormService, flagsService, objectMapper, quizBank);
         attemptService = new V7MissionAttemptService(
                 assignmentRepo, attemptRepo, slotRepo, entitlementRepo, templateRepo,
                 support, flagsService, rewardDelegate);
@@ -222,6 +226,20 @@ class V7MissionLifecycleTest {
     }
 
     @Test
+    void scarceCatalogDoesNotDuplicateOrSelectResearchMotion() {
+        var punch = tpl("TEC-03", "TECHNIQUE", "AI_CAMERA", "PUNCH_TARGET", "COMBO", "STANDARD");
+        when(templateRepo.findReleasedForTenant(TENANT_ID)).thenReturn(List.of(templates.get(0), punch));
+        var slots = assignmentService.getDailyMissions(TENANT_ID, STUDENT_ID).assignment().slots();
+        assertEquals(List.of("FIT-01"), slots.stream().map(DailyMissionSlotDto::templateId).toList());
+    }
+
+    @Test
+    void productionRejectsExperimentalTemplates() {
+        var flags = new V7ExperimentalFeatureFlagsService(new V7ExperimentalProperties());
+        assertTrue(templates.stream().noneMatch(flags::allowsTemplate));
+    }
+
+    @Test
     void swapDailySlot_allowsOncePerDayWithinSameGroupAndBlocksSecondSwap() {
         GetDailyMissionsResponse daily = assignmentService.getDailyMissions(TENANT_ID, STUDENT_ID);
         DailyMissionSlotDto phy1 = daily.assignment().slots().stream()
@@ -229,6 +247,10 @@ class V7MissionLifecycleTest {
         UUID assignmentId = phy1.dailyAssignmentId();
         String originalTemplate = phy1.templateId();
 
+        var more = new ArrayList<>(templates);
+        more.add(tpl("FIT-ALT", "FITNESS", "AI_CAMERA", "HIGH_KNEE_RUN", "REP", "STANDARD"));
+        more.add(tpl("TEC-ALT", "TECHNIQUE", "AI_CAMERA", "LEG_FLICK", "SURVIVAL", "STANDARD"));
+        when(templateRepo.findReleasedForTenant(TENANT_ID)).thenReturn(more);
         SwapDailySlotResponse swapped = assignmentService.swapDailySlot(
                 TENANT_ID, STUDENT_ID, new SwapDailySlotRequest(assignmentId, "PHY_1", "swap-1"));
 

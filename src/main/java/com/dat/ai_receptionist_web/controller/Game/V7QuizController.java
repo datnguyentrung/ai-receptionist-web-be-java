@@ -62,6 +62,13 @@ public class V7QuizController {
         return quizBankService.createQuestion(currentTenantId(), request);
     }
 
+    @PutMapping("/questions/{questionId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COACH', 'HEAD_COACH', 'STAFF') or hasAuthority('COURSE_UPDATE')")
+    public QuizQuestionAdminDto editDraft(@PathVariable UUID questionId, @RequestParam int expectedVersion,
+                                          @RequestBody CreateQuizQuestionRequest request) {
+        return quizBankService.editDraft(currentTenantId(), currentUserId(), questionId, expectedVersion, request);
+    }
+
     @PostMapping("/questions/{questionId}/approve")
     @PreAuthorize("hasAnyRole('ADMIN', 'COACH', 'HEAD_COACH', 'STAFF') or hasAuthority('COURSE_UPDATE')")
     public QuizQuestionAdminDto approveQuestion(

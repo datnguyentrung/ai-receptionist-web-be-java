@@ -19,6 +19,7 @@ import java.util.Map;
 @ConfigurationProperties(prefix = "taeklink.game.v7.experimental")
 public class V7ExperimentalProperties {
 
+    private boolean acceptanceEnabled = false;
     private boolean aiCameraEnabled = true;
     private boolean pilotConservativeCapsEnabled = true;
 

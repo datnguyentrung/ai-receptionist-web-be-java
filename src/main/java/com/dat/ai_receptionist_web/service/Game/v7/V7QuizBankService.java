@@ -31,6 +31,14 @@ public class V7QuizBankService {
     private final GameV7QuizReviewQueueRepository reviewQueueRepository;
     private final GameCatalogService gameCatalogService;
     private final ObjectMapper objectMapper;
+    private final V7ExperimentalFeatureFlagsService flags;
+
+    boolean canPlay(UUID tenantId, String group, GameV7QuizQuestion q) {
+        if (q == null || !"APPROVED".equals(q.getApprovalStatus()) || !group.equals(q.getGroupName())) return false;
+        if (q.getTenantId() == null ? !"TKD_KNOWLEDGE".equals(group) : !tenantId.equals(q.getTenantId())) return false;
+        if (!flags.isAcceptanceEnabled() && (q.getApprovedByUserId() == null || q.getApprovedAt() == null)) return false;
+        return !hasUnresolvedPlaceholders(q);
+    }
 
     /**
      * Audits static V6 questions.json.
@@ -65,7 +73,7 @@ public class V7QuizBankService {
         List<GameV7QuizQuestion> filtered = new ArrayList<>();
         for (GameV7QuizQuestion q : rawPool) {
             // Defense-in-depth: strictly enforce APPROVED status and CENTER_KNOWLEDGE tenant isolation
-            if (!"APPROVED".equals(q.getApprovalStatus())) {
+            if (!canPlay(tenantId, groupName, q)) {
                 continue;
             }
             if ("CENTER_KNOWLEDGE".equals(groupName) && !tenantId.equals(q.getTenantId())) {
@@ -85,28 +93,51 @@ public class V7QuizBankService {
 
     @Transactional
     public QuizQuestionAdminDto createQuestion(UUID tenantId, CreateQuizQuestionRequest req) {
+        GameV7QuizQuestion entity = new GameV7QuizQuestion();
+        entity.setId(UUID.randomUUID());
+        entity.setTenantId(tenantId);
+        entity.setQuestionVersion(1);
+        return saveDraft(entity, req);
+    }
+
+    @Transactional
+    public QuizQuestionAdminDto editDraft(UUID tenantId, UUID actor, UUID questionId, int expectedVersion,
+                                          CreateQuizQuestionRequest request) {
+        GameV7QuizQuestion q = questionRepository.findByTenantIdAndId(tenantId, questionId)
+                .orElseThrow(() -> new ApiException(GameErrorCode.ATTEMPT_NOT_FOUND));
+        if ("APPROVED".equals(q.getApprovalStatus()) || q.getQuestionVersion() != expectedVersion) {
+            throw new ApiException(GameErrorCode.REVISION_CONFLICT);
+        }
+        q.setQuestionVersion(expectedVersion + 1);
+        q.setApprovedAt(null);
+        q.setApprovedByUserId(null);
+        q.setMatchingPairsJson(null);
+        q.setUpdatedAt(Instant.now());
+        QuizQuestionAdminDto saved = saveDraft(q, request);
+        org.slf4j.LoggerFactory.getLogger(getClass()).info("Quiz edit tenant={} actor={} question={} version={}",
+                tenantId, actor, questionId, q.getQuestionVersion());
+        return saved;
+    }
+
+    private QuizQuestionAdminDto saveDraft(GameV7QuizQuestion entity, CreateQuizQuestionRequest req) {
         if (req == null) {
             throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Request body is required");
         }
         validateGroup(req.groupName());
-        if (!VALID_TYPES.contains(req.questionType())) {
+        if (req.questionType() == null || !VALID_TYPES.contains(req.questionType())) {
             throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Invalid questionType: " + req.questionType());
         }
-        if (!VALID_DIFFICULTIES.contains(req.difficulty())) {
+        if (req.difficulty() == null || !VALID_DIFFICULTIES.contains(req.difficulty())) {
             throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Invalid difficulty: " + req.difficulty());
         }
         if (req.prompt() == null || req.prompt().isBlank()) {
             throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Prompt is required");
         }
 
-        GameV7QuizQuestion entity = new GameV7QuizQuestion();
-        entity.setId(UUID.randomUUID());
-        entity.setTenantId(tenantId);
         entity.setGroupName(req.groupName());
         entity.setQuestionType(req.questionType());
         entity.setDifficulty(req.difficulty());
         entity.setCategory(req.category() != null && !req.category().isBlank() ? req.category() : "GENERAL");
-        entity.setQuestionVersion(1);
         entity.setPrompt(req.prompt().trim());
         entity.setExplanation(req.explanation() != null ? req.explanation().trim() : "");
         entity.setMediaUrl(req.mediaUrl());
@@ -163,15 +194,21 @@ public class V7QuizBankService {
 
     @Transactional
     public QuizQuestionAdminDto approveQuestion(UUID tenantId, UUID reviewerUserId, UUID questionId, boolean approved) {
-        GameV7QuizQuestion q = questionRepository.findById(questionId)
+        GameV7QuizQuestion q = questionRepository.findByTenantIdAndId(tenantId, questionId)
                 .orElseThrow(() -> new ApiException(GameErrorCode.ATTEMPT_NOT_FOUND, "Question not found: " + questionId));
-        if (q.getTenantId() != null && !tenantId.equals(q.getTenantId())) {
+        if (!tenantId.equals(q.getTenantId())) {
             throw new ApiException(GameErrorCode.CHAPTER_LOCKED, "Cross-tenant question access denied");
+        }
+        if (approved && hasUnresolvedPlaceholders(q)) {
+            throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Resolve placeholders before approval");
         }
         q.setApprovalStatus(approved ? "APPROVED" : "REJECTED");
         q.setApprovedByUserId(reviewerUserId);
         q.setApprovedAt(Instant.now());
         q.setUpdatedAt(Instant.now());
+        org.slf4j.LoggerFactory.getLogger(getClass()).info(
+                "Quiz review tenant={} reviewer={} question={} version={} decision={}",
+                tenantId, reviewerUserId, questionId, q.getQuestionVersion(), q.getApprovalStatus());
         return toAdminDto(questionRepository.save(q));
     }
 
@@ -189,7 +226,7 @@ public class V7QuizBankService {
         List<StudentReviewQueueItemDto> out = new ArrayList<>();
         for (GameV7QuizReviewQueue entry : entries) {
             GameV7QuizQuestion q = qMap.get(entry.getQuestionId());
-            if (q == null) continue;
+            if (q == null || !canPlay(tenantId, q.getGroupName(), q)) continue;
             if ("CENTER_KNOWLEDGE".equals(q.getGroupName()) && !tenantId.equals(q.getTenantId())) continue;
             out.add(new StudentReviewQueueItemDto(
                     entry.getId(),
@@ -226,7 +263,9 @@ public class V7QuizBankService {
     }
 
     private boolean hasUnresolvedPlaceholders(GameV7QuizQuestion q) {
-        return (q.getPrompt() != null && UNRESOLVED_PLACEHOLDER.matcher(q.getPrompt()).find())
+        return (q.getOptionsJson() != null && UNRESOLVED_PLACEHOLDER.matcher(q.getOptionsJson()).find())
+                || (q.getMatchingPairsJson() != null && UNRESOLVED_PLACEHOLDER.matcher(q.getMatchingPairsJson()).find())
+                || (q.getPrompt() != null && UNRESOLVED_PLACEHOLDER.matcher(q.getPrompt()).find())
                 || (q.getExplanation() != null && UNRESOLVED_PLACEHOLDER.matcher(q.getExplanation()).find());
     }
 

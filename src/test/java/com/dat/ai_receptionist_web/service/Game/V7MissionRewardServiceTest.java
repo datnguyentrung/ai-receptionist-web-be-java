@@ -350,6 +350,9 @@ class V7MissionRewardServiceTest {
         t.setTemplateVersion(1);
         t.setMissionGroup("FITNESS");
         t.setVerificationKind("AI_CAMERA");
+        t.setExperimentalEconomyFlag(false);
+        t.setChallengeMode("REP");
+        t.setMotionId("HIGH_KNEE_RUN");
         t.setTier(tier);
         t.setSupportedDifficultiesJson("[\"EASY\",\"MEDIUM\",\"HARD\"]");
         t.setDifficultyProfilesJson("{\"EASY\":{\"targetCount\":12,\"maxDurationSec\":25}}");

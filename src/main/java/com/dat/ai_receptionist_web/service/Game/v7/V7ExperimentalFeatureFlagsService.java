@@ -9,12 +9,36 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
+import com.dat.ai_receptionist_web.domain.Game.v7.GameV7MissionTemplate;
 
 @Service
 @RequiredArgsConstructor
 public class V7ExperimentalFeatureFlagsService {
 
     private final V7ExperimentalProperties props;
+
+    public boolean isAcceptanceEnabled() {
+        return props.isAcceptanceEnabled();
+    }
+
+    public boolean allowsTemplate(GameV7MissionTemplate template) {
+        if (!template.isReleased() || template.getTemplateVersion() < 1
+                || (template.isExperimentalEconomyFlag() && !isAcceptanceEnabled())) return false;
+        if ("QUIZ".equals(template.getVerificationKind())) {
+            return "TKD_KNOWLEDGE".equals(template.getMissionGroup())
+                    || "CENTER_KNOWLEDGE".equals(template.getMissionGroup());
+        }
+        if ("COACH_CONFIRM".equals(template.getVerificationKind())) {
+            return "ATTENDANCE".equals(template.getMissionGroup());
+        }
+        if (!props.isAiCameraEnabled() || !"AI_CAMERA".equals(template.getVerificationKind())) return false;
+        String version = "HIGH_LEG_SWING".equals(template.getMotionId()) ? "5.0.2" : "5.0.1";
+        return isAllowedAlgorithmVersion(version) && switch (template.getMotionId() + "/" + template.getChallengeMode()) {
+            case "HIGH_KNEE_RUN/REP", "HIGH_KNEE_RUN/SPEED_UP", "HIGH_KNEE_RAISE/REP",
+                 "HIGH_LEG_SWING/PRECISION", "LEG_FLICK/RANDOM_REFLEX", "LEG_FLICK/SURVIVAL" -> true;
+            default -> false;
+        };
+    }
 
     public ExperimentalFeatureFlags getFlags(UUID tenantId) {
         return new ExperimentalFeatureFlags(

@@ -56,7 +56,7 @@ class V7QuizServiceTest {
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper();
-        quizBankService = new V7QuizBankService(questionRepository, reviewQueueRepository, gameCatalogService, objectMapper);
+        quizBankService = new V7QuizBankService(questionRepository, reviewQueueRepository, gameCatalogService, objectMapper, new com.dat.ai_receptionist_web.service.Game.v7.V7ExperimentalFeatureFlagsService(new com.dat.ai_receptionist_web.config.V7ExperimentalProperties()));
         quizEngineService = new V7QuizEngineService(
                 quizBankService,
                 quizAttemptRepository,
@@ -361,6 +361,8 @@ class V7QuizServiceTest {
         q.setCorrectAnswerJson("{\"optionId\":\"" + correctOption + "\"}");
         q.setExplanation("Explanation ABCD");
         q.setApprovalStatus("APPROVED");
+        q.setApprovedByUserId(UUID.randomUUID());
+        q.setApprovedAt(java.time.Instant.now());
         return q;
     }
 
@@ -376,6 +378,8 @@ class V7QuizServiceTest {
         q.setCorrectAnswerJson("{\"optionId\":\"" + correctOption + "\"}");
         q.setExplanation("Explanation TF");
         q.setApprovalStatus("APPROVED");
+        q.setApprovedByUserId(UUID.randomUUID());
+        q.setApprovedAt(java.time.Instant.now());
         return q;
     }
 
@@ -392,6 +396,8 @@ class V7QuizServiceTest {
         q.setCorrectAnswerJson("{\"pairs\":[{\"leftId\":\"L1\",\"rightId\":\"R1\"},{\"leftId\":\"L2\",\"rightId\":\"R2\"}]}");
         q.setExplanation("Explanation Matching");
         q.setApprovalStatus("APPROVED");
+        q.setApprovedByUserId(UUID.randomUUID());
+        q.setApprovedAt(java.time.Instant.now());
         return q;
     }
 }

@@ -40,6 +40,7 @@ public class V7MissionAssignmentService {
     private final V7CharacterStatFormService statFormService;
     private final V7ExperimentalFeatureFlagsService flagsService;
     private final ObjectMapper objectMapper;
+    private final V7QuizBankService quizBank;
 
     @Transactional
     public GetDailyMissionsResponse getDailyMissions(UUID tenantId, UUID studentId) {
@@ -124,17 +125,20 @@ public class V7MissionAssignmentService {
             throw new ApiException(GameErrorCode.MISSION_SWAP_NOT_ALLOWED, "Cannot swap a slot with consumed or reserved entitlements.");
         }
 
+        var assigned = slotRepo.findByDailyAssignmentIdOrderBySlotIdAsc(assignment.getId()).stream()
+                .map(GameV7DailySlot::getTemplateId).toList();
         List<GameV7MissionTemplate> candidates = dedupeLatestByTemplateId(templateRepo.findReleasedForTenant(tenantId)).stream()
                 .filter(t -> "STANDARD".equals(t.getTier()))
                 .filter(t -> slot.getMissionGroup().equals(t.getMissionGroup()))
-                .filter(t -> !slot.getTemplateId().equals(t.getTemplateId()))
+                .filter(t -> !assigned.contains(t.getTemplateId()))
+                .filter(t -> !"QUIZ".equals(t.getVerificationKind()) || hasQuizContent(tenantId, t))
                 .toList();
 
         if (candidates.isEmpty()) {
             throw new ApiException(GameErrorCode.MISSION_SWAP_NOT_ALLOWED, "No alternative released template in group " + slot.getMissionGroup());
         }
 
-        int pickIdx = Math.abs(Objects.hash(tenantId, studentId, today, slot.getSlotId())) % candidates.size();
+        int pickIdx = Math.floorMod(Objects.hash(tenantId, studentId, today, slot.getSlotId()), candidates.size());
         GameV7MissionTemplate replacement = candidates.get(pickIdx);
 
         Map<String, String> unlockMap = unlockRepo.findByTenantIdAndStudentId(tenantId, studentId).stream()
@@ -255,7 +259,7 @@ public class V7MissionAssignmentService {
 
         // 3 STD_PHYSICAL
         for (int i = 0; i < 3; i++) {
-            GameV7MissionTemplate tpl = pickWithFallback(stdPhysicalPool, i);
+            GameV7MissionTemplate tpl = pickDistinct(stdPhysicalPool, i);
             if (tpl != null) {
                 createdSlots.add(buildSlot(tenantId, studentId, today, assignment.getId(),
                         "PHY_" + (i + 1), "STD_PHYSICAL", tpl, unlockMap, createdEntitlements));
@@ -263,15 +267,15 @@ public class V7MissionAssignmentService {
         }
 
         // 2 STD_KNOWLEDGE (1 TKD_KNOWLEDGE + 1 CENTER_KNOWLEDGE by default)
-        GameV7MissionTemplate knw1 = pickWithFallback(tkdKnowledgePool, 0);
-        if (knw1 == null) knw1 = pickWithFallback(centerKnowledgePool, 0);
+        GameV7MissionTemplate knw1 = pickDistinct(tkdKnowledgePool, 0);
+        if (!hasQuizContent(tenantId, knw1)) knw1 = null;
         if (knw1 != null) {
             createdSlots.add(buildSlot(tenantId, studentId, today, assignment.getId(),
                     "KNW_1", "STD_KNOWLEDGE", knw1, unlockMap, createdEntitlements));
         }
 
-        GameV7MissionTemplate knw2 = pickWithFallback(centerKnowledgePool, 0);
-        if (knw2 == null) knw2 = pickWithFallback(tkdKnowledgePool, 1);
+        GameV7MissionTemplate knw2 = pickDistinct(centerKnowledgePool, 0);
+        if (!hasQuizContent(tenantId, knw2)) knw2 = null;
         if (knw2 != null) {
             createdSlots.add(buildSlot(tenantId, studentId, today, assignment.getId(),
                     "KNW_2", "STD_KNOWLEDGE", knw2, unlockMap, createdEntitlements));
@@ -279,7 +283,7 @@ public class V7MissionAssignmentService {
 
         // 2 ADV_PHYSICAL
         for (int i = 0; i < 2; i++) {
-            GameV7MissionTemplate tpl = pickWithFallback(advPhysicalPool, i);
+            GameV7MissionTemplate tpl = pickDistinct(advPhysicalPool, i);
             if (tpl != null) {
                 createdSlots.add(buildSlot(tenantId, studentId, today, assignment.getId(),
                         "ADV_" + (i + 1), "ADV_PHYSICAL", tpl, unlockMap, createdEntitlements));
@@ -287,7 +291,7 @@ public class V7MissionAssignmentService {
         }
 
         // 1 ATTENDANCE (separate)
-        GameV7MissionTemplate att = pickWithFallback(attendancePool, 0);
+        GameV7MissionTemplate att = pickDistinct(attendancePool, 0);
         if (att != null) {
             createdSlots.add(buildSlot(tenantId, studentId, today, assignment.getId(),
                     "ATT_1", "ATTENDANCE", att, unlockMap, createdEntitlements));
@@ -345,9 +349,18 @@ public class V7MissionAssignmentService {
         return slot;
     }
 
+    private boolean hasQuizContent(UUID tenantId, GameV7MissionTemplate template) {
+        if (template == null) return false;
+        int count = support.readJsonNode(template.getDifficultyProfilesJson()).path("EASY").path("targetCount").asInt();
+        return count > 0 && quizBank.getApprovedPool(tenantId, template.getMissionGroup(), "EASY").size() >= count;
+    }
+
     private void applySafetyEligibility(GameV7DailySlot slot, GameV7MissionTemplate tpl) {
         JsonNode safety = support.readJsonNode(tpl.getSafetyEligibilityJson());
-        if (safety.path("requiresCoachApproval").asBoolean(false)) {
+        if (!flagsService.isAcceptanceEnabled() && (safety.has("minAge") || safety.has("injuryExcludeTags"))) {
+            slot.setEligible(false);
+            slot.setIneligibleReason("SAFETY_REVIEW_REQUIRED");
+        } else if (safety.path("requiresCoachApproval").asBoolean(false)) {
             slot.setEligible(false);
             slot.setIneligibleReason("COACH_APPROVAL_REQUIRED");
         } else {
@@ -359,7 +372,7 @@ public class V7MissionAssignmentService {
     private List<GameV7MissionTemplate> dedupeLatestByTemplateId(List<GameV7MissionTemplate> list) {
         Map<String, GameV7MissionTemplate> map = new LinkedHashMap<>();
         for (GameV7MissionTemplate t : list) {
-            if (!"PUNCH_TARGET".equals(t.getMotionId())) map.putIfAbsent(t.getTemplateId(), t);
+            if (flagsService.allowsTemplate(t)) map.putIfAbsent(t.getTemplateId(), t);
         }
         return new ArrayList<>(map.values());
     }
@@ -370,9 +383,8 @@ public class V7MissionAssignmentService {
         return copy;
     }
 
-    private GameV7MissionTemplate pickWithFallback(List<GameV7MissionTemplate> list, int idx) {
-        if (list.isEmpty()) return null;
-        return list.get(idx % list.size());
+    private GameV7MissionTemplate pickDistinct(List<GameV7MissionTemplate> list, int idx) {
+        return idx < list.size() ? list.get(idx) : null;
     }
 
     private DailyMissionAssignmentDto toAssignmentDto(GameMissionAssignment a, List<DailyMissionSlotDto> slots) {

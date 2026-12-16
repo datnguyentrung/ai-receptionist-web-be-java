@@ -38,6 +38,9 @@ public class V7CoachAttendanceService {
     @Transactional
     public ConfirmAttendanceResponse confirmAttendance(
             UUID tenantId, UUID coachUserId, ConfirmAttendanceRequest request) {
+        if (!flagsService.isAcceptanceEnabled()) {
+            throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Attendance reward policy pending approval.");
+        }
         if (request.studentId() == null || request.classSessionId() == null) {
             throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "studentId and classSessionId are required.");
         }

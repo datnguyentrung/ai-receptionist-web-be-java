@@ -137,7 +137,7 @@ public class V7MissionRewardService implements V7DailyQuizRewardDelegate, V7Miss
                 .findFirst()
                 .orElseThrow(() -> new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Mission template not found."));
 
-        if (!template.isReleased() || !slot.isEligible()
+        if (!flagsService.allowsTemplate(template) || !"AI_CAMERA".equals(template.getVerificationKind()) || !slot.isEligible()
                 || slot.getTemplateVersion() != attempt.getTemplateVersion()) {
             throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Template or slot is not eligible.");
         }

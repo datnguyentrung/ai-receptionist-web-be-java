@@ -22,6 +22,9 @@ public interface GameV7QuizQuestionRepository extends JpaRepository<GameV7QuizQu
             @Param("tenantId") UUID tenantId,
             @Param("groupName") String groupName);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    java.util.Optional<GameV7QuizQuestion> findByTenantIdAndId(UUID tenantId, UUID id);
+
     List<GameV7QuizQuestion> findByTenantIdAndGroupNameAndApprovalStatus(
             UUID tenantId, String groupName, String approvalStatus);
 }

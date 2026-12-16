@@ -130,6 +130,10 @@ public class V7MissionAttemptService {
         }
 
         GameV7MissionTemplate template = findTemplate(tenantId, slot.getTemplateId(), slot.getTemplateVersion());
+        if (!flagsService.allowsTemplate(template) || !"AI_CAMERA".equals(template.getVerificationKind())
+                || !support.readJsonNode(template.getDifficultyProfilesJson()).has(requestedDiff)) {
+            throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Motion or difficulty is unavailable.");
+        }
         ChallengeConfigDto challengeConfig = support.buildChallengeConfig(template, requestedDiff);
 
         UUID attemptId = UUID.randomUUID();

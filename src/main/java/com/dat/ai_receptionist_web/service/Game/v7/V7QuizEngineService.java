@@ -65,7 +65,7 @@ public class V7QuizEngineService {
             if (!tenantId.equals(slot.getTenantId()) || !studentId.equals(slot.getStudentId())) {
                 throw new ApiException(GameErrorCode.CHAPTER_LOCKED, "Slot ownership mismatch");
             }
-            if (!"STD_KNOWLEDGE".equals(slot.getSlotType())) {
+            if (!"STD_KNOWLEDGE".equals(slot.getSlotType()) || !req.group().equals(slot.getMissionGroup()) || !slot.isEligible()) {
                 throw new ApiException(GameErrorCode.INVALID_STATE_TRANSITION, "Target slot is not STD_KNOWLEDGE");
             }
         }
@@ -163,7 +163,9 @@ public class V7QuizEngineService {
 
         for (UUID qId : questionIds) {
             GameV7QuizQuestion q = questionMap.get(qId);
-            if (q == null) continue;
+            if (!quizBankService.canPlay(tenantId, attempt.getGroupName(), q)) {
+                throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Question no longer available");
+            }
             questionItems.add(toPublicQuestionItem(q));
 
             QuizAnswerSubmission sub = submissionMap.get(qId);

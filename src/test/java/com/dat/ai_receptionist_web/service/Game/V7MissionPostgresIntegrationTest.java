@@ -14,7 +14,7 @@ class V7MissionPostgresIntegrationTest {
         assertThat(url).matches("jdbc:postgresql://(127[.]0[.]0[.]1|localhost):[0-9]+/taeklink_v7_test_[a-z0-9_]+");
         String user = System.getenv("V7_TEST_DATABASE_USER");
         String password = System.getenv("V7_TEST_DATABASE_PASSWORD");
-        var flyway = Flyway.configure().dataSource(url, user, password)
+        var flyway = Flyway.configure().javaMigrations(new com.dat.ai_receptionist_web.migration.V63__migrate_marketing_tokens(new org.springframework.mock.env.MockEnvironment())).dataSource(url, user, password)
                 .locations("classpath:db/migration").target("73").load();
         flyway.migrate();
         assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("73");

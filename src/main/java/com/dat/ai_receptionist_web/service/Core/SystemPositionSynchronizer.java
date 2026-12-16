@@ -9,6 +9,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.dat.ai_receptionist_web.context.TenantContext;
 import java.util.List;
 import java.util.UUID;
 
@@ -59,8 +60,11 @@ public class SystemPositionSynchronizer implements ApplicationRunner {
             if (positionRepository.findByCodeIgnoreCase(spec.code()).isEmpty()) {
                 createdCount++;
             }
+            // Fixed legacy ids are only meaningful for the default tenant; other tenants get fresh ids\r
+            // (position_id is globally unique and RLS hides other tenants' rows from the SQL guard).
+            UUID positionId = TenantContext.DEFAULT_TENANT_ID.equals(tenantId) ? spec.id() : UUID.randomUUID();
             positionRepository.upsertSystemPosition(
-                    spec.id(),
+                    positionId,
                     tenantId,
                     spec.code(),
                     spec.name(),

@@ -1,4 +1,4 @@
-param([switch]$Check)
+param([switch]$Check,[switch]$Standard)
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot '..')
 $env:JAVA_HOME = 'D:\Tools\openjdk-26.0.2'
@@ -39,8 +39,11 @@ $env:JWT_REFRESH_TOKEN_VALIDITY_IN_SECONDS="7200"
 $env:BYTESCALE_ACCOUNT_ID=$env:BYTESCALE_API_KEY=$env:FACEBOOK_APP_ID=$env:FACEBOOK_APP_SECRET=([guid]::NewGuid().ToString("N"))
 $env:SPRING_DATA_REDIS_PORT="56379"
 $env:SPRING_RABBITMQ_PORT="55672"
+if ($Standard) { .\mvnw.cmd -q spring-boot:run "-Dspring-boot.run.jvmArguments=-Duser.timezone=Asia/Ho_Chi_Minh"; exit $LASTEXITCODE }
 $xml=[xml](Get-Content (Get-ChildItem target/surefire-reports/TEST-*V7*.xml | Select-Object -First 1).FullName -Raw)
 $cp=($xml.testsuite.properties.property | Where-Object name -eq 'java.class.path').value
 $cp=$cp -replace '^[^;]+;',''
 @('-cp',('"'+$cp.Replace('\','/')+'"'),'scripts/Phase5Acceptance.java') | Set-Content target/args5
 & "$env:JAVA_HOME\bin\java.exe" '-XX:TieredStopAtLevel=1' '@target/args5'
+
+

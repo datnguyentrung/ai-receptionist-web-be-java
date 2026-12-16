@@ -19,7 +19,7 @@ public interface PositionRepository extends JpaRepository<Position, UUID> {
     @Modifying
     @Query(value = """
             insert into core.position (position_id, tenant_id, code, name, description, active, created_at, updated_at)
-            values (:positionId, :tenantId, :code, :name, :description, true, current_timestamp, current_timestamp)
+            values (case when exists (select 1 from core.position p where p.position_id = :positionId and not (p.tenant_id = :tenantId and upper(p.code) = upper(:code))) then gen_random_uuid() else :positionId end, :tenantId, :code, :name, :description, true, current_timestamp, current_timestamp)
             on conflict (tenant_id, code) do update
             set name = excluded.name,
                 description = excluded.description,

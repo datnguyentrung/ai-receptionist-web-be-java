@@ -47,7 +47,7 @@ public class GameQuizEngineService {
     private final ObjectMapper objectMapper;
 
     @Transactional
-    public StartQuizSessionResponse startSession(UUID tenantId, UUID studentId, StartQuizSessionRequest req) {
+    public StartQuizSessionResponse startSession(UUID studentId, StartQuizSessionRequest req) {
         if (req == null || !VALID_PURPOSES.contains(req.purpose()) || !VALID_MODES.contains(req.mode())) {
             throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Invalid quiz purpose or mode");
         }
@@ -56,14 +56,14 @@ public class GameQuizEngineService {
             if (!"TKD_KNOWLEDGE".equals(req.group())) {
                 throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "UNLOCK quiz requires TKD_KNOWLEDGE group");
             }
-            validateUnlockGate(tenantId, studentId, req.dailyAssignmentId(), req.targetSlotId(), req.targetEntitlementIndex());
+            validateUnlockGate(studentId, req.dailyAssignmentId(), req.targetSlotId(), req.targetEntitlementIndex());
         } else if ("DAILY".equals(req.purpose())) {
             if (req.dailyAssignmentId() == null || req.targetSlotId() == null || req.targetSlotId().isBlank()) {
                 throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "dailyAssignmentId and targetSlotId are required for DAILY quiz");
             }
             GameMissionDay day = missionDayRepository.findById(req.dailyAssignmentId())
                     .orElseThrow(() -> new ApiException(GameErrorCode.ATTEMPT_NOT_FOUND, "Daily slot not found"));
-            if (!tenantId.equals(day.getTenantId()) || !studentId.equals(day.getStudentId())) {
+            if (!studentId.equals(day.getStudentId())) {
                 throw new ApiException(GameErrorCode.CHAPTER_LOCKED, "Slot ownership mismatch");
             }
             EmbeddedSlot slot = support.findSlot(support.readSlots(day), req.targetSlotId())
@@ -74,7 +74,7 @@ public class GameQuizEngineService {
         }
 
         List<GameContentCatalog> pool = new ArrayList<>(
-                quizBankService.getApprovedPool(tenantId, req.group(), req.difficulty()));
+                quizBankService.getApprovedPool(req.group(), req.difficulty()));
         if ("UNLOCK".equals(req.purpose()) && pool.size() < UNLOCK_QUESTION_COUNT) {
             throw new ApiException(GameErrorCode.VERIFICATION_REJECTED,
                     "Insufficient APPROVED TKD_KNOWLEDGE questions for UNLOCK quiz (need " + UNLOCK_QUESTION_COUNT + ")");
@@ -93,7 +93,6 @@ public class GameQuizEngineService {
         List<UUID> selectedIds = selected.stream().map(GameContentCatalog::getId).toList();
         GameActivityRecord attempt = new GameActivityRecord();
         attempt.setId(UUID.randomUUID());
-        attempt.setTenantId(tenantId);
         attempt.setStudentId(studentId);
         attempt.setMissionDayId(req.dailyAssignmentId());
         attempt.setActivityType(GameActivityRecord.TYPE_QUIZ);
@@ -124,7 +123,6 @@ public class GameQuizEngineService {
 
     @Transactional
     public SubmitQuizSessionResponse submitSession(
-            UUID tenantId,
             UUID studentId,
             UUID quizSessionId,
             SubmitQuizSessionRequest req
@@ -135,15 +133,15 @@ public class GameQuizEngineService {
 
         if (req.idempotencyKey() != null && !req.idempotencyKey().isBlank()) {
             Optional<GameActivityRecord> existingByKey = activityRepository
-                    .findByTenantIdAndStudentIdAndActivityTypeAndIdempotencyKey(
-                            tenantId, studentId, GameActivityRecord.TYPE_QUIZ, req.idempotencyKey());
+                    .findByStudentIdAndActivityTypeAndIdempotencyKey(
+                            studentId, GameActivityRecord.TYPE_QUIZ, req.idempotencyKey());
             if (existingByKey.isPresent()) {
                 return buildIdempotentReplayResponse(existingByKey.get());
             }
         }
 
         GameActivityRecord attempt = activityRepository
-                .findByIdAndTenantIdAndStudentIdAndActivityType(quizSessionId, tenantId, studentId, GameActivityRecord.TYPE_QUIZ)
+                .findByIdAndStudentIdAndActivityType(quizSessionId, studentId, GameActivityRecord.TYPE_QUIZ)
                 .orElseThrow(() -> new ApiException(GameErrorCode.ATTEMPT_NOT_FOUND, "Quiz session not found: " + quizSessionId));
 
         if (!"IN_PROGRESS".equals(attempt.getStatus())) {
@@ -174,7 +172,7 @@ public class GameQuizEngineService {
 
         for (UUID qId : questionIds) {
             GameContentCatalog q = questionMap.get(qId);
-            if (!quizBankService.canPlay(tenantId, groupName, q)) {
+            if (!quizBankService.canPlay(groupName, q)) {
                 throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Question no longer available");
             }
             questionItems.add(toPublicQuestionItem(q));
@@ -183,9 +181,9 @@ public class GameQuizEngineService {
             GradeResult graded = gradeQuestion(q, sub);
             if (graded.correct()) {
                 score++;
-                markMasteredIfInQueue(tenantId, studentId, qId);
+                markMasteredIfInQueue(studentId, qId);
             } else {
-                enqueueWrongAnswer(tenantId, studentId, qId, attempt.getId());
+                enqueueWrongAnswer(studentId, qId, attempt.getId());
             }
             String explanation = quizBankService.readSpec(q).path("explanation").asText("");
             feedbackList.add(new QuizQuestionFeedback(
@@ -220,7 +218,7 @@ public class GameQuizEngineService {
         QuizRewardClaimDto rewardClaim = null;
 
         if ("UNLOCK".equals(purpose) && passed) {
-            unlockedEntitlement = applyAtomicUnlock(tenantId, studentId, attempt);
+            unlockedEntitlement = applyAtomicUnlock(studentId, attempt);
         } else if ("DAILY".equals(purpose) && passed) {
             GameDailyQuizRewardDelegate rewardDelegate = dailyQuizRewardDelegateProvider.getIfAvailable();
             if (rewardDelegate != null) {
@@ -233,7 +231,7 @@ public class GameQuizEngineService {
                         ? req.idempotencyKey()
                         : "QUIZ_" + attempt.getId();
                 rewardClaim = rewardDelegate.grantDailyQuizReward(
-                        tenantId, studentId, attempt.getMissionDayId(), attempt.getSlotId(), businessDate, idemKey);
+                        studentId, attempt.getMissionDayId(), attempt.getSlotId(), businessDate, idemKey);
             }
         }
         // PRACTICE grants 0 coins, 0 EXP, 0 stats by design.
@@ -250,7 +248,6 @@ public class GameQuizEngineService {
     private record UnlockGateContext(GameMissionDay day, List<EmbeddedSlot> slots, EmbeddedSlot slot, EmbeddedEntitlement target) {}
 
     private UnlockGateContext validateUnlockGate(
-            UUID tenantId,
             UUID studentId,
             UUID dailyAssignmentId,
             String targetSlotId,
@@ -264,7 +261,7 @@ public class GameQuizEngineService {
 
         GameMissionDay day = missionDayRepository.findById(dailyAssignmentId)
                 .orElseThrow(() -> new ApiException(GameErrorCode.ATTEMPT_NOT_FOUND, "Target slot not found"));
-        if (!tenantId.equals(day.getTenantId()) || !studentId.equals(day.getStudentId())) {
+        if (!studentId.equals(day.getStudentId())) {
             throw new ApiException(GameErrorCode.CHAPTER_LOCKED, "Slot ownership mismatch");
         }
         List<EmbeddedSlot> slots = support.readSlots(day);
@@ -297,9 +294,9 @@ public class GameQuizEngineService {
         return new UnlockGateContext(day, slots, slot, target);
     }
 
-    private UnlockedEntitlementDto applyAtomicUnlock(UUID tenantId, UUID studentId, GameActivityRecord attempt) {
+    private UnlockedEntitlementDto applyAtomicUnlock(UUID studentId, GameActivityRecord attempt) {
         UnlockGateContext ctx = validateUnlockGate(
-                tenantId, studentId, attempt.getMissionDayId(), attempt.getSlotId(), attempt.getEntitlementIndex());
+                studentId, attempt.getMissionDayId(), attempt.getSlotId(), attempt.getEntitlementIndex());
         UUID proofId = UUID.randomUUID();
         attempt.setUnlockProofId(proofId);
 
@@ -345,13 +342,12 @@ public class GameQuizEngineService {
         }
     }
 
-    private void enqueueWrongAnswer(UUID tenantId, UUID studentId, UUID questionId, UUID quizAttemptId) {
+    private void enqueueWrongAnswer(UUID studentId, UUID questionId, UUID quizAttemptId) {
         GameQuizReviewQueue entry = reviewQueueRepository
-                .findByTenantIdAndStudentIdAndQuestionId(tenantId, studentId, questionId)
+                .findByStudentIdAndQuestionId(studentId, questionId)
                 .orElseGet(() -> {
                     GameQuizReviewQueue q = new GameQuizReviewQueue();
                     q.setId(UUID.randomUUID());
-                    q.setTenantId(tenantId);
                     q.setStudentId(studentId);
                     q.setQuestionId(questionId);
                     q.setWrongCount(0);
@@ -364,8 +360,8 @@ public class GameQuizEngineService {
         reviewQueueRepository.save(entry);
     }
 
-    private void markMasteredIfInQueue(UUID tenantId, UUID studentId, UUID questionId) {
-        reviewQueueRepository.findByTenantIdAndStudentIdAndQuestionId(tenantId, studentId, questionId)
+    private void markMasteredIfInQueue(UUID studentId, UUID questionId) {
+        reviewQueueRepository.findByStudentIdAndQuestionId(studentId, questionId)
                 .ifPresent(entry -> {
                     if (!entry.isMastered()) {
                         entry.setMastered(true);

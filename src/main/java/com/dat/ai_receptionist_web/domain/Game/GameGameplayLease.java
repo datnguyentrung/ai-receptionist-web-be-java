@@ -1,6 +1,5 @@
 package com.dat.ai_receptionist_web.domain.Game;
 
-import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -11,7 +10,7 @@ import java.util.UUID;
 @Getter @Setter
 @Entity
 @Table(name = "game_gameplay_lease", schema = "game")
-public class GameGameplayLease extends TenantScopedEntity {
+public class GameGameplayLease {
     @Id @Column(name = "lease_id") private UUID id;
     @Column(name = "student_id", nullable = false) private UUID studentId;
     @Column(name = "local_date", nullable = false) private LocalDate localDate;

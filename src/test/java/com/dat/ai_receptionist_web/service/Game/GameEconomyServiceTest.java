@@ -14,7 +14,7 @@ class GameEconomyServiceTest {
         GameCatalogService cat = new GameCatalogService(new ObjectMapper());
         cat.loadAll();
         GameProfileEconomyService svc = new GameProfileEconomyService(
-                cat, null, null, null, null, null, null, new ObjectMapper());
+                cat, null, null, null);
 
         GameWallet wallet = new GameWallet();
         wallet.setSavedStamina(60);

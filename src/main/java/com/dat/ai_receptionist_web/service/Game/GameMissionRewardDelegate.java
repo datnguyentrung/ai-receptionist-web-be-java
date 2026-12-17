@@ -12,14 +12,12 @@ import java.util.UUID;
  */
 public interface GameMissionRewardDelegate {
     FinishMissionAttemptResponse verifyAndRewardAttempt(
-            UUID tenantId,
             UUID studentId,
             UUID attemptId,
             FinishMissionAttemptRequest request
     );
 
     ConfirmAttendanceResponse grantAttendanceReward(
-            UUID tenantId,
             UUID studentId,
             UUID classSessionId,
             LocalDate businessDate

@@ -7,6 +7,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface GameAttendanceEntitlementRepository extends JpaRepository<GameAttendanceEntitlement, UUID> {
-    Optional<GameAttendanceEntitlement> findByTenantIdAndStudentIdAndOriginalSessionId(
-            UUID tenantId, UUID studentId, UUID originalSessionId);
+    Optional<GameAttendanceEntitlement> findByStudentIdAndOriginalSessionId(
+            UUID studentId, UUID originalSessionId);
 }

@@ -96,6 +96,11 @@ public class GameRunController {
         return gameRunService.abandonRun(currentStudentId(), runId);
     }
 
+    @PutMapping("/loadout")
+    public ProgressResponse equipLoadout(@RequestBody EquipLoadoutRequest request) {
+        return gameRunService.equipLoadout(currentStudentId(), request);
+    }
+
     @PutMapping("/loadout/ultimate")
     public ProgressResponse equipUltimate(@RequestBody EquipUltimateRequest request) {
         return gameRunService.equipUltimate(currentStudentId(), request);

@@ -186,9 +186,9 @@ public class GameMissionSupport {
         }
     }
 
-    public int resolveMaxDurationSec(UUID tenantId, String templateId, int templateVersion, String difficulty) {
-        List<GameContentCatalog> candidates = catalogRepo.findMissionTemplateByCodeAndVersionForTenant(
-                tenantId, templateId, templateVersion);
+    public int resolveMaxDurationSec(String templateId, int templateVersion, String difficulty) {
+        List<GameContentCatalog> candidates = catalogRepo.findMissionTemplateByCodeAndVersion(
+                templateId, templateVersion);
         if (candidates.isEmpty()) return 30;
         JsonNode profiles = readSpec(candidates.get(0)).path("difficultyProfiles");
         JsonNode diffNode = profiles.path(difficulty != null ? difficulty : "EASY");
@@ -234,9 +234,9 @@ public class GameMissionSupport {
         );
     }
 
-    public void sweepExpiredAttempts(UUID tenantId, UUID studentId, Instant now) {
-        List<GameActivityRecord> active = activityRepo.findByTenantIdAndStudentIdAndActivityTypeAndStatusIn(
-                tenantId, studentId, GameActivityRecord.TYPE_MISSION, List.of("CREATED", "ACTIVE"));
+    public void sweepExpiredAttempts(UUID studentId, Instant now) {
+        List<GameActivityRecord> active = activityRepo.findByStudentIdAndActivityTypeAndStatusIn(
+                studentId, GameActivityRecord.TYPE_MISSION, List.of("CREATED", "ACTIVE"));
         for (GameActivityRecord attempt : active) {
             if (attempt.getLeaseExpiresAt() != null && now.isAfter(attempt.getLeaseExpiresAt())) {
                 expireAttemptInternal(attempt, null, now);
@@ -249,7 +249,6 @@ public class GameMissionSupport {
             return false;
         }
         int maxDurationSec = resolveMaxDurationSec(
-                attempt.getTenantId(),
                 attempt.getTemplateId(),
                 attempt.getTemplateVersion() != null ? attempt.getTemplateVersion() : 1,
                 attempt.getDifficulty()

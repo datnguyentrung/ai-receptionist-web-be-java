@@ -66,21 +66,20 @@ class GameMidnightRolloverClockTest {
 
         playerStats = new GamePlayerStats();
         playerStats.setId(UUID.randomUUID());
-        playerStats.setTenantId(TENANT_ID);
         playerStats.setStudentId(STUDENT_ID);
         playerStats.setLastQualifiedStr(LocalDate.of(2026, 12, 14));
 
-        lenient().when(quizBank.getApprovedPool(eq(TENANT_ID), any(), eq("EASY")))
+        lenient().when(quizBank.getApprovedPool(any(), eq("EASY")))
                 .thenReturn(Collections.nCopies(10, null));
-        lenient().when(playerStatsRepo.findByTenantIdAndStudentId(TENANT_ID, STUDENT_ID))
+        lenient().when(playerStatsRepo.findByStudentId(STUDENT_ID))
                 .thenAnswer(inv -> Optional.of(playerStats));
-        lenient().when(playerStatsRepo.findByTenantIdAndStudentIdForUpdate(TENANT_ID, STUDENT_ID))
+        lenient().when(playerStatsRepo.findByStudentIdForUpdate(STUDENT_ID))
                 .thenAnswer(inv -> Optional.of(playerStats));
         lenient().when(playerStatsRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(playerStatsRepo.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
-        lenient().when(activityRepo.findByTenantIdAndStudentIdAndActivityTypeAndStatusIn(any(), any(), any(), any()))
+        lenient().when(activityRepo.findByStudentIdAndActivityTypeAndStatusIn(any(), any(), any()))
                 .thenReturn(List.of());
-        lenient().when(playerRepo.findByTenantIdAndStudentId(TENANT_ID, STUDENT_ID))
+        lenient().when(playerRepo.findByStudentId(STUDENT_ID))
                 .thenReturn(Optional.empty());
 
         List<GameContentCatalog> templates = List.of(
@@ -94,16 +93,16 @@ class GameMidnightRolloverClockTest {
                 tpl("CTQ-01", "CENTER_KNOWLEDGE", "QUIZ", null, null, "STANDARD"),
                 tpl("ATT-01", "ATTENDANCE", "COACH_CONFIRM", null, null, "STANDARD")
         );
-        lenient().when(catalogRepo.findReleasedMissionTemplatesForTenant(TENANT_ID)).thenReturn(templates);
-        lenient().when(catalogRepo.findMissionTemplateByCodeAndVersionForTenant(eq(TENANT_ID), any(), anyInt()))
+        lenient().when(catalogRepo.findReleasedMissionTemplates()).thenReturn(templates);
+        lenient().when(catalogRepo.findMissionTemplateByCodeAndVersion(any(), anyInt()))
                 .thenAnswer(inv -> {
-                    String tid = inv.getArgument(1);
+                    String tid = inv.getArgument(0);
                     return templates.stream().filter(t -> t.getCode().equals(tid)).toList();
                 });
 
-        lenient().when(missionDayRepo.findByTenantIdAndStudentIdAndBusinessDateAndMissionGroup(
-                        eq(TENANT_ID), eq(STUDENT_ID), any(), eq(GameMissionSupport.DAILY_MISSION_GROUP)))
-                .thenAnswer(inv -> Optional.ofNullable(daysByDate.get(inv.getArgument(2))));
+        lenient().when(missionDayRepo.findByStudentIdAndBusinessDateAndMissionGroup(
+                        eq(STUDENT_ID), any(), eq(GameMissionSupport.DAILY_MISSION_GROUP)))
+                .thenAnswer(inv -> Optional.ofNullable(daysByDate.get(inv.getArgument(1))));
         lenient().when(missionDayRepo.save(any())).thenAnswer(inv -> {
             GameMissionDay d = inv.getArgument(0);
             if (d.getId() == null) d.setId(UUID.randomUUID());
@@ -145,7 +144,7 @@ class GameMidnightRolloverClockTest {
         Instant afterMidnight = ZonedDateTime.of(2026, 12, 17, 0, 0, 0, 0, vn).toInstant();
 
         assignmentService.setClockForTest(Clock.fixed(beforeMidnight, vn));
-        GetDailyMissionsResponse day1 = assignmentService.getDailyMissions(TENANT_ID, STUDENT_ID);
+        GetDailyMissionsResponse day1 = assignmentService.getDailyMissions(STUDENT_ID);
         UUID day1AssignmentId = day1.assignment().slots().getFirst().dailyAssignmentId();
         assertEquals("2026-12-16", day1.assignment().businessDate());
 
@@ -163,11 +162,11 @@ class GameMidnightRolloverClockTest {
         }
         support.writeSlots(day1Entity, day1Slots);
 
-        PracticeQuotaDto day1Quota = assignmentService.getDailyMissions(TENANT_ID, STUDENT_ID).quotasBySlot().get("PHY_1");
+        PracticeQuotaDto day1Quota = assignmentService.getDailyMissions(STUDENT_ID).quotasBySlot().get("PHY_1");
         assertEquals(4, day1Quota.completedRewardedCount());
 
         assignmentService.setClockForTest(Clock.fixed(afterMidnight, vn));
-        GetDailyMissionsResponse day2 = assignmentService.getDailyMissions(TENANT_ID, STUDENT_ID);
+        GetDailyMissionsResponse day2 = assignmentService.getDailyMissions(STUDENT_ID);
         UUID day2AssignmentId = day2.assignment().slots().getFirst().dailyAssignmentId();
 
         assertEquals("2026-12-17", day2.assignment().businessDate());
@@ -185,7 +184,7 @@ class GameMidnightRolloverClockTest {
         assertEquals("LOCKED", day2Phy1.getEntitlements().get(3).getStatus());
         assertNull(day2Phy1.getEntitlements().get(3).getUnlockProofId());
 
-        ActiveFormDto formDay2 = statFormService.getActiveForm(TENANT_ID, STUDENT_ID, LocalDate.ofInstant(afterMidnight, vn));
+        ActiveFormDto formDay2 = statFormService.getActiveForm(STUDENT_ID, LocalDate.ofInstant(afterMidnight, vn));
         assertTrue(formDay2.buckets().get("STR").value() < 100.0,
                 "STR form should decay after 00:00 Asia/Ho_Chi_Minh rollover");
     }

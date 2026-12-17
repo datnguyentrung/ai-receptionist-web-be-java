@@ -1,6 +1,5 @@
 package com.dat.ai_receptionist_web.controller.Game;
 
-import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.dto.Game.GameMissionDtos.*;
 import com.dat.ai_receptionist_web.error.AttemptLeaseConflictException;
 import com.dat.ai_receptionist_web.service.Game.GameCoachAttendanceService;
@@ -28,10 +27,6 @@ public class GameMissionController {
         return SecurityUtil.getCurrentUserId().orElseThrow();
     }
 
-    private UUID currentTenantId() {
-        return TenantContext.requireTenantId();
-    }
-
     @ExceptionHandler(AttemptLeaseConflictException.class)
     public ResponseEntity<AttemptLeaseConflictError> handleLeaseConflict(AttemptLeaseConflictException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new AttemptLeaseConflictError(
@@ -45,22 +40,22 @@ public class GameMissionController {
 
     @GetMapping("/daily")
     public GetDailyMissionsResponse getDailyMissions() {
-        return assignmentService.getDailyMissions(currentTenantId(), currentUserId());
+        return assignmentService.getDailyMissions(currentUserId());
     }
 
     @PostMapping("/daily/swap")
     public SwapDailySlotResponse swapDailySlot(@RequestBody SwapDailySlotRequest request) {
-        return assignmentService.swapDailySlot(currentTenantId(), currentUserId(), request);
+        return assignmentService.swapDailySlot(currentUserId(), request);
     }
 
     @GetMapping("/attempts/active")
     public GetActiveAttemptResponse getActiveAttempt() {
-        return attemptService.getActiveAttempt(currentTenantId(), currentUserId());
+        return attemptService.getActiveAttempt(currentUserId());
     }
 
     @PostMapping("/attempts/start")
     public StartMissionAttemptResponse startAttempt(@RequestBody StartMissionAttemptRequest request) {
-        return attemptService.startAttempt(currentTenantId(), currentUserId(), request);
+        return attemptService.startAttempt(currentUserId(), request);
     }
 
     @PostMapping("/attempts/{attemptId}/heartbeat")
@@ -68,7 +63,7 @@ public class GameMissionController {
             @PathVariable UUID attemptId,
             @RequestBody HeartbeatMissionAttemptRequest request
     ) {
-        return attemptService.heartbeat(currentTenantId(), currentUserId(), attemptId, request);
+        return attemptService.heartbeat(currentUserId(), attemptId, request);
     }
 
     @PostMapping("/attempts/{attemptId}/finish")
@@ -76,7 +71,7 @@ public class GameMissionController {
             @PathVariable UUID attemptId,
             @RequestBody FinishMissionAttemptRequest request
     ) {
-        return attemptService.finish(currentTenantId(), currentUserId(), attemptId, request);
+        return attemptService.finish(currentUserId(), attemptId, request);
     }
 
     @PostMapping("/attempts/{attemptId}/retry")
@@ -84,7 +79,7 @@ public class GameMissionController {
             @PathVariable UUID attemptId,
             @RequestBody RetryMissionAttemptRequest request
     ) {
-        return attemptService.retry(currentTenantId(), currentUserId(), attemptId, request);
+        return attemptService.retry(currentUserId(), attemptId, request);
     }
 
     @PostMapping("/attempts/{attemptId}/cancel")
@@ -92,7 +87,7 @@ public class GameMissionController {
             @PathVariable UUID attemptId,
             @RequestBody CancelMissionAttemptRequest request
     ) {
-        return attemptService.cancel(currentTenantId(), currentUserId(), attemptId, request);
+        return attemptService.cancel(currentUserId(), attemptId, request);
     }
 
     @PostMapping("/attempts/{attemptId}/expire")
@@ -100,12 +95,12 @@ public class GameMissionController {
             @PathVariable UUID attemptId,
             @RequestBody(required = false) ExpireMissionAttemptRequest request
     ) {
-        return attemptService.expire(currentTenantId(), currentUserId(), attemptId, request);
+        return attemptService.expire(currentUserId(), attemptId, request);
     }
 
     @PostMapping("/attendance/confirm")
     @PreAuthorize("hasAnyRole('COACH','ADMIN','HEAD_COACH') or hasAnyAuthority('SESSION_ATTENDANCE_CREATE','SESSION_ATTENDANCE_UPDATE','ROLE_COACH','COACH')")
     public ConfirmAttendanceResponse confirmAttendance(@RequestBody ConfirmAttendanceRequest request) {
-        return attendanceService.confirmAttendance(currentTenantId(), currentUserId(), request);
+        return attendanceService.confirmAttendance(currentUserId(), request);
     }
 }

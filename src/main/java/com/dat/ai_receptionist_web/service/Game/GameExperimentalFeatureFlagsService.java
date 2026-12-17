@@ -35,10 +35,6 @@ public class GameExperimentalFeatureFlagsService {
         } catch (Exception e) {
             return false;
         }
-        boolean experimentalEconomyFlag = spec.path("experimentalEconomyFlag").asBoolean(true);
-        if (experimentalEconomyFlag && !isAcceptanceEnabled()) {
-            return false;
-        }
         String verificationKind = spec.path("verificationKind").asText("");
         if ("QUIZ".equals(verificationKind)) {
             return "TKD_KNOWLEDGE".equals(template.getGroupName())
@@ -58,7 +54,7 @@ public class GameExperimentalFeatureFlagsService {
         };
     }
 
-    public ExperimentalFeatureFlags getFlags(UUID tenantId) {
+    public ExperimentalFeatureFlags getFlags() {
         return new ExperimentalFeatureFlags(
                 props.isAiCameraEnabled(),
                 props.isPilotConservativeCapsEnabled(),

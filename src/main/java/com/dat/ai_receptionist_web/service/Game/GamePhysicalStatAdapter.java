@@ -20,9 +20,9 @@ public class GamePhysicalStatAdapter {
         this.playerStatsRepository = playerStatsRepository;
     }
 
-    public PhysicalSnapshotDto loadPhysicalSnapshot(UUID tenantId, UUID studentId) {
+    public PhysicalSnapshotDto loadPhysicalSnapshot(UUID studentId) {
         if (playerStatsRepository != null) {
-            Optional<GamePlayerStats> statsOpt = playerStatsRepository.findByTenantIdAndStudentId(tenantId, studentId);
+            Optional<GamePlayerStats> statsOpt = playerStatsRepository.findByStudentId(studentId);
             if (statsOpt.isPresent()) {
                 GamePlayerStats sf = statsOpt.get();
                 double strength = effectiveStat(sf.getPStr(), sf.getFStr());

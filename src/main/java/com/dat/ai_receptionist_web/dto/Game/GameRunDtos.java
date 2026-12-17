@@ -241,8 +241,34 @@ public final class GameRunDtos {
             PhysicalSnapshotDto physicalSnapshot,
             CombatStatsDto combatStats,
             RunResponse activeRun,
-            int revision
-    ) {}
+            int revision,
+            List<String> equippedLoadout,
+            int unlockedLoadoutSlots
+    ) {
+        public ProgressResponse(
+                UUID playerId,
+                UUID tenantId,
+                String catalogVersion,
+                int coins,
+                int exp,
+                int level,
+                List<String> unlockedChapterIds,
+                List<String> completedChapterIds,
+                List<String> ownedUltimateIds,
+                String equippedUltimateId,
+                List<String> ownedSkinIds,
+                String activeSkinId,
+                Map<String, Boolean> tutorialFlags,
+                PhysicalSnapshotDto physicalSnapshot,
+                CombatStatsDto combatStats,
+                RunResponse activeRun,
+                int revision
+        ) {
+            this(playerId, tenantId, catalogVersion, coins, exp, level, unlockedChapterIds, completedChapterIds,
+                    ownedUltimateIds, equippedUltimateId, ownedSkinIds, activeSkinId, tutorialFlags,
+                    physicalSnapshot, combatStats, activeRun, revision, List.of("tolo"), 1);
+        }
+    }
 
     public record CheckpointResponse(
             RunResponse run,
@@ -257,8 +283,21 @@ public final class GameRunDtos {
             String equippedUltimateId,
             String status,
             int runRevision,
-            Instant startedAt
-    ) {}
+            Instant startedAt,
+            List<String> equippedLoadout
+    ) {
+        public BossAttemptResponse(
+                UUID attemptId,
+                UUID runId,
+                String chapterId,
+                String equippedUltimateId,
+                String status,
+                int runRevision,
+                Instant startedAt
+        ) {
+            this(attemptId, runId, chapterId, equippedUltimateId, status, runRevision, startedAt, List.of("tolo"));
+        }
+    }
 
     public record BossFinishResponse(
             boolean verified,
@@ -305,8 +344,15 @@ public final class GameRunDtos {
 
     public record StartBossAttemptRequest(
             Integer expectedRevision,
-            String equippedUltimateId
-    ) {}
+            String equippedUltimateId,
+            List<String> loadout
+    ) {
+        public StartBossAttemptRequest(Integer expectedRevision, String equippedUltimateId) {
+            this(expectedRevision, equippedUltimateId, null);
+        }
+    }
+
+    public record EquipLoadoutRequest(List<String> techniqueIds) {}
 
     public record UltimateCastInput(
             String castId,

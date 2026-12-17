@@ -57,30 +57,27 @@ public class GameRunService {
 
     @Transactional
     public ProgressResponse getProgress(UUID studentId) {
-        UUID tenantId = TenantContext.requireTenantId();
-        GamePlayer player = ensurePlayer(tenantId, studentId);
-        return buildProgressResponse(tenantId, studentId, player);
+        GamePlayer player = ensurePlayer(studentId);
+        return buildProgressResponse(studentId, player);
     }
 
     @Transactional(readOnly = true)
     public Optional<RunResponse> getActiveRun(UUID studentId) {
-        UUID tenantId = TenantContext.requireTenantId();
         return playSessionRepository
-                .findFirstByTenantIdAndStudentIdAndSessionTypeAndStatusInOrderByStartedAtDesc(
-                        tenantId, studentId, GamePlaySession.TYPE_RUN, ACTIVE_RUN_STATUSES)
+                .findFirstByStudentIdAndSessionTypeAndStatusInOrderByStartedAtDesc(
+                        studentId, GamePlaySession.TYPE_RUN, ACTIVE_RUN_STATUSES)
                 .map(this::toRunResponse);
     }
 
     @Transactional
     public RunResponse startRun(UUID studentId, StartRunRequest request) {
-        UUID tenantId = TenantContext.requireTenantId();
         if (request == null || request.catalogVersion() == null
                 || !catalogService.getCatalogVersion().equals(request.catalogVersion())) {
             throw new ApiException(GameErrorCode.CATALOG_VERSION_MISMATCH,
                     "Expected catalogVersion=" + catalogService.getCatalogVersion());
         }
 
-        GamePlayer player = ensurePlayer(tenantId, studentId);
+        GamePlayer player = ensurePlayer(studentId);
 
         String chapterId = request.chapterId() != null ? request.chapterId() : GameAdventureCatalogService.DEFAULT_CHAPTER_ID;
         ChapterSpec chapter = catalogService.findChapter(chapterId)
@@ -92,8 +89,8 @@ public class GameRunService {
         }
 
         playSessionRepository
-                .findFirstByTenantIdAndStudentIdAndSessionTypeAndStatusInOrderByStartedAtDesc(
-                        tenantId, studentId, GamePlaySession.TYPE_RUN, ACTIVE_RUN_STATUSES)
+                .findFirstByStudentIdAndSessionTypeAndStatusInOrderByStartedAtDesc(
+                        studentId, GamePlaySession.TYPE_RUN, ACTIVE_RUN_STATUSES)
                 .ifPresent(existing -> {
                     existing.setStatus("ABANDONED");
                     existing.setEndedAt(Instant.now());
@@ -102,7 +99,7 @@ public class GameRunService {
                     playSessionRepository.save(existing);
                 });
 
-        PhysicalSnapshotDto snapshot = statAdapter.loadPhysicalSnapshot(tenantId, studentId);
+        PhysicalSnapshotDto snapshot = statAdapter.loadPhysicalSnapshot(studentId);
         CombatStatsDto combatStats = statAdapter.mapToCombatStats(snapshot);
         RunBuildDto initialBuild = catalogService.createInitialBuild(combatStats.maxHp());
 
@@ -124,7 +121,6 @@ public class GameRunService {
 
         GamePlaySession run = new GamePlaySession();
         run.setId(UUID.randomUUID());
-        run.setTenantId(tenantId);
         run.setStudentId(studentId);
         run.setSessionType(GamePlaySession.TYPE_RUN);
         run.setMode("CLIMBING");
@@ -144,8 +140,7 @@ public class GameRunService {
 
     @Transactional
     public CheckpointResponse recordCheckpoint(UUID studentId, UUID runId, CheckpointRequest request) {
-        UUID tenantId = TenantContext.requireTenantId();
-        GamePlaySession run = requireOwnedRun(tenantId, studentId, runId);
+        GamePlaySession run = requireOwnedRun(studentId, runId);
         requireExpectedRevision(run, request != null ? request.expectedRevision() : null);
 
         if (!"CLIMBING".equals(run.getStatus())) {
@@ -157,12 +152,12 @@ public class GameRunService {
         ChapterSpec chapter = catalogService.findChapter(run.getTargetId())
                 .orElseThrow(() -> new ApiException(GameErrorCode.RUN_NOT_FOUND));
 
-        GamePlayer player = ensurePlayer(tenantId, studentId);
-        GameWallet wallet = economyService.getOrCreateWallet(tenantId, studentId);
+        GamePlayer player = ensurePlayer(studentId);
+        GameWallet wallet = economyService.getOrCreateWallet(studentId);
         ObjectNode state = readStateNode(run);
         List<RewardClaimItem> platformClaims = collectPlatformCheckpoints(run.getId(), state, chapter, request.platformIds());
         int coinsDelta = economyService
-                .applyRewardClaimsBatch(tenantId, studentId, player, wallet, run.getId(), platformClaims, false)
+                .applyRewardClaimsBatch(studentId, player, wallet, run.getId(), platformClaims, false)
                 .awardedCoins();
 
         if (request.lastSafeX() != null) state.put("lastSafeX", request.lastSafeX());
@@ -175,7 +170,7 @@ public class GameRunService {
         run.setUpdatedAt(Instant.now());
         playSessionRepository.save(run);
 
-        recordEvents(tenantId, studentId, run.getId(), request.events());
+        recordEvents(studentId, run.getId(), request.events());
 
         return new CheckpointResponse(toRunResponse(run), coinsDelta, wallet.getGoldG());
     }
@@ -215,8 +210,7 @@ public class GameRunService {
 
     @Transactional
     public OfferResponse requestOffer(UUID studentId, UUID runId, RequestOfferRequest request) {
-        UUID tenantId = TenantContext.requireTenantId();
-        GamePlaySession run = requireOwnedRun(tenantId, studentId, runId);
+        GamePlaySession run = requireOwnedRun(studentId, runId);
         requireExpectedRevision(run, request != null ? request.expectedRevision() : null);
 
         String sourceType = request.sourceType();
@@ -286,8 +280,7 @@ public class GameRunService {
 
     @Transactional
     public RunResponse selectOffer(UUID studentId, UUID runId, UUID offerId, SelectOfferRequest request) {
-        UUID tenantId = TenantContext.requireTenantId();
-        GamePlaySession run = requireOwnedRun(tenantId, studentId, runId);
+        GamePlaySession run = requireOwnedRun(studentId, runId);
         requireExpectedRevision(run, request != null ? request.expectedRevision() : null);
 
         List<EmbeddedSkillOffer> offers = new ArrayList<>(readOffers(run.getSkillOffersJson()));
@@ -337,8 +330,7 @@ public class GameRunService {
 
     @Transactional
     public RunResponse enterBossGate(UUID studentId, UUID runId, BossGateRequest request) {
-        UUID tenantId = TenantContext.requireTenantId();
-        GamePlaySession run = requireOwnedRun(tenantId, studentId, runId);
+        GamePlaySession run = requireOwnedRun(studentId, runId);
         requireExpectedRevision(run, request != null ? request.expectedRevision() : null);
 
         if (!"CLIMBING".equals(run.getStatus()) && !"BOSS_GATE".equals(run.getStatus())) {
@@ -362,8 +354,7 @@ public class GameRunService {
 
     @Transactional
     public BossAttemptResponse startBossAttempt(UUID studentId, UUID runId, StartBossAttemptRequest request) {
-        UUID tenantId = TenantContext.requireTenantId();
-        GamePlaySession run = requireOwnedRun(tenantId, studentId, runId);
+        GamePlaySession run = requireOwnedRun(studentId, runId);
         requireExpectedRevision(run, request != null ? request.expectedRevision() : null);
 
         ObjectNode runState = readStateNode(run);
@@ -373,7 +364,7 @@ public class GameRunService {
                     "Boss gate must be unlocked before starting a boss attempt");
         }
 
-        GamePlayer player = ensurePlayer(tenantId, studentId);
+        GamePlayer player = ensurePlayer(studentId);
         String ultimateId = request.equippedUltimateId() != null && !request.equippedUltimateId().isBlank()
                 ? request.equippedUltimateId()
                 : player.getEquippedUltimateId();
@@ -386,8 +377,15 @@ public class GameRunService {
         runState.set("activeBuild", runState.get("climbingBuild"));
         runState.set("bossLootClaimedThresholds", objectMapper.createArrayNode());
 
+        List<String> resolvedLoadout = resolveAndValidateLoadout(
+                player,
+                readNodeAs(runState.get("climbingBuild"), RunBuildDto.class),
+                request != null ? request.loadout() : null
+        );
+
         ObjectNode attemptState = objectMapper.createObjectNode();
         attemptState.put("equippedUltimateId", ultimateId);
+        attemptState.set("equippedLoadout", objectMapper.valueToTree(resolvedLoadout));
         attemptState.put("verificationStatus", "PENDING");
         attemptState.put("rewardCoins", 0);
         attemptState.put("rewardExp", 0);
@@ -396,7 +394,6 @@ public class GameRunService {
 
         GamePlaySession attempt = new GamePlaySession();
         attempt.setId(UUID.randomUUID());
-        attempt.setTenantId(tenantId);
         attempt.setStudentId(studentId);
         attempt.setSessionType(GamePlaySession.TYPE_BOSS_ATTEMPT);
         attempt.setParentSessionId(run.getId());
@@ -423,7 +420,8 @@ public class GameRunService {
                 ultimateId,
                 attempt.getStatus(),
                 run.getStateVersion(),
-                attempt.getStartedAt()
+                attempt.getStartedAt(),
+                resolvedLoadout
         );
     }
 
@@ -434,15 +432,14 @@ public class GameRunService {
             UUID attemptId,
             FinishBossAttemptRequest request
     ) {
-        UUID tenantId = TenantContext.requireTenantId();
-        GamePlaySession run = requireOwnedRun(tenantId, studentId, runId);
+        GamePlaySession run = requireOwnedRun(studentId, runId);
         requireExpectedRevision(run, request != null ? request.expectedRevision() : null);
 
-        GamePlayer player = ensurePlayer(tenantId, studentId);
-        GameWallet wallet = economyService.getOrCreateWallet(tenantId, studentId);
+        GamePlayer player = ensurePlayer(studentId);
+        GameWallet wallet = economyService.getOrCreateWallet(studentId);
         GamePlaySession attempt = playSessionRepository
-                .findByIdAndTenantIdAndStudentIdAndSessionTypeAndParentSessionId(
-                        attemptId, tenantId, studentId, GamePlaySession.TYPE_BOSS_ATTEMPT, runId)
+                .findByIdAndStudentIdAndSessionTypeAndParentSessionId(
+                        attemptId, studentId, GamePlaySession.TYPE_BOSS_ATTEMPT, runId)
                 .orElseGet(() -> {
                     ObjectNode initState = objectMapper.createObjectNode();
                     initState.put("equippedUltimateId", player.getEquippedUltimateId());
@@ -451,7 +448,6 @@ public class GameRunService {
                     initState.put("rewardExp", 0);
                     GamePlaySession created = new GamePlaySession();
                     created.setId(attemptId != null ? attemptId : UUID.randomUUID());
-                    created.setTenantId(tenantId);
                     created.setStudentId(studentId);
                     created.setSessionType(GamePlaySession.TYPE_BOSS_ATTEMPT);
                     created.setParentSessionId(run.getId());
@@ -551,7 +547,7 @@ public class GameRunService {
             playerDirty = true;
         }
 
-        recordEvents(tenantId, studentId, run.getId(), request.events());
+        recordEvents(studentId, run.getId(), request.events());
 
         ObjectNode attemptState = readStateNode(attempt);
         String equippedUltimateId = attemptState.path("equippedUltimateId").asText(player.getEquippedUltimateId());
@@ -567,7 +563,7 @@ public class GameRunService {
         if ("defeat".equals(outcome)) {
             if (!pendingClaims.isEmpty()) {
                 economyService.applyRewardClaimsBatch(
-                        tenantId, studentId, player, wallet, run.getId(), pendingClaims, false);
+                        studentId, player, wallet, run.getId(), pendingClaims, false);
             }
             if (playerDirty) {
                 playerRepository.save(player);
@@ -588,7 +584,7 @@ public class GameRunService {
             run.setUpdatedAt(Instant.now());
             playSessionRepository.save(run);
 
-            ProgressResponse progress = buildProgressResponse(tenantId, studentId, player, wallet, toRunResponse(run));
+            ProgressResponse progress = buildProgressResponse(studentId, player, wallet, toRunResponse(run));
             return new BossFinishResponse(
                     true, "DEFEAT_RECORDED", "defeat",
                     0, 0,
@@ -621,7 +617,7 @@ public class GameRunService {
 
         int levelBefore = player.getAccountLevel();
         BatchRewardResult rewardResult = economyService.applyRewardClaimsBatch(
-                tenantId, studentId, player, wallet, run.getId(), pendingClaims, false);
+                studentId, player, wallet, run.getId(), pendingClaims, false);
         boolean awarded = rewardResult.awardedExp() > 0 || rewardResult.awardedCoins() > 0;
 
         attempt.setStatus("VICTORY");
@@ -636,6 +632,9 @@ public class GameRunService {
         if (!completed.contains(chapter.id())) {
             completed.add(chapter.id());
             player.setCompletedChapterIds(writeJson(completed));
+        }
+        if (player.getUnlockedLoadoutSlots() < 3 && !completed.isEmpty()) {
+            player.setUnlockedLoadoutSlots(3);
         }
 
         String nextChapterId = catalogService.getNextChapterId(chapter.id());
@@ -661,7 +660,7 @@ public class GameRunService {
         run.setUpdatedAt(Instant.now());
         playSessionRepository.save(run);
 
-        ProgressResponse progress = buildProgressResponse(tenantId, studentId, player, wallet, null);
+        ProgressResponse progress = buildProgressResponse(studentId, player, wallet, null);
         boolean leveledUp = progress.level() > levelBefore;
 
         return new BossFinishResponse(
@@ -681,8 +680,7 @@ public class GameRunService {
 
     @Transactional
     public AbandonResponse abandonRun(UUID studentId, UUID runId) {
-        UUID tenantId = TenantContext.requireTenantId();
-        GamePlaySession run = requireOwnedRun(tenantId, studentId, runId);
+        GamePlaySession run = requireOwnedRun(studentId, runId);
         if (!ACTIVE_RUN_STATUSES.contains(run.getStatus())) {
             return new AbandonResponse(true);
         }
@@ -696,9 +694,28 @@ public class GameRunService {
     }
 
     @Transactional
+    public ProgressResponse equipLoadout(UUID studentId, EquipLoadoutRequest request) {
+        GamePlayer player = ensurePlayer(studentId);
+        RunBuildDto climbingBuild = playSessionRepository
+                .findFirstByStudentIdAndSessionTypeAndStatusInOrderByStartedAtDesc(
+                        studentId, GamePlaySession.TYPE_RUN, ACTIVE_RUN_STATUSES)
+                .map(run -> readNodeAs(readStateNode(run).get("climbingBuild"), RunBuildDto.class))
+                .orElse(null);
+
+        List<String> requested = request != null ? request.techniqueIds() : null;
+        if (requested == null || requested.isEmpty()) {
+            throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Loadout must contain at least 1 technique");
+        }
+        List<String> validated = resolveAndValidateLoadout(player, climbingBuild, requested);
+        player.setEquippedLoadout(writeJson(validated));
+        player.setUpdatedAt(Instant.now());
+        playerRepository.save(player);
+        return buildProgressResponse(studentId, player);
+    }
+
+    @Transactional
     public ProgressResponse equipUltimate(UUID studentId, EquipUltimateRequest request) {
-        UUID tenantId = TenantContext.requireTenantId();
-        GamePlayer player = ensurePlayer(tenantId, studentId);
+        GamePlayer player = ensurePlayer(studentId);
 
         String ultimateId = request != null ? request.ultimateId() : null;
         if (ultimateId == null || catalogService.findUltimate(ultimateId).isEmpty()) {
@@ -712,13 +729,12 @@ public class GameRunService {
         player.setEquippedUltimateId(ultimateId);
         player.setUpdatedAt(Instant.now());
         playerRepository.save(player);
-        return buildProgressResponse(tenantId, studentId, player);
+        return buildProgressResponse(studentId, player);
     }
 
     @Transactional
     public ProgressResponse equipSkin(UUID studentId, EquipSkinRequest request) {
-        UUID tenantId = TenantContext.requireTenantId();
-        GamePlayer player = ensurePlayer(tenantId, studentId);
+        GamePlayer player = ensurePlayer(studentId);
 
         String skinId = request != null ? request.skinId() : null;
         if (skinId == null || catalogService.findSkin(skinId).isEmpty()) {
@@ -732,24 +748,23 @@ public class GameRunService {
         player.setActiveSkinId(skinId);
         player.setUpdatedAt(Instant.now());
         playerRepository.save(player);
-        return buildProgressResponse(tenantId, studentId, player);
+        return buildProgressResponse(studentId, player);
     }
 
     @Transactional
     public ProgressResponse unlockSkin(UUID studentId, String skinId) {
-        UUID tenantId = TenantContext.requireTenantId();
-        GamePlayer player = ensurePlayer(tenantId, studentId);
+        GamePlayer player = ensurePlayer(studentId);
 
         SkinSpec skin = catalogService.findSkin(skinId)
                 .orElseThrow(() -> new ApiException(GameErrorCode.SKIN_NOT_OWNED, "Unknown skin: " + skinId));
 
         List<String> owned = new ArrayList<>(readStringList(player.getOwnedSkinIds()));
         if (owned.contains(skin.id())) {
-            return buildProgressResponse(tenantId, studentId, player);
+            return buildProgressResponse(studentId, player);
         }
 
         if (skin.costG() > 0) {
-            GameWallet wallet = gameWalletRepository.findByTenantIdAndStudentId(tenantId, studentId).orElseThrow();
+            GameWallet wallet = gameWalletRepository.findByStudentId(studentId).orElseThrow();
             if (wallet.getGoldG() < skin.costG()) {
                 throw new ApiException(GameErrorCode.INSUFFICIENT_COINS,
                         "Need " + skin.costG() + " coins, have " + wallet.getGoldG());
@@ -763,22 +778,24 @@ public class GameRunService {
         player.setActiveSkinId(skin.id());
         player.setUpdatedAt(Instant.now());
         playerRepository.save(player);
-        return buildProgressResponse(tenantId, studentId, player);
+        return buildProgressResponse(studentId, player);
     }
 
     @Transactional
     public ProgressResponse updateTutorialFlags(UUID studentId, TutorialFlagsRequest request) {
-        UUID tenantId = TenantContext.requireTenantId();
-        GamePlayer player = ensurePlayer(tenantId, studentId);
+        GamePlayer player = ensurePlayer(studentId);
 
         Map<String, Boolean> current = new LinkedHashMap<>(readBoolMap(player.getTutorialFlags()));
         if (request != null && request.flags() != null) {
             current.putAll(request.flags());
         }
         player.setTutorialFlags(writeJson(current));
+        if (Boolean.TRUE.equals(current.get("bossPracticeDone")) && player.getUnlockedLoadoutSlots() < 2) {
+            player.setUnlockedLoadoutSlots(2);
+        }
         player.setUpdatedAt(Instant.now());
         playerRepository.save(player);
-        return buildProgressResponse(tenantId, studentId, player);
+        return buildProgressResponse(studentId, player);
     }
 
     // ---- Verification Helpers ----
@@ -872,7 +889,7 @@ public class GameRunService {
         }
     }
 
-    private void recordEvents(UUID tenantId, UUID studentId, UUID runId, List<RunEventInput> events) {
+    private void recordEvents(UUID studentId, UUID runId, List<RunEventInput> events) {
         if (events == null || events.isEmpty()) return;
         validateEventsBatchSize(events);
         int lastSeq = playEventRepository.findTopBySessionIdAndEventKindOrderBySeqDesc(runId, GamePlayEvent.KIND_RUN_EVENT)
@@ -888,7 +905,6 @@ public class GameRunService {
             }
             GamePlayEvent entity = new GamePlayEvent();
             entity.setId(UUID.randomUUID());
-            entity.setTenantId(tenantId);
             entity.setSessionId(runId);
             entity.setStudentId(studentId);
             entity.setEventKind(GamePlayEvent.KIND_RUN_EVENT);
@@ -906,14 +922,14 @@ public class GameRunService {
 
     // ---- Internal Helpers ----
 
-    private GamePlayer ensurePlayer(UUID tenantId, UUID studentId) {
-        return playerRepository.findByTenantIdAndStudentId(tenantId, studentId)
-                .orElseGet(() -> economyService.getOrCreatePlayer(tenantId, studentId, null));
+    private GamePlayer ensurePlayer(UUID studentId) {
+        return playerRepository.findByStudentId(studentId)
+                .orElseGet(() -> economyService.getOrCreatePlayer(studentId, null));
     }
 
-    private GamePlaySession requireOwnedRun(UUID tenantId, UUID studentId, UUID runId) {
-        return playSessionRepository.findByIdAndTenantIdAndStudentIdAndSessionTypeForUpdate(
-                        runId, tenantId, studentId, GamePlaySession.TYPE_RUN)
+    private GamePlaySession requireOwnedRun(UUID studentId, UUID runId) {
+        return playSessionRepository.findByIdAndStudentIdAndSessionTypeForUpdate(
+                        runId, studentId, GamePlaySession.TYPE_RUN)
                 .orElseThrow(() -> new ApiException(GameErrorCode.RUN_NOT_FOUND));
     }
 
@@ -924,24 +940,24 @@ public class GameRunService {
         }
     }
 
-    private ProgressResponse buildProgressResponse(UUID tenantId, UUID studentId, GamePlayer player) {
-        GameWallet wallet = economyService.getOrCreateWallet(tenantId, studentId);
+    private ProgressResponse buildProgressResponse(UUID studentId, GamePlayer player) {
+        GameWallet wallet = economyService.getOrCreateWallet(studentId);
         RunResponse activeRun = playSessionRepository
-                .findFirstByTenantIdAndStudentIdAndSessionTypeAndStatusInOrderByStartedAtDesc(
-                        tenantId, studentId, GamePlaySession.TYPE_RUN, ACTIVE_RUN_STATUSES)
+                .findFirstByStudentIdAndSessionTypeAndStatusInOrderByStartedAtDesc(
+                        studentId, GamePlaySession.TYPE_RUN, ACTIVE_RUN_STATUSES)
                 .map(this::toRunResponse)
                 .orElse(null);
-        return buildProgressResponse(tenantId, studentId, player, wallet, activeRun);
+        return buildProgressResponse(studentId, player, wallet, activeRun);
     }
 
     private ProgressResponse buildProgressResponse(
-            UUID tenantId, UUID studentId, GamePlayer player, GameWallet wallet, RunResponse activeRun) {
-        PhysicalSnapshotDto snapshot = statAdapter.loadPhysicalSnapshot(tenantId, studentId);
+            UUID studentId, GamePlayer player, GameWallet wallet, RunResponse activeRun) {
+        PhysicalSnapshotDto snapshot = statAdapter.loadPhysicalSnapshot(studentId);
         CombatStatsDto combatStats = statAdapter.mapToCombatStats(snapshot);
 
         return new ProgressResponse(
                 studentId,
-                tenantId,
+                TenantContext.getTenantIdOrNull(),
                 catalogService.getCatalogVersion(),
                 wallet.getGoldG(),
                 player.getAccountXp(),
@@ -956,8 +972,68 @@ public class GameRunService {
                 snapshot,
                 combatStats,
                 activeRun,
-                player.getVersion()
+                player.getVersion(),
+                readLoadout(player),
+                Math.max(1, Math.min(3, player.getUnlockedLoadoutSlots()))
         );
+    }
+
+    private List<String> readLoadout(GamePlayer player) {
+        List<String> raw = readStringList(player.getEquippedLoadout());
+        List<String> normalized = new ArrayList<>();
+        for (String id : raw) {
+            String mapped = "shot".equals(id) ? "tolo" : id;
+            if (catalogService.findTechnique(mapped).isPresent() && !normalized.contains(mapped)) {
+                normalized.add(mapped);
+            }
+        }
+        if (normalized.isEmpty()) {
+            normalized.add("tolo");
+        }
+        int cap = Math.max(1, Math.min(3, player.getUnlockedLoadoutSlots()));
+        return normalized.size() > cap ? new ArrayList<>(normalized.subList(0, cap)) : normalized;
+    }
+
+    private List<String> resolveAndValidateLoadout(
+            GamePlayer player,
+            RunBuildDto climbingBuild,
+            List<String> requested
+    ) {
+        int maxSlots = Math.max(1, Math.min(3, player.getUnlockedLoadoutSlots()));
+        if (requested == null || requested.isEmpty()) {
+            return readLoadout(player);
+        }
+        if (requested.size() > maxSlots) {
+            throw new ApiException(GameErrorCode.VERIFICATION_REJECTED,
+                    "Loadout exceeds unlocked slots (" + maxSlots + ")");
+        }
+        Set<String> owned = new LinkedHashSet<>();
+        owned.add("tolo");
+        if (climbingBuild != null && climbingBuild.techniques() != null) {
+            for (String tid : climbingBuild.techniques()) {
+                owned.add("shot".equals(tid) ? "tolo" : tid);
+            }
+        }
+        owned.addAll(readLoadout(player));
+
+        List<String> out = new ArrayList<>();
+        for (String rawId : requested) {
+            if (rawId == null || rawId.isBlank()) {
+                throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Invalid technique ID in loadout");
+            }
+            String tid = "shot".equals(rawId) ? "tolo" : rawId;
+            if (catalogService.findTechnique(tid).isEmpty()) {
+                throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Unknown technique: " + rawId);
+            }
+            if (!owned.contains(tid)) {
+                throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Technique not owned: " + tid);
+            }
+            if (out.contains(tid)) {
+                throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Duplicate technique in loadout: " + tid);
+            }
+            out.add(tid);
+        }
+        return out;
     }
 
     private RunResponse toRunResponse(GamePlaySession run) {

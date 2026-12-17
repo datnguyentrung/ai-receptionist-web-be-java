@@ -1,6 +1,5 @@
 package com.dat.ai_receptionist_web.domain.Game;
 
-import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -14,7 +13,7 @@ import java.util.UUID;
 @Setter
 @Entity
 @Table(name = "game_player", schema = "game")
-public class GamePlayer extends TenantScopedEntity {
+public class GamePlayer {
     @Id
     @Column(name = "player_id")
     private UUID id;
@@ -76,6 +75,13 @@ public class GamePlayer extends TenantScopedEntity {
 
     @Column(name = "active_skin_id", nullable = false, length = 64)
     private String activeSkinId = "tbot_classic";
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "equipped_loadout", nullable = false, columnDefinition = "jsonb")
+    private String equippedLoadout = "[\"tolo\"]";
+
+    @Column(name = "unlocked_loadout_slots", nullable = false)
+    private int unlockedLoadoutSlots = 1;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "tutorial_flags", nullable = false, columnDefinition = "jsonb")

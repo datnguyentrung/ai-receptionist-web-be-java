@@ -21,9 +21,6 @@ public class GameContentCatalog {
     @Column(name = "content_id")
     private UUID id;
 
-    @Column(name = "tenant_id")
-    private UUID tenantId;
-
     @Column(name = "content_type", nullable = false, length = 24)
     private String contentType;
 

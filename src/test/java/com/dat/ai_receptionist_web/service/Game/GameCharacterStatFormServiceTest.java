@@ -55,9 +55,9 @@ class GameCharacterStatFormServiceTest {
         storedStatForm = null;
         storedRestDates = new ArrayList<>();
 
-        lenient().when(playerStatsRepository.findByTenantIdAndStudentId(TENANT_ID, STUDENT_ID))
+        lenient().when(playerStatsRepository.findByStudentId(STUDENT_ID))
                 .thenAnswer(inv -> Optional.ofNullable(storedStatForm));
-        lenient().when(playerStatsRepository.findByTenantIdAndStudentIdForUpdate(TENANT_ID, STUDENT_ID))
+        lenient().when(playerStatsRepository.findByStudentIdForUpdate(STUDENT_ID))
                 .thenAnswer(inv -> Optional.ofNullable(storedStatForm));
         lenient().when(playerStatsRepository.save(any(GamePlayerStats.class)))
                 .thenAnswer(inv -> {
@@ -69,17 +69,17 @@ class GameCharacterStatFormServiceTest {
                     storedStatForm = inv.getArgument(0);
                     return storedStatForm;
                 });
-        lenient().when(jdbcTemplate.queryForList(anyString(), eq(LocalDate.class), eq(TENANT_ID), eq(STUDENT_ID), any(), any()))
+        lenient().when(jdbcTemplate.queryForList(anyString(), eq(LocalDate.class), eq(STUDENT_ID), any(), any()))
                 .thenAnswer(inv -> {
-                    LocalDate from = inv.getArgument(4);
-                    LocalDate to = inv.getArgument(5);
+                    LocalDate from = inv.getArgument(3);
+                    LocalDate to = inv.getArgument(4);
                     return storedRestDates.stream()
                             .filter(d -> !d.isBefore(from) && !d.isAfter(to))
                             .sorted()
                             .toList();
                 });
-        lenient().when(rewardLedgerRepository.findTop20ByTenantIdAndStudentIdAndEntryTypeOrderByCreatedAtDesc(
-                        TENANT_ID, STUDENT_ID, GameRewardLedger.ENTRY_REWARD_CLAIM))
+        lenient().when(rewardLedgerRepository.findTop20ByStudentIdAndEntryTypeOrderByCreatedAtDesc(
+                        STUDENT_ID, GameRewardLedger.ENTRY_REWARD_CLAIM))
                 .thenReturn(List.of());
     }
 
@@ -92,7 +92,7 @@ class GameCharacterStatFormServiceTest {
         weights.put("DISCIPLINE_7TH", 1.0); // Must be ignored
 
         StatFormUpdateResult res1 = service.applyMissionStatAndFormGrowth(
-                TENANT_ID, STUDENT_ID, weights, "HARD", 1.0, true, 1.0, day1
+                STUDENT_ID, weights, "HARD", 1.0, true, 1.0, day1
         );
         assertEquals(3, res1.stats().axes().get("STR"));
         assertEquals(3, res1.stats().axes().get("SPD"));
@@ -101,7 +101,7 @@ class GameCharacterStatFormServiceTest {
         assertEquals(6, res1.stats().dailyStatPointsUsed());
 
         StatFormUpdateResult res2 = service.applyMissionStatAndFormGrowth(
-                TENANT_ID, STUDENT_ID, weights, "HARD", 1.0, true, 1.0, day1
+                STUDENT_ID, weights, "HARD", 1.0, true, 1.0, day1
         );
         assertEquals(3, res2.stats().axes().get("STR"));
         assertEquals(3, res2.stats().axes().get("SPD"));
@@ -109,7 +109,7 @@ class GameCharacterStatFormServiceTest {
 
         LocalDate day2 = day1.plusDays(1);
         StatFormUpdateResult res3 = service.applyMissionStatAndFormGrowth(
-                TENANT_ID, STUDENT_ID, weights, "EASY", 0.0, true, 1.0, day2
+                STUDENT_ID, weights, "EASY", 0.0, true, 1.0, day2
         );
         assertEquals(4, res3.stats().axes().get("STR"));
         assertEquals(4, res3.stats().axes().get("SPD"));
@@ -119,7 +119,6 @@ class GameCharacterStatFormServiceTest {
     void loadsPhysicalSnapshotFromConsolidatedPlayerStats() {
         GamePlayerStats s = new GamePlayerStats();
         s.setId(UUID.randomUUID());
-        s.setTenantId(TENANT_ID);
         s.setStudentId(STUDENT_ID);
         s.setPStr(72);
         s.setPEnd(64);
@@ -128,7 +127,7 @@ class GameCharacterStatFormServiceTest {
         s.setPAcc(58);
         storedStatForm = s;
 
-        GetCharacterStatsAndFormResponse response = service.getCharacterStatsAndForm(TENANT_ID, STUDENT_ID);
+        GetCharacterStatsAndFormResponse response = service.getCharacterStatsAndForm(STUDENT_ID);
         assertEquals(72, response.stats().axes().get("STR"));
         assertEquals(64, response.stats().axes().get("END"));
         assertEquals(80, response.stats().axes().get("SPD"));
@@ -136,7 +135,7 @@ class GameCharacterStatFormServiceTest {
         assertEquals(58, response.stats().axes().get("ACC"));
         assertEquals(0, response.stats().axes().get("INT"));
 
-        PhysicalSnapshotDto snapshot = physicalStatAdapter.loadPhysicalSnapshot(TENANT_ID, STUDENT_ID);
+        PhysicalSnapshotDto snapshot = physicalStatAdapter.loadPhysicalSnapshot(STUDENT_ID);
         assertEquals(72.0, snapshot.strength(), 0.01);
         assertEquals(64.0, snapshot.endurance(), 0.01);
         assertEquals(80.0, snapshot.speed(), 0.01);
@@ -147,25 +146,25 @@ class GameCharacterStatFormServiceTest {
     void activeFormGracePeriodAcceleratingDecayFloorAndIdempotency() {
         LocalDate day0 = LocalDate.of(2026, 12, 1);
         service.applyMissionStatAndFormGrowth(
-                TENANT_ID, STUDENT_ID, Map.of("STR", 1.0), "HARD", 1.0, true, 1.0, day0
+                STUDENT_ID, Map.of("STR", 1.0), "HARD", 1.0, true, 1.0, day0
         );
 
-        ActiveFormDto day1Form = service.getActiveForm(TENANT_ID, STUDENT_ID, day0.plusDays(1));
+        ActiveFormDto day1Form = service.getActiveForm(STUDENT_ID, day0.plusDays(1));
         assertEquals(100, day1Form.buckets().get("STR").value());
 
-        ActiveFormDto day2Form = service.getActiveForm(TENANT_ID, STUDENT_ID, day0.plusDays(2));
+        ActiveFormDto day2Form = service.getActiveForm(STUDENT_ID, day0.plusDays(2));
         assertEquals(100, day2Form.buckets().get("STR").value());
 
-        ActiveFormDto day3Form = service.getActiveForm(TENANT_ID, STUDENT_ID, day0.plusDays(3));
+        ActiveFormDto day3Form = service.getActiveForm(STUDENT_ID, day0.plusDays(3));
         assertEquals(98, day3Form.buckets().get("STR").value());
 
-        ActiveFormDto day3Repeat = service.getActiveForm(TENANT_ID, STUDENT_ID, day0.plusDays(3));
+        ActiveFormDto day3Repeat = service.getActiveForm(STUDENT_ID, day0.plusDays(3));
         assertEquals(98, day3Repeat.buckets().get("STR").value());
 
-        ActiveFormDto day5Form = service.getActiveForm(TENANT_ID, STUDENT_ID, day0.plusDays(5));
+        ActiveFormDto day5Form = service.getActiveForm(STUDENT_ID, day0.plusDays(5));
         assertEquals(88, day5Form.buckets().get("STR").value());
 
-        ActiveFormDto day30Form = service.getActiveForm(TENANT_ID, STUDENT_ID, day0.plusDays(30));
+        ActiveFormDto day30Form = service.getActiveForm(STUDENT_ID, day0.plusDays(30));
         assertEquals(50, day30Form.buckets().get("STR").value());
         assertTrue(storedStatForm.getPStr() > 0);
     }
@@ -174,23 +173,23 @@ class GameCharacterStatFormServiceTest {
     void coachRestOverrideFreezesDecayAndKnowledgeDoesNotRestorePhysicalForm() {
         LocalDate day0 = LocalDate.of(2026, 12, 1);
         service.applyMissionStatAndFormGrowth(
-                TENANT_ID, STUDENT_ID, Map.of("STR", 1.0), "EASY", 0.0, true, 1.0, day0
+                STUDENT_ID, Map.of("STR", 1.0), "EASY", 0.0, true, 1.0, day0
         );
 
         storedRestDates.add(day0.plusDays(1));
         storedRestDates.add(day0.plusDays(2));
         storedRestDates.add(day0.plusDays(3));
 
-        ActiveFormDto day5Form = service.getActiveForm(TENANT_ID, STUDENT_ID, day0.plusDays(5));
+        ActiveFormDto day5Form = service.getActiveForm(STUDENT_ID, day0.plusDays(5));
         assertEquals(100, day5Form.buckets().get("STR").value());
         assertEquals(3, day5Form.restFreezeDates().size());
 
-        ActiveFormDto day10Form = service.getActiveForm(TENANT_ID, STUDENT_ID, day0.plusDays(10));
+        ActiveFormDto day10Form = service.getActiveForm(STUDENT_ID, day0.plusDays(10));
         double decayedStrForm = day10Form.buckets().get("STR").value();
         assertTrue(decayedStrForm < 100.0);
 
         StatFormUpdateResult knowRes = service.applyMissionStatAndFormGrowth(
-                TENANT_ID, STUDENT_ID, Map.of("INT", 1.0), "EASY", 1.0, false, 1.0, day0.plusDays(10)
+                STUDENT_ID, Map.of("INT", 1.0), "EASY", 1.0, false, 1.0, day0.plusDays(10)
         );
         assertEquals(decayedStrForm, knowRes.activeForm().buckets().get("STR").value());
     }
@@ -199,7 +198,6 @@ class GameCharacterStatFormServiceTest {
     void recentClaimsAreReturnedByProfileStats() {
         GameRewardLedger claim = new GameRewardLedger();
         claim.setId(UUID.randomUUID());
-        claim.setTenantId(TENANT_ID);
         claim.setStudentId(STUDENT_ID);
         claim.setEntryType(GameRewardLedger.ENTRY_REWARD_CLAIM);
         claim.setOperationKey("MISSION:123:PHY_1:0");
@@ -208,11 +206,11 @@ class GameCharacterStatFormServiceTest {
         claim.setExpAmount(25);
         claim.setCreatedAt(Instant.now());
 
-        lenient().when(rewardLedgerRepository.findTop20ByTenantIdAndStudentIdAndEntryTypeOrderByCreatedAtDesc(
-                        TENANT_ID, STUDENT_ID, GameRewardLedger.ENTRY_REWARD_CLAIM))
+        lenient().when(rewardLedgerRepository.findTop20ByStudentIdAndEntryTypeOrderByCreatedAtDesc(
+                        STUDENT_ID, GameRewardLedger.ENTRY_REWARD_CLAIM))
                 .thenReturn(List.of(claim));
 
-        GetCharacterStatsAndFormResponse response = service.getCharacterStatsAndForm(TENANT_ID, STUDENT_ID);
+        GetCharacterStatsAndFormResponse response = service.getCharacterStatsAndForm(STUDENT_ID);
         assertEquals(1, response.recentClaims().size());
         assertEquals("MISSION:123:PHY_1:0", response.recentClaims().get(0).businessKey());
     }

@@ -1,6 +1,5 @@
 package com.dat.ai_receptionist_web.domain.Game;
 
-import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -14,7 +13,7 @@ import java.util.UUID;
 @Setter
 @Entity
 @Table(name = "game_reward_ledger", schema = "game")
-public class GameRewardLedger extends TenantScopedEntity {
+public class GameRewardLedger {
     public static final String ENTRY_WALLET_TX = "WALLET_TX";
     public static final String ENTRY_REWARD_CLAIM = "REWARD_CLAIM";
 

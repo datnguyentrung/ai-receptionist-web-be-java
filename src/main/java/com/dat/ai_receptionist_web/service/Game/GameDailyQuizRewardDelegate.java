@@ -11,7 +11,6 @@ import java.util.UUID;
  */
 public interface GameDailyQuizRewardDelegate {
     QuizRewardClaimDto grantDailyQuizReward(
-            UUID tenantId,
             UUID studentId,
             UUID dailyAssignmentId,
             String slotId,

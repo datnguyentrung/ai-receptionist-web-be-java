@@ -1,6 +1,5 @@
 package com.dat.ai_receptionist_web.domain.Game;
 
-import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -14,7 +13,7 @@ import java.util.UUID;
 @Setter
 @Entity
 @Table(name = "game_play_session", schema = "game")
-public class GamePlaySession extends TenantScopedEntity {
+public class GamePlaySession {
     public static final String TYPE_RUN = "RUN";
     public static final String TYPE_BOSS_ATTEMPT = "BOSS_ATTEMPT";
     public static final String TYPE_BATTLE = "BATTLE";

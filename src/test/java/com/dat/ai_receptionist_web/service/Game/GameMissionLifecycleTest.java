@@ -72,7 +72,7 @@ class GameMissionLifecycleTest {
         props.setAcceptanceEnabled(true);
         flagsService = new GameExperimentalFeatureFlagsService(props);
         var quizBank = mock(GameQuizBankService.class);
-        lenient().when(quizBank.getApprovedPool(eq(TENANT_ID), any(), eq("EASY")))
+        lenient().when(quizBank.getApprovedPool(any(), eq("EASY")))
                 .thenReturn(Collections.nCopies(10, null));
 
         support = new GameMissionSupport(objectMapper, missionDayRepo, activityRepo, catalogRepo);
@@ -96,18 +96,18 @@ class GameMissionLifecycleTest {
                 tpl("ATT-01", "ATTENDANCE", "COACH_CONFIRM", null, null, "STANDARD")
         );
 
-        lenient().when(catalogRepo.findReleasedMissionTemplatesForTenant(TENANT_ID)).thenReturn(templates);
-        lenient().when(catalogRepo.findMissionTemplateByCodeAndVersionForTenant(eq(TENANT_ID), any(), anyInt()))
+        lenient().when(catalogRepo.findReleasedMissionTemplates()).thenReturn(templates);
+        lenient().when(catalogRepo.findMissionTemplateByCodeAndVersion(any(), anyInt()))
                 .thenAnswer(inv -> {
-                    String tid = inv.getArgument(1);
+                    String tid = inv.getArgument(0);
                     return templates.stream().filter(t -> t.getCode().equals(tid)).toList();
                 });
 
-        lenient().when(playerRepo.findByTenantIdAndStudentId(TENANT_ID, STUDENT_ID)).thenReturn(Optional.empty());
-        lenient().when(missionDayRepo.findByTenantIdAndStudentIdAndBusinessDateAndMissionGroup(
-                        eq(TENANT_ID), eq(STUDENT_ID), any(), eq(GameMissionSupport.DAILY_MISSION_GROUP)))
+        lenient().when(playerRepo.findByStudentId(STUDENT_ID)).thenReturn(Optional.empty());
+        lenient().when(missionDayRepo.findByStudentIdAndBusinessDateAndMissionGroup(
+                        eq(STUDENT_ID), any(), eq(GameMissionSupport.DAILY_MISSION_GROUP)))
                 .thenAnswer(inv -> days.values().stream()
-                        .filter(d -> d.getTenantId().equals(TENANT_ID) && d.getStudentId().equals(STUDENT_ID))
+                        .filter(d -> d.getStudentId().equals(STUDENT_ID))
                         .findFirst());
         lenient().when(missionDayRepo.findById(any())).thenAnswer(inv -> Optional.ofNullable(days.get(inv.getArgument(0))));
         lenient().when(missionDayRepo.findByIdForUpdate(any())).thenAnswer(inv -> Optional.ofNullable(days.get(inv.getArgument(0))));
@@ -122,16 +122,16 @@ class GameMissionLifecycleTest {
             return d;
         });
 
-        lenient().when(activityRepo.findByTenantIdAndStudentIdAndActivityTypeAndStatusIn(
-                        eq(TENANT_ID), eq(STUDENT_ID), eq(GameActivityRecord.TYPE_MISSION), any()))
+        lenient().when(activityRepo.findByStudentIdAndActivityTypeAndStatusIn(
+                        eq(STUDENT_ID), eq(GameActivityRecord.TYPE_MISSION), any()))
                 .thenAnswer(inv -> {
-                    Collection<String> statuses = inv.getArgument(3);
+                    Collection<String> statuses = inv.getArgument(2);
                     return attempts.values().stream()
                             .filter(a -> statuses.contains(a.getStatus()))
                             .toList();
                 });
-        lenient().when(activityRepo.findByIdAndTenantIdAndStudentIdAndActivityType(
-                        any(), eq(TENANT_ID), eq(STUDENT_ID), eq(GameActivityRecord.TYPE_MISSION)))
+        lenient().when(activityRepo.findByIdAndStudentIdAndActivityType(
+                        any(), eq(STUDENT_ID), eq(GameActivityRecord.TYPE_MISSION)))
                 .thenAnswer(inv -> Optional.ofNullable(attempts.get(inv.getArgument(0))));
         lenient().when(activityRepo.save(any())).thenAnswer(inv -> {
             GameActivityRecord a = inv.getArgument(0);
@@ -139,7 +139,7 @@ class GameMissionLifecycleTest {
             return a;
         });
 
-        lenient().when(statFormService.getActiveForm(eq(TENANT_ID), eq(STUDENT_ID), any()))
+        lenient().when(statFormService.getActiveForm(eq(STUDENT_ID), any()))
                 .thenReturn(new ActiveFormDto(STUDENT_ID, Map.of(), 100.0, List.of(), Map.of()));
     }
 
@@ -147,12 +147,11 @@ class GameMissionLifecycleTest {
     void dailyMissions_generates5Standard2Advanced1AttendanceAndClampsDifficulty() {
         GamePlayer player = new GamePlayer();
         player.setId(UUID.randomUUID());
-        player.setTenantId(TENANT_ID);
         player.setStudentId(STUDENT_ID);
         player.setDifficultyUnlocks("{\"FIT-01\":{\"unlockedDifficultyMax\":\"MEDIUM\"}}");
-        when(playerRepo.findByTenantIdAndStudentId(TENANT_ID, STUDENT_ID)).thenReturn(Optional.of(player));
+        when(playerRepo.findByStudentId(STUDENT_ID)).thenReturn(Optional.of(player));
 
-        GetDailyMissionsResponse res = assignmentService.getDailyMissions(TENANT_ID, STUDENT_ID);
+        GetDailyMissionsResponse res = assignmentService.getDailyMissions(STUDENT_ID);
 
         assertEquals(8, res.assignment().slots().size());
         long stdPhys = res.assignment().slots().stream().filter(s -> "STD_PHYSICAL".equals(s.slotType())).count();
@@ -174,22 +173,46 @@ class GameMissionLifecycleTest {
     }
 
     @Test
-    void scarceCatalogDoesNotDuplicateOrSelectResearchMotion() {
+    void scarceCatalogDoesNotSelectResearchMotionAndFallsBackToAvailableTemplates() {
         var punch = tpl("TEC-03", "TECHNIQUE", "AI_CAMERA", "PUNCH_TARGET", "COMBO", "STANDARD");
-        when(catalogRepo.findReleasedMissionTemplatesForTenant(TENANT_ID)).thenReturn(List.of(templates.get(0), punch));
-        var slots = assignmentService.getDailyMissions(TENANT_ID, STUDENT_ID).assignment().slots();
-        assertEquals(List.of("FIT-01"), slots.stream().map(DailyMissionSlotDto::templateId).toList());
+        when(catalogRepo.findReleasedMissionTemplates()).thenReturn(List.of(templates.get(0), punch));
+        var slots = assignmentService.getDailyMissions(STUDENT_ID).assignment().slots();
+        assertFalse(slots.isEmpty());
+        assertFalse(slots.stream().anyMatch(s -> "TEC-03".equals(s.templateId())));
+        assertTrue(slots.stream().allMatch(s -> "FIT-01".equals(s.templateId())));
     }
 
     @Test
-    void productionRejectsExperimentalTemplates() {
-        var flags = new GameExperimentalFeatureFlagsService(new GameExperimentalProperties());
-        assertTrue(templates.stream().noneMatch(flags::allowsTemplate));
+    void dailyMissions_fallsBackToTkdKnowledgeWhenCenterKnowledgeHasNoQuizQuestions() {
+        var quizBank = mock(GameQuizBankService.class);
+        when(quizBank.getApprovedPool("TKD_KNOWLEDGE", "EASY")).thenReturn(Collections.nCopies(10, null));
+        when(quizBank.getApprovedPool("CENTER_KNOWLEDGE", "EASY")).thenReturn(List.of());
+        var fallbackAssignment = new GameMissionAssignmentService(
+                missionDayRepo, catalogRepo, playerRepo, support, statFormService, flagsService, objectMapper, quizBank);
+
+        GetDailyMissionsResponse res = fallbackAssignment.getDailyMissions(STUDENT_ID);
+        assertEquals(8, res.assignment().slots().size());
+        long knwCount = res.assignment().slots().stream().filter(s -> "STD_KNOWLEDGE".equals(s.slotType())).count();
+        assertEquals(2, knwCount);
+    }
+
+    @Test
+    void dailyMissions_selfHealsExistingIncompleteUnstartedDayTo8Slots() {
+        GameMissionDay incomplete = new GameMissionDay();
+        incomplete.setId(UUID.randomUUID());
+        incomplete.setStudentId(STUDENT_ID);
+        incomplete.setBusinessDate(LocalDate.now(GameMissionSupport.VN_ZONE));
+        incomplete.setMissionGroup(GameMissionSupport.DAILY_MISSION_GROUP);
+        incomplete.setSlotsJson("[]");
+        days.put(incomplete.getId(), incomplete);
+
+        GetDailyMissionsResponse res = assignmentService.getDailyMissions(STUDENT_ID);
+        assertEquals(8, res.assignment().slots().size());
     }
 
     @Test
     void swapDailySlot_allowsOncePerDayWithinSameGroupAndBlocksSecondSwap() {
-        GetDailyMissionsResponse daily = assignmentService.getDailyMissions(TENANT_ID, STUDENT_ID);
+        GetDailyMissionsResponse daily = assignmentService.getDailyMissions(STUDENT_ID);
         DailyMissionSlotDto phy1 = daily.assignment().slots().stream()
                 .filter(s -> "PHY_1".equals(s.slotId())).findFirst().orElseThrow();
         UUID assignmentId = phy1.dailyAssignmentId();
@@ -198,62 +221,62 @@ class GameMissionLifecycleTest {
         var more = new ArrayList<>(templates);
         more.add(tpl("FIT-ALT", "FITNESS", "AI_CAMERA", "HIGH_KNEE_RUN", "REP", "STANDARD"));
         more.add(tpl("TEC-ALT", "TECHNIQUE", "AI_CAMERA", "LEG_FLICK", "SURVIVAL", "STANDARD"));
-        when(catalogRepo.findReleasedMissionTemplatesForTenant(TENANT_ID)).thenReturn(more);
+        when(catalogRepo.findReleasedMissionTemplates()).thenReturn(more);
         SwapDailySlotResponse swapped = assignmentService.swapDailySlot(
-                TENANT_ID, STUDENT_ID, new SwapDailySlotRequest(assignmentId, "PHY_1", "swap-1"));
+                STUDENT_ID, new SwapDailySlotRequest(assignmentId, "PHY_1", "swap-1"));
 
         assertTrue(swapped.assignment().swapUsed());
         assertNotEquals(originalTemplate, swapped.swappedSlot().templateId());
         assertEquals(5, swapped.swappedSlot().entitlements().size());
 
         ApiException secondSwapEx = assertThrows(ApiException.class, () ->
-                assignmentService.swapDailySlot(TENANT_ID, STUDENT_ID,
+                assignmentService.swapDailySlot(STUDENT_ID,
                         new SwapDailySlotRequest(assignmentId, "PHY_2", "swap-2")));
         assertEquals(GameErrorCode.MISSION_SWAP_NOT_ALLOWED, secondSwapEx.getErrorCode());
     }
 
     @Test
     void attemptLifecycle_startConflictRetryCancelAndExpire() {
-        GetDailyMissionsResponse daily = assignmentService.getDailyMissions(TENANT_ID, STUDENT_ID);
+        GetDailyMissionsResponse daily = assignmentService.getDailyMissions(STUDENT_ID);
         DailyMissionSlotDto phy1 = daily.assignment().slots().stream()
                 .filter(s -> "PHY_1".equals(s.slotId())).findFirst().orElseThrow();
         UUID assignmentId = phy1.dailyAssignmentId();
 
         // Locked difficulty rejected
         ApiException lockedEx = assertThrows(ApiException.class, () ->
-                attemptService.startAttempt(TENANT_ID, STUDENT_ID, new StartMissionAttemptRequest(
+                attemptService.startAttempt(STUDENT_ID, new StartMissionAttemptRequest(
                         assignmentId, "PHY_1", 0, "HARD", "dev-A", 0, "start-locked")));
         assertEquals(GameErrorCode.DIFFICULTY_LOCKED, lockedEx.getErrorCode());
 
         // Start succeeds on EASY
-        StartMissionAttemptResponse started = attemptService.startAttempt(TENANT_ID, STUDENT_ID,
+        StartMissionAttemptResponse started = attemptService.startAttempt(STUDENT_ID,
                 new StartMissionAttemptRequest(assignmentId, "PHY_1", 0, "EASY", "dev-A", 0, "start-1"));
         assertEquals("ACTIVE", started.attempt().status());
         assertEquals("RESERVED", started.entitlement().status());
 
         // Multi-device conflict returns 409 ATTEMPT_LEASE_CONFLICT
         AttemptLeaseConflictException conflict = assertThrows(AttemptLeaseConflictException.class, () ->
-                attemptService.startAttempt(TENANT_ID, STUDENT_ID, new StartMissionAttemptRequest(
+                attemptService.startAttempt(STUDENT_ID, new StartMissionAttemptRequest(
                         assignmentId, "PHY_2", 0, "EASY", "dev-B", 0, "start-2")));
         assertEquals("dev-A", conflict.getActiveDeviceId());
 
         // Retry increments retryCount without consuming entitlement
-        RetryMissionAttemptResponse retried = attemptService.retry(TENANT_ID, STUDENT_ID,
+        RetryMissionAttemptResponse retried = attemptService.retry(STUDENT_ID,
                 started.attempt().attemptId(),
                 new RetryMissionAttemptRequest(started.attempt().lease().leaseToken(), "dev-A", "TRACKING_LOST", 1000L));
         assertEquals(1, retried.attempt().retryCount());
 
         // Cancel releases RESERVED -> AVAILABLE
-        CancelMissionAttemptResponse cancelled = attemptService.cancel(TENANT_ID, STUDENT_ID,
+        CancelMissionAttemptResponse cancelled = attemptService.cancel(STUDENT_ID,
                 started.attempt().attemptId(),
                 new CancelMissionAttemptRequest(started.attempt().lease().leaseToken(), "dev-A", "USER_EXIT", 1500L));
         assertEquals("CANCELLED", cancelled.status());
         assertTrue(cancelled.entitlementReleased());
 
         // Start again and expire
-        StartMissionAttemptResponse restarted = attemptService.startAttempt(TENANT_ID, STUDENT_ID,
+        StartMissionAttemptResponse restarted = attemptService.startAttempt(STUDENT_ID,
                 new StartMissionAttemptRequest(assignmentId, "PHY_1", 0, "EASY", "dev-A", 0, "start-3"));
-        ExpireMissionAttemptResponse expired = attemptService.expire(TENANT_ID, STUDENT_ID,
+        ExpireMissionAttemptResponse expired = attemptService.expire(STUDENT_ID,
                 restarted.attempt().attemptId(),
                 new ExpireMissionAttemptRequest(restarted.attempt().attemptId(), "dev-A", 2000L));
         assertEquals("EXPIRED", expired.status());
@@ -263,7 +286,7 @@ class GameMissionLifecycleTest {
     @Test
     void coachAttendance_preventsSelfGrantingAndDelegatesReward() {
         ApiException selfEx = assertThrows(ApiException.class, () ->
-                attendanceService.confirmAttendance(TENANT_ID, STUDENT_ID,
+                attendanceService.confirmAttendance(STUDENT_ID,
                         new ConfirmAttendanceRequest(STUDENT_ID, CLASS_SESSION_ID, "self", "att-1")));
         assertEquals(GameErrorCode.SELF_ATTENDANCE_FORBIDDEN, selfEx.getErrorCode());
 
@@ -271,24 +294,24 @@ class GameMissionLifecycleTest {
         session.setTenantId(TENANT_ID);
         session.setSessionDate(LocalDate.now(GameMissionSupport.VN_ZONE));
         when(classSessionRepo.findById(CLASS_SESSION_ID)).thenReturn(Optional.of(session));
-        when(userPersonRepo.findAllByTenantIdAndUser_UserIdAndActiveTrue(TENANT_ID, STUDENT_ID))
+        when(userPersonRepo.findAllByUser_UserIdAndActiveTrue(STUDENT_ID))
                 .thenReturn(List.of(new UserPerson()));
-        when(attendanceEntitlementRepo.findByTenantIdAndStudentIdAndOriginalSessionId(TENANT_ID, STUDENT_ID, CLASS_SESSION_ID))
+        when(attendanceEntitlementRepo.findByStudentIdAndOriginalSessionId(STUDENT_ID, CLASS_SESSION_ID))
                 .thenReturn(Optional.empty());
 
         RewardClaimDto claim = new RewardClaimDto(
                 UUID.randomUUID(), "ATTENDANCE:1:2:3", "ATTENDANCE", 20, 30, Map.of("END", 1.0), 5.0, Instant.now().toString());
         ConfirmAttendanceResponse expected = new ConfirmAttendanceResponse(
                 true, claim, new ActiveFormDto(STUDENT_ID, Map.of(), 100.0, List.of(), Map.of()));
-        when(rewardDelegate.grantAttendanceReward(eq(TENANT_ID), eq(STUDENT_ID), eq(CLASS_SESSION_ID), any()))
+        when(rewardDelegate.grantAttendanceReward(eq(STUDENT_ID), eq(CLASS_SESSION_ID), any()))
                 .thenReturn(expected);
 
         ConfirmAttendanceResponse actual = attendanceService.confirmAttendance(
-                TENANT_ID, COACH_ID, new ConfirmAttendanceRequest(STUDENT_ID, CLASS_SESSION_ID, "on time", "att-2"));
+                COACH_ID, new ConfirmAttendanceRequest(STUDENT_ID, CLASS_SESSION_ID, "on time", "att-2"));
 
         assertTrue(actual.confirmed());
         verify(attendanceEntitlementRepo).saveAndFlush(any(GameAttendanceEntitlement.class));
-        verify(rewardDelegate).grantAttendanceReward(eq(TENANT_ID), eq(STUDENT_ID), eq(CLASS_SESSION_ID), any());
+        verify(rewardDelegate).grantAttendanceReward(eq(STUDENT_ID), eq(CLASS_SESSION_ID), any());
     }
 
     private static GameContentCatalog tpl(

@@ -1,7 +1,6 @@
 package com.dat.ai_receptionist_web.config;
 
 import com.dat.ai_receptionist_web.socket.ClassSessionWebSocketHandler;
-import com.dat.ai_receptionist_web.socket.GameBattleWebSocketHandler;
 import com.dat.ai_receptionist_web.socket.SparringWebSocketHandler;
 import com.dat.ai_receptionist_web.socket.SparringPracticeWebSocketHandler;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +21,6 @@ public class WebSocketConfig implements WebSocketConfigurer {
     private final ClassSessionWebSocketHandler classSessionWebSocketHandler;
     private final SparringWebSocketHandler sparringWebSocketHandler;
     private final SparringPracticeWebSocketHandler sparringPracticeWebSocketHandler;
-    private final GameBattleWebSocketHandler gameBattleWebSocketHandler;
 
     @Value("${cors.allowed-origins}")
     private List<String> allowedOrigins;
@@ -41,10 +39,6 @@ public class WebSocketConfig implements WebSocketConfigurer {
         registry.addHandler(
                 sparringPracticeWebSocketHandler,
                 "/ws/sparring-practice"
-        ).setAllowedOriginPatterns(allowedOrigins.toArray(new String[0]));
-        registry.addHandler(
-                gameBattleWebSocketHandler,
-                "/game/battle"
         ).setAllowedOriginPatterns(allowedOrigins.toArray(new String[0]));
     }
 }

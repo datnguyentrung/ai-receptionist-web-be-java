@@ -58,7 +58,6 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
     @Override
     @Transactional
     public FinishMissionAttemptResponse verifyAndRewardAttempt(
-            UUID tenantId,
             UUID studentId,
             UUID attemptId,
             FinishMissionAttemptRequest req
@@ -68,11 +67,11 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
         }
 
         GameActivityRecord attempt = activityRepository
-                .findByIdAndTenantIdAndStudentIdAndActivityType(attemptId, tenantId, studentId, GameActivityRecord.TYPE_MISSION)
+                .findByIdAndStudentIdAndActivityType(attemptId, studentId, GameActivityRecord.TYPE_MISSION)
                 .orElseThrow(() -> new ApiException(GameErrorCode.ATTEMPT_NOT_FOUND, "Mission attempt not found."));
 
         GameMissionDay day = missionDayRepository.findById(attempt.getMissionDayId())
-                .filter(d -> d.getTenantId().equals(tenantId) && d.getStudentId().equals(studentId))
+                .filter(d -> d.getStudentId().equals(studentId))
                 .orElseThrow(() -> new ApiException(GameErrorCode.RUN_NOT_FOUND, "Daily assignment not found."));
 
         List<EmbeddedSlot> slots = support.readSlots(day);
@@ -81,7 +80,7 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
 
         // Idempotent replay check
         if ("VERIFIED".equals(attempt.getStatus()) && req.idempotencyKey().equals(attempt.getIdempotencyKey())) {
-            return buildReplayResponse(tenantId, studentId, attempt, day, slot);
+            return buildReplayResponse(studentId, attempt, day, slot);
         }
 
         if (!"CREATED".equals(attempt.getStatus()) && !"ACTIVE".equals(attempt.getStatus())) {
@@ -129,7 +128,7 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
 
         // Template & version verification
         GameContentCatalog template = catalogRepository
-                .findMissionTemplateByCodeAndVersionForTenant(tenantId, attempt.getTemplateId(), attempt.getTemplateVersion())
+                .findMissionTemplateByCodeAndVersion(attempt.getTemplateId(), attempt.getTemplateVersion())
                 .stream()
                 .findFirst()
                 .orElseThrow(() -> new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Mission template not found."));
@@ -185,15 +184,15 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
                 && req.eventsSummary().hitCount() == 0;
 
         if (unscorable) {
-            return settleNonPassing(tenantId, studentId, attempt, payload, day, slots, slot, entitlement,
+            return settleNonPassing(studentId, attempt, payload, day, slots, slot, entitlement,
                     "UNSCORABLE", "TRACKING_LOST", sanitizedQuality);
         }
         if (req.validCount() < targetCount) {
-            return settleNonPassing(tenantId, studentId, attempt, payload, day, slots, slot, entitlement,
+            return settleNonPassing(studentId, attempt, payload, day, slots, slot, entitlement,
                     "REJECTED", "INSUFFICIENT_REPS", sanitizedQuality);
         }
         if (missLimit != null && req.missCount() > missLimit) {
-            return settleNonPassing(tenantId, studentId, attempt, payload, day, slots, slot, entitlement,
+            return settleNonPassing(studentId, attempt, payload, day, slots, slot, entitlement,
                     "REJECTED", "MISS_LIMIT_EXCEEDED", sanitizedQuality);
         }
 
@@ -221,7 +220,6 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
         UUID claimId = UUID.randomUUID();
         int claimInserted = rewardLedgerRepository.insertIgnore(
                 claimId,
-                tenantId,
                 studentId,
                 GameRewardLedger.ENTRY_REWARD_CLAIM,
                 businessKey,
@@ -241,7 +239,7 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
             activityRepository.save(attempt);
             support.writeSlots(day, slots);
             missionDayRepository.save(day);
-            return buildReplayResponse(tenantId, studentId, attempt, day, slot);
+            return buildReplayResponse(studentId, attempt, day, slot);
         }
 
         payload.put("rewardClaimId", claimId.toString());
@@ -258,7 +256,6 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
         // Update 6 character stats & Active Form
         Map<String, Double> statWeights = parseStatWeights(spec.path("statWeights"));
         StatFormUpdateResult statResult = statFormService.applyMissionStatAndFormGrowth(
-                tenantId,
                 studentId,
                 statWeights,
                 attempt.getDifficulty(),
@@ -270,10 +267,10 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
 
         // Update daily milestones (2/5, 3/5, 5/5) for first completion of STD_* slots only
         List<Integer> milestonesTriggered = applyFirstCompletionAndMilestones(
-                tenantId, studentId, day, slot, todayVn, now);
+                studentId, day, slot, todayVn, now);
 
         // Unlock next difficulty tier (EASY -> MEDIUM -> HARD) on verified completion
-        String nextUnlocked = unlockNextDifficultyTier(tenantId, studentId, template, spec, slot, attempt.getDifficulty(), now);
+        String nextUnlocked = unlockNextDifficultyTier(studentId, template, spec, slot, attempt.getDifficulty(), now);
 
         slot.setState("REWARDED");
         support.writeSlots(day, slots);
@@ -308,7 +305,6 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
     @Override
     @Transactional
     public QuizRewardClaimDto grantDailyQuizReward(
-            UUID tenantId,
             UUID studentId,
             UUID dailyAssignmentId,
             String slotId,
@@ -317,7 +313,7 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
     ) {
         LocalDate effectiveDate = businessDate != null ? businessDate : LocalDate.now(VN_ZONE);
         GameMissionDay day = missionDayRepository.findById(dailyAssignmentId)
-                .filter(d -> d.getTenantId().equals(tenantId) && d.getStudentId().equals(studentId))
+                .filter(d -> d.getStudentId().equals(studentId))
                 .orElseThrow(() -> new ApiException(GameErrorCode.RUN_NOT_FOUND, "Daily assignment not found."));
 
         List<EmbeddedSlot> slots = support.readSlots(day);
@@ -325,7 +321,7 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
                 .orElseThrow(() -> new ApiException(GameErrorCode.RUN_NOT_FOUND, "Daily slot not found."));
 
         GameContentCatalog template = catalogRepository
-                .findMissionTemplateByCodeAndVersionForTenant(tenantId, slot.getTemplateId(), slot.getTemplateVersion())
+                .findMissionTemplateByCodeAndVersion(slot.getTemplateId(), slot.getTemplateVersion())
                 .stream()
                 .findFirst()
                 .orElse(null);
@@ -340,7 +336,6 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
 
         int inserted = rewardLedgerRepository.insertIgnore(
                 claimId,
-                tenantId,
                 studentId,
                 GameRewardLedger.ENTRY_REWARD_CLAIM,
                 businessKey,
@@ -357,7 +352,7 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
 
         if (inserted == 0) {
             GameRewardLedger existing = rewardLedgerRepository
-                    .findByTenantIdAndStudentIdAndOperationKey(tenantId, studentId, businessKey)
+                    .findByStudentIdAndOperationKey(studentId, businessKey)
                     .orElseThrow();
             return new QuizRewardClaimDto(
                     existing.getId(),
@@ -386,9 +381,9 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
                 ? parseStatWeights(spec.path("statWeights"))
                 : Map.of("INT", 1.0);
         StatFormUpdateResult statResult = statFormService.applyMissionStatAndFormGrowth(
-                tenantId, studentId, weights, slot.getPlayableDifficulty(), 1.0, false, 1.0, effectiveDate);
+                studentId, weights, slot.getPlayableDifficulty(), 1.0, false, 1.0, effectiveDate);
 
-        applyFirstCompletionAndMilestones(tenantId, studentId, day, slot, effectiveDate, now);
+        applyFirstCompletionAndMilestones(studentId, day, slot, effectiveDate, now);
         slot.setState("REWARDED");
         support.writeSlots(day, slots);
         missionDayRepository.save(day);
@@ -411,13 +406,12 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
     @Override
     @Transactional
     public ConfirmAttendanceResponse grantAttendanceReward(
-            UUID tenantId,
             UUID studentId,
             UUID classSessionId,
             LocalDate businessDate
     ) {
         LocalDate effectiveDate = businessDate != null ? businessDate : LocalDate.now(VN_ZONE);
-        String businessKey = "ATTENDANCE:" + tenantId + ":" + studentId + ":" + classSessionId;
+        String businessKey = "ATTENDANCE:" + studentId + ":" + classSessionId;
         int coins = flagsService.getAttendanceCoins();
         int exp = flagsService.getAttendanceExp();
         int attendanceJ = flagsService.getAttendanceJ();
@@ -426,7 +420,6 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
 
         int inserted = rewardLedgerRepository.insertIgnore(
                 claimId,
-                tenantId,
                 studentId,
                 GameRewardLedger.ENTRY_REWARD_CLAIM,
                 businessKey,
@@ -443,9 +436,9 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
 
         if (inserted == 0) {
             GameRewardLedger existing = rewardLedgerRepository
-                    .findByTenantIdAndStudentIdAndOperationKey(tenantId, studentId, businessKey)
+                    .findByStudentIdAndOperationKey(studentId, businessKey)
                     .orElseThrow();
-            ActiveFormDto currentForm = statFormService.getActiveForm(tenantId, studentId, effectiveDate);
+            ActiveFormDto currentForm = statFormService.getActiveForm(studentId, effectiveDate);
             return new ConfirmAttendanceResponse(
                     true,
                     new RewardClaimDto(
@@ -472,7 +465,7 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
             economyService.grantAccountXp(studentId, exp);
         }
 
-        AttendanceFormOutcome formOutcome = statFormService.applyAttendanceFormBoost(tenantId, studentId, effectiveDate);
+        AttendanceFormOutcome formOutcome = statFormService.applyAttendanceFormBoost(studentId, effectiveDate);
 
         RewardClaimDto claimDto = new RewardClaimDto(
                 claimId,
@@ -491,7 +484,6 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
     // ---- Internal Helpers ----
 
     private FinishMissionAttemptResponse settleNonPassing(
-            UUID tenantId,
             UUID studentId,
             GameActivityRecord attempt,
             ObjectNode payload,
@@ -514,7 +506,7 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
         releaseEntitlement(day, slots, entitlement);
 
         GetCharacterStatsAndFormResponse statsAndForm =
-                statFormService.getCharacterStatsAndForm(tenantId, studentId);
+                statFormService.getCharacterStatsAndForm(studentId);
 
         MissionResultDto resultDto = new MissionResultDto(
                 attempt.getId(),
@@ -547,7 +539,6 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
     }
 
     private List<Integer> applyFirstCompletionAndMilestones(
-            UUID tenantId,
             UUID studentId,
             GameMissionDay day,
             EmbeddedSlot slot,
@@ -567,12 +558,11 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
 
         for (int milestone : DAILY_MILESTONES) {
             if (day.getStandardCompletedCount() >= milestone && !claimed.contains(milestone)) {
-                String milestoneKey = "MILESTONE:" + tenantId + ":" + studentId + ":" + businessDate + ":" + milestone;
+                String milestoneKey = "MILESTONE:" + studentId + ":" + businessDate + ":" + milestone;
                 int mCoins = flagsService.getMilestoneCoins(milestone);
                 int mExp = flagsService.getMilestoneExp(milestone);
                 int inserted = rewardLedgerRepository.insertIgnore(
                         UUID.randomUUID(),
-                        tenantId,
                         studentId,
                         GameRewardLedger.ENTRY_REWARD_CLAIM,
                         milestoneKey,
@@ -604,7 +594,6 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
     }
 
     private String unlockNextDifficultyTier(
-            UUID tenantId,
             UUID studentId,
             GameContentCatalog template,
             JsonNode spec,
@@ -621,9 +610,9 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
             return null;
         }
 
-        GamePlayer player = playerRepository.findByTenantIdAndStudentId(tenantId, studentId).orElse(null);
+        GamePlayer player = playerRepository.findByStudentId(studentId).orElse(null);
         if (player == null) {
-            player = economyService.getOrCreatePlayer(tenantId, studentId, null);
+            player = economyService.getOrCreatePlayer(studentId, null);
         }
 
         JsonNode rootNode = support.readJsonNode(player.getDifficultyUnlocks());
@@ -741,7 +730,6 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
     }
 
     private FinishMissionAttemptResponse buildReplayResponse(
-            UUID tenantId,
             UUID studentId,
             GameActivityRecord attempt,
             GameMissionDay day,
@@ -749,11 +737,11 @@ public class GameMissionRewardService implements GameDailyQuizRewardDelegate, Ga
     ) {
         String businessKey = "MISSION:" + day.getId() + ":" + slot.getSlotId() + ":" + attempt.getEntitlementIndex();
         GameRewardLedger claim = rewardLedgerRepository
-                .findByTenantIdAndStudentIdAndOperationKey(tenantId, studentId, businessKey)
+                .findByStudentIdAndOperationKey(studentId, businessKey)
                 .orElse(null);
 
         GetCharacterStatsAndFormResponse statsAndForm =
-                statFormService.getCharacterStatsAndForm(tenantId, studentId);
+                statFormService.getCharacterStatsAndForm(studentId);
 
         ObjectNode payload = support.readPayload(attempt);
         int coins = claim != null ? claim.getDeltaAmount() : 0;

@@ -8,9 +8,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface GameQuizReviewQueueRepository extends JpaRepository<GameQuizReviewQueue, UUID> {
-    Optional<GameQuizReviewQueue> findByTenantIdAndStudentIdAndQuestionId(
-            UUID tenantId, UUID studentId, UUID questionId);
+    Optional<GameQuizReviewQueue> findByStudentIdAndQuestionId(
+            UUID studentId, UUID questionId);
 
-    List<GameQuizReviewQueue> findByTenantIdAndStudentIdAndMasteredFalseOrderByLastWrongAtDesc(
-            UUID tenantId, UUID studentId);
+    List<GameQuizReviewQueue> findByStudentIdAndMasteredFalseOrderByLastWrongAtDesc(
+            UUID studentId);
 }

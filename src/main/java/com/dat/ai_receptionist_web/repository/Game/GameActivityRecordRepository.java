@@ -10,14 +10,14 @@ import java.util.UUID;
 
 public interface GameActivityRecordRepository extends JpaRepository<GameActivityRecord, UUID> {
 
-    Optional<GameActivityRecord> findByIdAndTenantIdAndStudentIdAndActivityType(
-            UUID id, UUID tenantId, UUID studentId, String activityType);
+    Optional<GameActivityRecord> findByIdAndStudentIdAndActivityType(
+            UUID id, UUID studentId, String activityType);
 
-    Optional<GameActivityRecord> findByTenantIdAndStudentIdAndActivityTypeAndIdempotencyKey(
-            UUID tenantId, UUID studentId, String activityType, String idempotencyKey);
+    Optional<GameActivityRecord> findByStudentIdAndActivityTypeAndIdempotencyKey(
+            UUID studentId, String activityType, String idempotencyKey);
 
-    List<GameActivityRecord> findByTenantIdAndStudentIdAndActivityTypeAndStatusIn(
-            UUID tenantId, UUID studentId, String activityType, Collection<String> statuses);
+    List<GameActivityRecord> findByStudentIdAndActivityTypeAndStatusIn(
+            UUID studentId, String activityType, Collection<String> statuses);
 
     Optional<GameActivityRecord> findByUnlockProofId(UUID unlockProofId);
 }

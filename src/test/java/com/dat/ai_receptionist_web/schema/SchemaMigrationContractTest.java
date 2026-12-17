@@ -144,4 +144,19 @@ class SchemaMigrationContractTest {
                 .contains("DROP COLUMN legacy_course_price_id")
                 .contains("DROP TABLE catalog.course_price");
     }
+
+    @Test
+    void v79RemovesTenantScopingFromGameSchema() throws Exception {
+        String sql = Files.readString(Path.of(
+                "src/main/resources/db/migration/V79__remove_tenant_from_game_schema.sql"));
+
+        assertThat(sql)
+                .contains("DROP POLICY IF EXISTS tenant_isolation_policy ON game.%I")
+                .contains("DISABLE ROW LEVEL SECURITY")
+                .contains("ALTER TABLE game.game_player DROP COLUMN IF EXISTS tenant_id")
+                .contains("ALTER TABLE game.game_mission_day DROP COLUMN IF EXISTS tenant_id")
+                .contains("ALTER TABLE game.game_content_catalog DROP COLUMN IF EXISTS tenant_id")
+                .contains("UNIQUE (student_id, business_date, mission_group)")
+                .contains("ON game.game_content_catalog (code, content_version)");
+    }
 }

@@ -48,7 +48,6 @@ public class GameCharacterStatFormService {
 
     @Transactional
     public StatFormUpdateResult applyMissionStatAndFormGrowth(
-            UUID tenantId,
             UUID studentId,
             Map<String, Double> statWeights,
             String difficulty,
@@ -58,8 +57,8 @@ public class GameCharacterStatFormService {
             LocalDate businessDate
     ) {
         LocalDate effectiveDate = businessDate != null ? businessDate : LocalDate.now(VN_ZONE);
-        GamePlayerStats entity = loadOrCreateForUpdate(tenantId, studentId);
-        List<LocalDate> restDates = loadRestFreezeDates(tenantId, studentId, effectiveDate);
+        GamePlayerStats entity = loadOrCreateForUpdate(studentId);
+        List<LocalDate> restDates = loadRestFreezeDates(studentId, effectiveDate);
         applyLazyDecayInternal(entity, effectiveDate, restDates);
 
         resetDailyCapIfNewDay(entity, effectiveDate);
@@ -128,13 +127,12 @@ public class GameCharacterStatFormService {
 
     @Transactional
     public AttendanceFormOutcome applyAttendanceFormBoost(
-            UUID tenantId,
             UUID studentId,
             LocalDate businessDate
     ) {
         LocalDate effectiveDate = businessDate != null ? businessDate : LocalDate.now(VN_ZONE);
-        GamePlayerStats entity = loadOrCreateForUpdate(tenantId, studentId);
-        List<LocalDate> restDates = loadRestFreezeDates(tenantId, studentId, effectiveDate);
+        GamePlayerStats entity = loadOrCreateForUpdate(studentId);
+        List<LocalDate> restDates = loadRestFreezeDates(studentId, effectiveDate);
         applyLazyDecayInternal(entity, effectiveDate, restDates);
 
         double formBefore = computeUnifiedForm(entity);
@@ -153,10 +151,10 @@ public class GameCharacterStatFormService {
     }
 
     @Transactional
-    public ActiveFormDto getActiveForm(UUID tenantId, UUID studentId, LocalDate businessDate) {
+    public ActiveFormDto getActiveForm(UUID studentId, LocalDate businessDate) {
         LocalDate effectiveDate = businessDate != null ? businessDate : LocalDate.now(VN_ZONE);
-        GamePlayerStats entity = loadOrCreateForUpdate(tenantId, studentId);
-        List<LocalDate> restDates = loadRestFreezeDates(tenantId, studentId, effectiveDate);
+        GamePlayerStats entity = loadOrCreateForUpdate(studentId);
+        List<LocalDate> restDates = loadRestFreezeDates(studentId, effectiveDate);
         boolean changed = applyLazyDecayInternal(entity, effectiveDate, restDates);
         if (changed) {
             entity.setUpdatedAt(Instant.now());
@@ -166,10 +164,10 @@ public class GameCharacterStatFormService {
     }
 
     @Transactional
-    public GetCharacterStatsAndFormResponse getCharacterStatsAndForm(UUID tenantId, UUID studentId) {
+    public GetCharacterStatsAndFormResponse getCharacterStatsAndForm(UUID studentId) {
         LocalDate today = LocalDate.now(VN_ZONE);
-        GamePlayerStats entity = loadOrCreateForUpdate(tenantId, studentId);
-        List<LocalDate> restDates = loadRestFreezeDates(tenantId, studentId, today);
+        GamePlayerStats entity = loadOrCreateForUpdate(studentId);
+        List<LocalDate> restDates = loadRestFreezeDates(studentId, today);
         boolean changed = applyLazyDecayInternal(entity, today, restDates);
         if (changed) {
             entity.setUpdatedAt(Instant.now());
@@ -178,8 +176,8 @@ public class GameCharacterStatFormService {
         resetDailyCapIfNewDay(entity, today);
 
         List<RewardClaimDto> recentClaims = rewardLedgerRepository
-                .findTop20ByTenantIdAndStudentIdAndEntryTypeOrderByCreatedAtDesc(
-                        tenantId, studentId, GameRewardLedger.ENTRY_REWARD_CLAIM)
+                .findTop20ByStudentIdAndEntryTypeOrderByCreatedAtDesc(
+                        studentId, GameRewardLedger.ENTRY_REWARD_CLAIM)
                 .stream()
                 .map(this::toRewardClaimDto)
                 .toList();
@@ -191,26 +189,25 @@ public class GameCharacterStatFormService {
         );
     }
 
-    private GamePlayerStats loadOrCreateForUpdate(UUID tenantId, UUID studentId) {
-        Optional<GamePlayerStats> existing = playerStatsRepository.findByTenantIdAndStudentIdForUpdate(tenantId, studentId);
+    private GamePlayerStats loadOrCreateForUpdate(UUID studentId) {
+        Optional<GamePlayerStats> existing = playerStatsRepository.findByStudentIdForUpdate(studentId);
         if (existing.isPresent()) {
             return existing.get();
         }
         GamePlayerStats created = new GamePlayerStats();
         created.setId(UUID.randomUUID());
-        created.setTenantId(tenantId);
         created.setStudentId(studentId);
         created.setCreatedAt(Instant.now());
         created.setUpdatedAt(Instant.now());
         try {
             return playerStatsRepository.saveAndFlush(created);
         } catch (DataIntegrityViolationException ex) {
-            return playerStatsRepository.findByTenantIdAndStudentIdForUpdate(tenantId, studentId)
+            return playerStatsRepository.findByStudentIdForUpdate(studentId)
                     .orElseThrow(() -> ex);
         }
     }
 
-    private List<LocalDate> loadRestFreezeDates(UUID tenantId, UUID studentId, LocalDate upToDate) {
+    private List<LocalDate> loadRestFreezeDates(UUID studentId, LocalDate upToDate) {
         if (!properties.isCoachRestOverrideEnabled() || jdbcTemplate == null) {
             return List.of();
         }
@@ -219,13 +216,12 @@ public class GameCharacterStatFormService {
                 """
                 SELECT DISTINCT business_date
                 FROM game.game_mission_day
-                WHERE tenant_id = ? AND student_id = ?
+                WHERE student_id = ?
                   AND rest_override IS NOT NULL
                   AND business_date BETWEEN ? AND ?
                 ORDER BY business_date ASC
                 """,
                 LocalDate.class,
-                tenantId,
                 studentId,
                 fromDate,
                 upToDate

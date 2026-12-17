@@ -6,5 +6,5 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface GameParentPolicyRepository extends JpaRepository<GameParentPolicy, UUID> {
-    Optional<GameParentPolicy> findByTenantIdAndStudentId(UUID tenantId, UUID studentId);
+    Optional<GameParentPolicy> findByStudentId(UUID studentId);
 }

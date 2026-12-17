@@ -1,6 +1,5 @@
 package com.dat.ai_receptionist_web.service.Game;
 
-import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Game.GameGameplayLease;
 import com.dat.ai_receptionist_web.domain.Game.GameParentPolicy;
 import com.dat.ai_receptionist_web.repository.Game.GameGameplayLeaseRepository;
@@ -25,11 +24,9 @@ public class GameParentAdminService {
 
     @Transactional
     public GameParentPolicy getOrCreatePolicy(UUID studentId) {
-        UUID tenantId = TenantContext.requireTenantId();
-        return policyRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseGet(() -> {
+        return policyRepo.findByStudentId(studentId).orElseGet(() -> {
             GameParentPolicy pol = new GameParentPolicy();
             pol.setId(UUID.randomUUID());
-            pol.setTenantId(tenantId);
             pol.setStudentId(studentId);
             return policyRepo.save(pol);
         });
@@ -53,13 +50,11 @@ public class GameParentAdminService {
 
     @Transactional
     public Map<String, Object> heartbeatLease(UUID studentId, String sessionToken, boolean inBattle, int elapsedSec) {
-        UUID tenantId = TenantContext.requireTenantId();
         LocalDate today = LocalDate.now(VN_ZONE);
         GameParentPolicy pol = getOrCreatePolicy(studentId);
-        GameGameplayLease lease = leaseRepo.findByTenantIdAndStudentIdAndLocalDate(tenantId, studentId, today).orElseGet(() -> {
+        GameGameplayLease lease = leaseRepo.findByStudentIdAndLocalDate(studentId, today).orElseGet(() -> {
             GameGameplayLease l = new GameGameplayLease();
             l.setId(UUID.randomUUID());
-            l.setTenantId(tenantId);
             l.setStudentId(studentId);
             l.setLocalDate(today);
             l.setActiveSessionToken(sessionToken);

@@ -1,6 +1,5 @@
 package com.dat.ai_receptionist_web.controller.Game;
 
-import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.dto.Game.GameMissionDtos.GetCharacterStatsAndFormResponse;
 import com.dat.ai_receptionist_web.service.Game.GameCharacterStatFormService;
 import com.dat.ai_receptionist_web.util.SecurityUtil;
@@ -19,8 +18,7 @@ public class GameMissionProfileController {
 
     @GetMapping("/stats")
     public GetCharacterStatsAndFormResponse getStatsAndForm() {
-        UUID tenantId = TenantContext.requireTenantId();
         UUID studentId = SecurityUtil.getCurrentUserId().orElseThrow();
-        return statFormService.getCharacterStatsAndForm(tenantId, studentId);
+        return statFormService.getCharacterStatsAndForm(studentId);
     }
 }

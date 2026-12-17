@@ -1,5 +1,6 @@
 package com.dat.ai_receptionist_web.service.Game;
 
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Game.GameContentCatalog;
 import com.dat.ai_receptionist_web.domain.Game.GameMissionDay;
 import com.dat.ai_receptionist_web.domain.Game.GamePlayer;
@@ -44,18 +45,18 @@ public class GameMissionAssignmentService {
     }
 
     @Transactional
-    public GetDailyMissionsResponse getDailyMissions(UUID tenantId, UUID studentId) {
+    public GetDailyMissionsResponse getDailyMissions(UUID studentId) {
         LocalDate today = LocalDate.now(clock.withZone(GameMissionSupport.VN_ZONE));
-        support.sweepExpiredAttempts(tenantId, studentId, clock.instant());
+        support.sweepExpiredAttempts(studentId, clock.instant());
 
         GameMissionDay day = missionDayRepo
-                .findByTenantIdAndStudentIdAndBusinessDateAndMissionGroup(
-                        tenantId, studentId, today, GameMissionSupport.DAILY_MISSION_GROUP)
-                .orElseGet(() -> createDailyMissionDay(tenantId, studentId, today));
+                .findByStudentIdAndBusinessDateAndMissionGroup(
+                        studentId, today, GameMissionSupport.DAILY_MISSION_GROUP)
+                .orElseGet(() -> createDailyMissionDay(studentId, today));
 
         List<EmbeddedSlot> slots = support.readSlots(day);
-        if (slots.isEmpty()) {
-            slots = initializeSlotsAndEntitlements(tenantId, studentId, today, day);
+        if (slots.isEmpty() || (slots.size() < 8 && canSafelyReinitialize(day, slots))) {
+            slots = initializeSlotsAndEntitlements(studentId, today, day);
         }
 
         int dailyCapSec = flagsService.getDailyDurationCapSec();
@@ -70,21 +71,34 @@ public class GameMissionAssignmentService {
         }
 
         DailyMissionAssignmentDto assignmentDto = toAssignmentDto(day, slotDtos);
-        ActiveFormDto activeForm = statFormService.getActiveForm(tenantId, studentId, today);
-        ExperimentalFeatureFlags flags = flagsService.getFlags(tenantId);
+        ActiveFormDto activeForm = statFormService.getActiveForm(studentId, today);
+        ExperimentalFeatureFlags flags = flagsService.getFlags();
 
         return new GetDailyMissionsResponse(assignmentDto, quotasBySlot, activeForm, flags);
     }
 
     @Transactional
-    public SwapDailySlotResponse swapDailySlot(UUID tenantId, UUID studentId, SwapDailySlotRequest request) {
+    public void ensureDailyMissionsForDate(UUID studentId, LocalDate date) {
+        GameMissionDay day = missionDayRepo
+                .findByStudentIdAndBusinessDateAndMissionGroup(
+                        studentId, date, GameMissionSupport.DAILY_MISSION_GROUP)
+                .orElseGet(() -> createDailyMissionDay(studentId, date));
+
+        List<EmbeddedSlot> slots = support.readSlots(day);
+        if (slots.isEmpty() || (slots.size() < 8 && canSafelyReinitialize(day, slots))) {
+            initializeSlotsAndEntitlements(studentId, date, day);
+        }
+    }
+
+    @Transactional
+    public SwapDailySlotResponse swapDailySlot(UUID studentId, SwapDailySlotRequest request) {
         if (request.dailyAssignmentId() == null || request.slotId() == null || request.slotId().isBlank()) {
             throw new ApiException(GameErrorCode.MISSION_SLOT_NOT_FOUND, "dailyAssignmentId and slotId are required.");
         }
-        LocalDate today = LocalDate.now(GameMissionSupport.VN_ZONE);
+        LocalDate today = LocalDate.now(clock.withZone(GameMissionSupport.VN_ZONE));
 
         GameMissionDay day = missionDayRepo.findById(request.dailyAssignmentId())
-                .filter(d -> tenantId.equals(d.getTenantId()) && studentId.equals(d.getStudentId()))
+                .filter(d -> studentId.equals(d.getStudentId()))
                 .orElseThrow(() -> new ApiException(GameErrorCode.MISSION_SLOT_NOT_FOUND, "Daily assignment not found."));
 
         if (!today.equals(day.getBusinessDate())) {
@@ -119,21 +133,21 @@ public class GameMissionAssignmentService {
         }
 
         List<String> assigned = slots.stream().map(EmbeddedSlot::getTemplateId).toList();
-        List<GameContentCatalog> candidates = dedupeLatestByCode(catalogRepo.findReleasedMissionTemplatesForTenant(tenantId)).stream()
+        List<GameContentCatalog> candidates = dedupeLatestByCode(catalogRepo.findReleasedMissionTemplates()).stream()
                 .filter(t -> "STANDARD".equals(t.getTier()))
                 .filter(t -> slot.getMissionGroup().equals(t.getGroupName()))
                 .filter(t -> !assigned.contains(t.getCode()))
-                .filter(t -> !"QUIZ".equals(support.readSpec(t).path("verificationKind").asText("")) || hasQuizContent(tenantId, t))
+                .filter(t -> !"QUIZ".equals(support.readSpec(t).path("verificationKind").asText("")) || hasQuizContent(t))
                 .toList();
 
         if (candidates.isEmpty()) {
             throw new ApiException(GameErrorCode.MISSION_SWAP_NOT_ALLOWED, "No alternative released template in group " + slot.getMissionGroup());
         }
 
-        int pickIdx = Math.floorMod(Objects.hash(tenantId, studentId, today, slot.getSlotId()), candidates.size());
+        int pickIdx = Math.floorMod(Objects.hash(studentId, today, slot.getSlotId()), candidates.size());
         GameContentCatalog replacement = candidates.get(pickIdx);
 
-        Map<String, String> unlockMap = loadDifficultyUnlocks(tenantId, studentId);
+        Map<String, String> unlockMap = loadDifficultyUnlocks(studentId);
         String unlockedMax = unlockMap.getOrDefault(replacement.getCode(), "EASY");
         List<String> supported = support.readStringList(support.readSpec(replacement).path("supportedDifficulties"));
         String playable = support.clampDifficulty(unlockedMax, supported.isEmpty() ? List.of("EASY") : supported);
@@ -179,10 +193,9 @@ public class GameMissionAssignmentService {
         return new SwapDailySlotResponse(toAssignmentDto(day, slotDtos), swappedDto);
     }
 
-    private GameMissionDay createDailyMissionDay(UUID tenantId, UUID studentId, LocalDate today) {
+    private GameMissionDay createDailyMissionDay(UUID studentId, LocalDate today) {
         GameMissionDay d = new GameMissionDay();
         d.setId(UUID.randomUUID());
-        d.setTenantId(tenantId);
         d.setStudentId(studentId);
         d.setBusinessDate(today);
         d.setMissionGroup(GameMissionSupport.DAILY_MISSION_GROUP);
@@ -197,20 +210,39 @@ public class GameMissionAssignmentService {
         d.setSlotsJson("[]");
         try {
             GameMissionDay saved = missionDayRepo.saveAndFlush(d);
-            initializeSlotsAndEntitlements(tenantId, studentId, today, saved);
+            initializeSlotsAndEntitlements(studentId, today, saved);
             return saved;
         } catch (DataIntegrityViolationException ex) {
-            return missionDayRepo.findByTenantIdAndStudentIdAndBusinessDateAndMissionGroup(
-                    tenantId, studentId, today, GameMissionSupport.DAILY_MISSION_GROUP).orElseThrow(() -> ex);
+            return missionDayRepo.findByStudentIdAndBusinessDateAndMissionGroup(
+                    studentId, today, GameMissionSupport.DAILY_MISSION_GROUP).orElseThrow(() -> ex);
         }
     }
 
-    private List<EmbeddedSlot> initializeSlotsAndEntitlements(
-            UUID tenantId, UUID studentId, LocalDate today, GameMissionDay day) {
-        List<GameContentCatalog> released = dedupeLatestByCode(catalogRepo.findReleasedMissionTemplatesForTenant(tenantId));
-        Map<String, String> unlockMap = loadDifficultyUnlocks(tenantId, studentId);
+    private boolean canSafelyReinitialize(GameMissionDay day, List<EmbeddedSlot> slots) {
+        if (day.isSwapUsed()) {
+            return false;
+        }
+        for (EmbeddedSlot slot : slots) {
+            if (slot.getFirstCompletedAt() != null || "REWARDED".equals(slot.getState())) {
+                return false;
+            }
+            if (slot.getEntitlements() != null) {
+                boolean touched = slot.getEntitlements().stream()
+                        .anyMatch(e -> "CONSUMED".equals(e.getStatus()) || "RESERVED".equals(e.getStatus()));
+                if (touched) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
 
-        Random rng = new Random(Objects.hash(tenantId, today));
+    private List<EmbeddedSlot> initializeSlotsAndEntitlements(
+            UUID studentId, LocalDate today, GameMissionDay day) {
+        List<GameContentCatalog> released = dedupeLatestByCode(catalogRepo.findReleasedMissionTemplates());
+        Map<String, String> unlockMap = loadDifficultyUnlocks(studentId);
+
+        Random rng = new Random(Objects.hash(today));
 
         List<GameContentCatalog> stdPhysicalPool = shuffledCopy(released.stream()
                 .filter(t -> "STANDARD".equals(t.getTier()) && ("FITNESS".equals(t.getGroupName()) || "TECHNIQUE".equals(t.getGroupName())))
@@ -218,10 +250,12 @@ public class GameMissionAssignmentService {
 
         List<GameContentCatalog> tkdKnowledgePool = shuffledCopy(released.stream()
                 .filter(t -> "STANDARD".equals(t.getTier()) && "TKD_KNOWLEDGE".equals(t.getGroupName()))
+                .filter(this::hasQuizContent)
                 .toList(), rng);
 
         List<GameContentCatalog> centerKnowledgePool = shuffledCopy(released.stream()
                 .filter(t -> "STANDARD".equals(t.getTier()) && "CENTER_KNOWLEDGE".equals(t.getGroupName()))
+                .filter(this::hasQuizContent)
                 .toList(), rng);
 
         List<GameContentCatalog> advPhysicalPool = shuffledCopy(released.stream()
@@ -232,32 +266,33 @@ public class GameMissionAssignmentService {
                 .filter(t -> "ATTENDANCE".equals(t.getGroupName()))
                 .toList();
 
+        List<GameContentCatalog> anyPhysicalFallback = new ArrayList<>(stdPhysicalPool);
+        anyPhysicalFallback.addAll(advPhysicalPool);
+
         List<EmbeddedSlot> createdSlots = new ArrayList<>();
 
-        // 3 STD_PHYSICAL
+        // 3 STD_PHYSICAL (with fallback to other physical templates if < 3)
         for (int i = 0; i < 3; i++) {
-            GameContentCatalog tpl = pickDistinct(stdPhysicalPool, i);
+            GameContentCatalog tpl = pickWithFallback(stdPhysicalPool, i, anyPhysicalFallback);
             if (tpl != null) {
                 createdSlots.add(buildSlot("PHY_" + (i + 1), "STD_PHYSICAL", tpl, unlockMap));
             }
         }
 
-        // 2 STD_KNOWLEDGE (1 TKD_KNOWLEDGE + 1 CENTER_KNOWLEDGE by default)
-        GameContentCatalog knw1 = pickDistinct(tkdKnowledgePool, 0);
-        if (!hasQuizContent(tenantId, knw1)) knw1 = null;
+        // 2 STD_KNOWLEDGE (prefer 1 TKD_KNOWLEDGE + 1 CENTER_KNOWLEDGE, fallback between them)
+        GameContentCatalog knw1 = pickWithFallback(tkdKnowledgePool, 0, centerKnowledgePool);
         if (knw1 != null) {
             createdSlots.add(buildSlot("KNW_1", "STD_KNOWLEDGE", knw1, unlockMap));
         }
 
-        GameContentCatalog knw2 = pickDistinct(centerKnowledgePool, 0);
-        if (!hasQuizContent(tenantId, knw2)) knw2 = null;
+        GameContentCatalog knw2 = pickWithFallback(centerKnowledgePool, 0, tkdKnowledgePool);
         if (knw2 != null) {
             createdSlots.add(buildSlot("KNW_2", "STD_KNOWLEDGE", knw2, unlockMap));
         }
 
-        // 2 ADV_PHYSICAL
+        // 2 ADV_PHYSICAL (with fallback to stdPhysicalPool if < 2)
         for (int i = 0; i < 2; i++) {
-            GameContentCatalog tpl = pickDistinct(advPhysicalPool, i);
+            GameContentCatalog tpl = pickWithFallback(advPhysicalPool, i, stdPhysicalPool);
             if (tpl != null) {
                 createdSlots.add(buildSlot("ADV_" + (i + 1), "ADV_PHYSICAL", tpl, unlockMap));
             }
@@ -273,6 +308,23 @@ public class GameMissionAssignmentService {
         support.writeSlots(day, createdSlots);
         missionDayRepo.save(day);
         return createdSlots;
+    }
+
+    private GameContentCatalog pickWithFallback(
+            List<GameContentCatalog> primary,
+            int idx,
+            List<GameContentCatalog> fallback
+    ) {
+        if (idx < primary.size()) {
+            return primary.get(idx);
+        }
+        if (fallback != null && !fallback.isEmpty()) {
+            return fallback.get(idx % fallback.size());
+        }
+        if (!primary.isEmpty()) {
+            return primary.get(idx % primary.size());
+        }
+        return null;
     }
 
     private EmbeddedSlot buildSlot(
@@ -311,8 +363,8 @@ public class GameMissionAssignmentService {
         return slot;
     }
 
-    private Map<String, String> loadDifficultyUnlocks(UUID tenantId, UUID studentId) {
-        Optional<GamePlayer> playerOpt = playerRepo.findByTenantIdAndStudentId(tenantId, studentId);
+    private Map<String, String> loadDifficultyUnlocks(UUID studentId) {
+        Optional<GamePlayer> playerOpt = playerRepo.findByStudentId(studentId);
         if (playerOpt.isEmpty() || playerOpt.get().getDifficultyUnlocks() == null) {
             return Map.of();
         }
@@ -332,10 +384,10 @@ public class GameMissionAssignmentService {
         return out;
     }
 
-    private boolean hasQuizContent(UUID tenantId, GameContentCatalog template) {
+    private boolean hasQuizContent(GameContentCatalog template) {
         if (template == null) return false;
         int count = support.readSpec(template).path("difficultyProfiles").path("EASY").path("targetCount").asInt();
-        return count > 0 && quizBank.getApprovedPool(tenantId, template.getGroupName(), "EASY").size() >= count;
+        return count > 0 && quizBank.getApprovedPool(template.getGroupName(), "EASY").size() >= count;
     }
 
     private void applySafetyEligibility(EmbeddedSlot slot, GameContentCatalog tpl) {
@@ -375,7 +427,7 @@ public class GameMissionAssignmentService {
     private DailyMissionAssignmentDto toAssignmentDto(GameMissionDay d, List<DailyMissionSlotDto> slots) {
         return new DailyMissionAssignmentDto(
                 d.getVersion(),
-                d.getTenantId(),
+                TenantContext.getTenantIdOrNull(),
                 d.getStudentId(),
                 d.getBusinessDate().toString(),
                 d.isSwapUsed(),

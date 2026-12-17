@@ -1,6 +1,5 @@
 package com.dat.ai_receptionist_web.service.Game;
 
-import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Game.GameAssessmentEvidence;
 import com.dat.ai_receptionist_web.domain.Game.GameMissionDay;
 import com.dat.ai_receptionist_web.domain.Game.GamePlayerStats;
@@ -33,9 +32,8 @@ public class GameMissionAssessmentService {
 
     @Transactional
     public List<GameMissionDay> getOrCreateDailyMissions(UUID studentId) {
-        UUID tenantId = TenantContext.requireTenantId();
         LocalDate today = LocalDate.now(VN_ZONE);
-        List<GameMissionDay> list = missionDayRepo.findByTenantIdAndStudentIdAndBusinessDate(tenantId, studentId, today);
+        List<GameMissionDay> list = missionDayRepo.findByStudentIdAndBusinessDate(studentId, today);
         if (!list.isEmpty()) return list;
 
         List<GameMissionDay> created = new ArrayList<>();
@@ -43,7 +41,6 @@ public class GameMissionAssessmentService {
             String grp = g.get("group").asText();
             GameMissionDay d = new GameMissionDay();
             d.setId(UUID.randomUUID());
-            d.setTenantId(tenantId);
             d.setStudentId(studentId);
             d.setBusinessDate(today);
             d.setMissionGroup(grp);
@@ -61,10 +58,9 @@ public class GameMissionAssessmentService {
 
     @Transactional
     public Map<String, Object> submitQuiz(UUID studentId, String group, List<Map<String, String>> answers, String idempotencyKey) {
-        UUID tenantId = TenantContext.requireTenantId();
         LocalDate today = LocalDate.now(VN_ZONE);
         GameMissionDay assign = missionDayRepo
-                .findByTenantIdAndStudentIdAndBusinessDateAndMissionGroup(tenantId, studentId, today, group)
+                .findByStudentIdAndBusinessDateAndMissionGroup(studentId, today, group)
                 .orElseThrow();
         if ("PASS".equals(assign.getStatus())) {
             return Map.of("status", "PASS", "alreadyPassed", true);
@@ -128,7 +124,6 @@ public class GameMissionAssessmentService {
 
     @Transactional
     public Map<String, Object> recordConfirmedAssessmentB(UUID studentId, String axis, String protocolId, double rawValue, double low, double target, boolean higherIsBetter, String sessionRef, UUID coachUserId) {
-        UUID tenantId = TenantContext.requireTenantId();
         double r = higherIsBetter ? rawValue : -rawValue;
         double l = higherIsBetter ? low : -low;
         double t = higherIsBetter ? target : -target;
@@ -137,7 +132,6 @@ public class GameMissionAssessmentService {
 
         GameAssessmentEvidence ev = new GameAssessmentEvidence();
         ev.setId(UUID.randomUUID());
-        ev.setTenantId(tenantId);
         ev.setStudentId(studentId);
         ev.setProtocolId(protocolId);
         ev.setAxis(axis);
@@ -148,10 +142,9 @@ public class GameMissionAssessmentService {
         ev.setRecordedByUserId(coachUserId);
         evidenceRepo.save(ev);
 
-        GamePlayerStats stats = statsRepo.findByTenantIdAndStudentId(tenantId, studentId).orElseGet(() -> {
+        GamePlayerStats stats = statsRepo.findByStudentId(studentId).orElseGet(() -> {
             GamePlayerStats s = new GamePlayerStats();
             s.setId(UUID.randomUUID());
-            s.setTenantId(tenantId);
             s.setStudentId(studentId);
             return s;
         });
@@ -195,8 +188,7 @@ public class GameMissionAssessmentService {
     }
 
     public List<Map<String, Object>> getRadar(UUID studentId) {
-        UUID tenantId = TenantContext.requireTenantId();
-        return statsRepo.findByTenantIdAndStudentId(tenantId, studentId)
+        return statsRepo.findByStudentId(studentId)
                 .map(stats -> {
                     ObjectNode obj = readObjectNode(stats.getAxisScores());
                     List<Map<String, Object>> out = new ArrayList<>();

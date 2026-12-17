@@ -1,6 +1,5 @@
 package com.dat.ai_receptionist_web.domain.Game;
 
-import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -15,7 +14,7 @@ import java.util.UUID;
 @Setter
 @Entity
 @Table(name = "game_mission_day", schema = "game")
-public class GameMissionDay extends TenantScopedEntity {
+public class GameMissionDay {
     public static final String GROUP_DAILY = "DAILY";
     public static final String GROUP_REST_OVERRIDE = "REST_OVERRIDE";
 

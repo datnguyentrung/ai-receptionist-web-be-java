@@ -86,20 +86,19 @@ class GameMissionRewardServiceTest {
 
         GamePlayer player = new GamePlayer();
         player.setId(UUID.randomUUID());
-        player.setTenantId(TENANT_ID);
         player.setStudentId(STUDENT_ID);
         player.setDifficultyUnlocks("{}");
 
         stubCommonLookups(day, attempt, template);
-        when(rewardLedgerRepository.insertIgnore(any(), eq(TENANT_ID), eq(STUDENT_ID),
+        when(rewardLedgerRepository.insertIgnore(any(), eq(STUDENT_ID),
                 eq(GameRewardLedger.ENTRY_REWARD_CLAIM),
                 eq("MISSION:" + ASSIGNMENT_ID + ":PHY_1:0"), eq("G"), eq(30), isNull(), eq(40),
                 eq("MISSION_PHYSICAL"), any(), isNull(), any(), any()))
                 .thenReturn(1);
-        when(playerRepository.findByTenantIdAndStudentId(TENANT_ID, STUDENT_ID))
+        when(playerRepository.findByStudentId(STUDENT_ID))
                 .thenReturn(Optional.of(player));
         when(statFormService.applyMissionStatAndFormGrowth(
-                eq(TENANT_ID), eq(STUDENT_ID), anyMap(), eq("EASY"), eq(0.85), eq(true), eq(1.0), eq(todayVn)))
+                eq(STUDENT_ID), anyMap(), eq("EASY"), eq(0.85), eq(true), eq(1.0), eq(todayVn)))
                 .thenReturn(sampleStatUpdateResult());
 
         FinishMissionAttemptRequest req = new FinishMissionAttemptRequest(
@@ -108,7 +107,7 @@ class GameMissionRewardServiceTest {
                 "idem-1"
         );
 
-        FinishMissionAttemptResponse res = service.verifyAndRewardAttempt(TENANT_ID, STUDENT_ID, ATTEMPT_ID, req);
+        FinishMissionAttemptResponse res = service.verifyAndRewardAttempt(STUDENT_ID, ATTEMPT_ID, req);
 
         assertTrue(res.result().passed());
         assertEquals(30, res.result().rewards().coins());
@@ -134,20 +133,19 @@ class GameMissionRewardServiceTest {
 
         GamePlayer player = new GamePlayer();
         player.setId(UUID.randomUUID());
-        player.setTenantId(TENANT_ID);
         player.setStudentId(STUDENT_ID);
         player.setDifficultyUnlocks("{}");
 
         stubCommonLookups(day, attempt, template);
-        when(rewardLedgerRepository.insertIgnore(any(), eq(TENANT_ID), eq(STUDENT_ID),
+        when(rewardLedgerRepository.insertIgnore(any(), eq(STUDENT_ID),
                 eq(GameRewardLedger.ENTRY_REWARD_CLAIM),
                 eq("MISSION:" + ASSIGNMENT_ID + ":ADV_1:0"), eq("G"), eq(75), isNull(), eq(105),
                 eq("MISSION_PHYSICAL"), any(), isNull(), any(), any()))
                 .thenReturn(1);
-        when(playerRepository.findByTenantIdAndStudentId(TENANT_ID, STUDENT_ID))
+        when(playerRepository.findByStudentId(STUDENT_ID))
                 .thenReturn(Optional.of(player));
         when(statFormService.applyMissionStatAndFormGrowth(
-                eq(TENANT_ID), eq(STUDENT_ID), anyMap(), eq("EASY"), eq(0.0), eq(true), eq(1.5), eq(todayVn)))
+                eq(STUDENT_ID), anyMap(), eq("EASY"), eq(0.0), eq(true), eq(1.5), eq(todayVn)))
                 .thenReturn(sampleStatUpdateResult());
 
         FinishMissionAttemptRequest req = new FinishMissionAttemptRequest(
@@ -156,7 +154,7 @@ class GameMissionRewardServiceTest {
                 "idem-adv-1"
         );
 
-        FinishMissionAttemptResponse res = service.verifyAndRewardAttempt(TENANT_ID, STUDENT_ID, ATTEMPT_ID, req);
+        FinishMissionAttemptResponse res = service.verifyAndRewardAttempt(STUDENT_ID, ATTEMPT_ID, req);
 
         assertTrue(res.result().passed());
         assertEquals(0.0, res.result().qualityFactor());
@@ -174,7 +172,7 @@ class GameMissionRewardServiceTest {
         GameContentCatalog template = baseTemplate("FIT-01", "STANDARD", "{\"baseCoins\":30,\"baseExp\":40}");
 
         stubCommonLookups(day, attempt, template);
-        when(statFormService.getCharacterStatsAndForm(TENANT_ID, STUDENT_ID)).thenReturn(sampleStatsResponse());
+        when(statFormService.getCharacterStatsAndForm(STUDENT_ID)).thenReturn(sampleStatsResponse());
 
         FinishMissionAttemptRequest req = new FinishMissionAttemptRequest(
                 "lease-1", "dev-1", "5.0.1", 0, 0, 0, 0.0, 8000L,
@@ -182,7 +180,7 @@ class GameMissionRewardServiceTest {
                 "idem-unscorable"
         );
 
-        FinishMissionAttemptResponse res = service.verifyAndRewardAttempt(TENANT_ID, STUDENT_ID, ATTEMPT_ID, req);
+        FinishMissionAttemptResponse res = service.verifyAndRewardAttempt(STUDENT_ID, ATTEMPT_ID, req);
 
         assertFalse(res.result().passed());
         assertEquals("TRACKING_LOST", res.result().verificationReason());
@@ -209,22 +207,22 @@ class GameMissionRewardServiceTest {
         );
 
         assertThrows(ApiException.class,
-                () -> service.verifyAndRewardAttempt(TENANT_ID, STUDENT_ID, ATTEMPT_ID, req));
+                () -> service.verifyAndRewardAttempt(STUDENT_ID, ATTEMPT_ID, req));
     }
 
     @Test
     void grantAttendanceReward_isIdempotentOnConflict() {
         UUID sessionId = UUID.fromString("55555555-5555-5555-5555-555555555555");
-        String key = "ATTENDANCE:" + TENANT_ID + ":" + STUDENT_ID + ":" + sessionId;
-        when(rewardLedgerRepository.insertIgnore(any(), eq(TENANT_ID), eq(STUDENT_ID),
+        String key = "ATTENDANCE:" + STUDENT_ID + ":" + sessionId;
+        when(rewardLedgerRepository.insertIgnore(any(), eq(STUDENT_ID),
                 eq(GameRewardLedger.ENTRY_REWARD_CLAIM),
                 eq(key), eq("G"), eq(20), isNull(), eq(30),
                 eq("ATTENDANCE"), any(), isNull(), any(), any()))
                 .thenReturn(1);
-        when(statFormService.applyAttendanceFormBoost(TENANT_ID, STUDENT_ID, todayVn))
+        when(statFormService.applyAttendanceFormBoost(STUDENT_ID, todayVn))
                 .thenReturn(new AttendanceFormOutcome(5.0, sampleActiveForm()));
 
-        ConfirmAttendanceResponse res = service.grantAttendanceReward(TENANT_ID, STUDENT_ID, sessionId, todayVn);
+        ConfirmAttendanceResponse res = service.grantAttendanceReward(STUDENT_ID, sessionId, todayVn);
 
         assertTrue(res.confirmed());
         assertEquals(20, res.rewardClaim().coinsDelta());
@@ -242,30 +240,30 @@ class GameMissionRewardServiceTest {
         GameContentCatalog template = baseTemplate("TKQ-01", "STANDARD", "{\"baseCoins\":25,\"baseExp\":35}");
 
         when(missionDayRepository.findById(ASSIGNMENT_ID)).thenReturn(Optional.of(day));
-        when(catalogRepository.findMissionTemplateByCodeAndVersionForTenant(TENANT_ID, "TKQ-01", 1))
+        when(catalogRepository.findMissionTemplateByCodeAndVersion("TKQ-01", 1))
                 .thenReturn(List.of(template));
-        when(rewardLedgerRepository.insertIgnore(any(), eq(TENANT_ID), eq(STUDENT_ID),
+        when(rewardLedgerRepository.insertIgnore(any(), eq(STUDENT_ID),
                 eq(GameRewardLedger.ENTRY_REWARD_CLAIM),
                 eq("MISSION:" + ASSIGNMENT_ID + ":KNW_1:0"), eq("G"), eq(25), isNull(), eq(35),
                 eq("MISSION_QUIZ"), any(), isNull(), any(), any()))
                 .thenReturn(1);
-        when(rewardLedgerRepository.insertIgnore(any(), eq(TENANT_ID), eq(STUDENT_ID),
+        when(rewardLedgerRepository.insertIgnore(any(), eq(STUDENT_ID),
                 eq(GameRewardLedger.ENTRY_REWARD_CLAIM),
-                eq("MILESTONE:" + TENANT_ID + ":" + STUDENT_ID + ":" + todayVn + ":2"),
+                eq("MILESTONE:" + STUDENT_ID + ":" + todayVn + ":2"),
                 eq("G"), eq(40), isNull(), eq(50),
                 eq("DAILY_MILESTONE"), any(), isNull(), any(), any()))
                 .thenReturn(1);
         when(statFormService.applyMissionStatAndFormGrowth(
-                eq(TENANT_ID), eq(STUDENT_ID), anyMap(), eq("EASY"), eq(1.0), eq(false), eq(1.0), eq(todayVn)))
+                eq(STUDENT_ID), anyMap(), eq("EASY"), eq(1.0), eq(false), eq(1.0), eq(todayVn)))
                 .thenReturn(sampleStatUpdateResult());
 
         QuizRewardClaimDto claim = service.grantDailyQuizReward(
-                TENANT_ID, STUDENT_ID, ASSIGNMENT_ID, "KNW_1", todayVn, "quiz-idem-1");
+                STUDENT_ID, ASSIGNMENT_ID, "KNW_1", todayVn, "quiz-idem-1");
 
         assertEquals(25, claim.coinsDelta());
         assertEquals(2, day.getStandardCompletedCount());
         verify(economyService).applyLedgerMutation(STUDENT_ID, "G", 40, "DAILY_MILESTONE",
-                "MILESTONE:" + TENANT_ID + ":" + STUDENT_ID + ":" + todayVn + ":2");
+                "MILESTONE:" + STUDENT_ID + ":" + todayVn + ":2");
     }
 
     private void stubCommonLookups(
@@ -273,18 +271,17 @@ class GameMissionRewardServiceTest {
             GameActivityRecord attempt,
             GameContentCatalog template
     ) {
-        when(activityRepository.findByIdAndTenantIdAndStudentIdAndActivityType(
-                ATTEMPT_ID, TENANT_ID, STUDENT_ID, GameActivityRecord.TYPE_MISSION))
+        when(activityRepository.findByIdAndStudentIdAndActivityType(
+                ATTEMPT_ID, STUDENT_ID, GameActivityRecord.TYPE_MISSION))
                 .thenReturn(Optional.of(attempt));
         when(missionDayRepository.findById(ASSIGNMENT_ID)).thenReturn(Optional.of(day));
-        when(catalogRepository.findMissionTemplateByCodeAndVersionForTenant(TENANT_ID, template.getCode(), 1))
+        when(catalogRepository.findMissionTemplateByCodeAndVersion(template.getCode(), 1))
                 .thenReturn(List.of(template));
     }
 
     private GameMissionDay baseDay(EmbeddedSlot slot) {
         GameMissionDay d = new GameMissionDay();
         d.setId(ASSIGNMENT_ID);
-        d.setTenantId(TENANT_ID);
         d.setStudentId(STUDENT_ID);
         d.setBusinessDate(todayVn);
         d.setMissionGroup("DAILY");
@@ -322,7 +319,6 @@ class GameMissionRewardServiceTest {
     private GameActivityRecord baseAttempt(String slotId, String templateId, String difficulty, int entIdx) {
         GameActivityRecord a = new GameActivityRecord();
         a.setId(ATTEMPT_ID);
-        a.setTenantId(TENANT_ID);
         a.setStudentId(STUDENT_ID);
         a.setMissionDayId(ASSIGNMENT_ID);
         a.setActivityType(GameActivityRecord.TYPE_MISSION);

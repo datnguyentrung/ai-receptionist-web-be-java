@@ -53,13 +53,12 @@ class GameRunServiceTest {
         service = new GameRunService(
                 catalogService, statAdapter, economyService,
                 playerRepository, gameWalletRepository,
-                playSessionRepository, playEventRepository, rewardLedgerRepository,
+                playSessionRepository, playEventRepository,
                 objectMapper
         );
 
         player = new GamePlayer();
         player.setId(UUID.randomUUID());
-        player.setTenantId(TENANT_ID);
         player.setStudentId(STUDENT_ID);
         player.setAccountXp(0);
         player.setAccountLevel(1);
@@ -67,55 +66,59 @@ class GameRunServiceTest {
 
         gameWallet = new GameWallet();
         gameWallet.setId(UUID.randomUUID());
-        gameWallet.setTenantId(TENANT_ID);
         gameWallet.setStudentId(STUDENT_ID);
         gameWallet.setGoldG(500);
 
         sessions.clear();
         claimKeys.clear();
 
-        lenient().when(playerRepository.findByTenantIdAndStudentId(TENANT_ID, STUDENT_ID))
+        lenient().when(playerRepository.findByStudentId(STUDENT_ID))
                 .thenAnswer(inv -> Optional.of(player));
         lenient().when(playerRepository.save(any(GamePlayer.class)))
                 .thenAnswer(inv -> {
                     player = inv.getArgument(0);
                     return player;
                 });
-        lenient().when(gameWalletRepository.findByTenantIdAndStudentId(TENANT_ID, STUDENT_ID))
+        lenient().when(gameWalletRepository.findByStudentId(STUDENT_ID))
                 .thenAnswer(inv -> Optional.of(gameWallet));
+        lenient().when(economyService.getOrCreateWallet(STUDENT_ID)).thenReturn(gameWallet);
+        GameProfileEconomyService rewards = new GameProfileEconomyService(null, playerRepository, gameWalletRepository, rewardLedgerRepository);
+        lenient().when(economyService.applyRewardClaimsBatch(any(), any(), any(), any(), anyList(), anyBoolean()))
+                .thenAnswer(inv -> rewards.applyRewardClaimsBatch(inv.getArgument(0), inv.getArgument(1),
+                        inv.getArgument(2), inv.getArgument(3), inv.getArgument(4), inv.getArgument(5)));
         lenient().when(playSessionRepository.save(any(GamePlaySession.class))).thenAnswer(inv -> {
             GamePlaySession s = inv.getArgument(0);
             sessions.put(s.getId(), s);
             return s;
         });
-        lenient().when(playSessionRepository.findByIdAndTenantIdAndStudentIdAndSessionType(
-                        any(), eq(TENANT_ID), eq(STUDENT_ID), any()))
+        lenient().when(playSessionRepository.findByIdAndStudentIdAndSessionTypeForUpdate(
+                        any(), eq(STUDENT_ID), any()))
                 .thenAnswer(inv -> {
                     GamePlaySession s = sessions.get(inv.getArgument(0));
-                    String type = inv.getArgument(3);
+                    String type = inv.getArgument(2);
                     return (s != null && type.equals(s.getSessionType())) ? Optional.of(s) : Optional.empty();
                 });
-        lenient().when(playSessionRepository.findByIdAndTenantIdAndStudentIdAndSessionTypeAndParentSessionId(
-                        any(), eq(TENANT_ID), eq(STUDENT_ID), any(), any()))
+        lenient().when(playSessionRepository.findByIdAndStudentIdAndSessionTypeAndParentSessionId(
+                        any(), eq(STUDENT_ID), any(), any()))
                 .thenAnswer(inv -> {
                     GamePlaySession s = sessions.get(inv.getArgument(0));
-                    String type = inv.getArgument(3);
-                    UUID parentId = inv.getArgument(4);
+                    String type = inv.getArgument(2);
+                    UUID parentId = inv.getArgument(3);
                     return (s != null && type.equals(s.getSessionType()) && parentId.equals(s.getParentSessionId()))
                             ? Optional.of(s) : Optional.empty();
                 });
-        lenient().when(playSessionRepository.findFirstByTenantIdAndStudentIdAndSessionTypeAndStatusInOrderByStartedAtDesc(
-                        eq(TENANT_ID), eq(STUDENT_ID), any(), any()))
+        lenient().when(playSessionRepository.findFirstByStudentIdAndSessionTypeAndStatusInOrderByStartedAtDesc(
+                        eq(STUDENT_ID), any(), any()))
                 .thenAnswer(inv -> {
-                    String type = inv.getArgument(2);
-                    Collection<String> statuses = inv.getArgument(3);
+                    String type = inv.getArgument(1);
+                    Collection<String> statuses = inv.getArgument(2);
                     return sessions.values().stream()
                             .filter(s -> type.equals(s.getSessionType()) && statuses.contains(s.getStatus()))
                             .max(Comparator.comparing(GamePlaySession::getStartedAt));
                 });
         lenient().when(rewardLedgerRepository.insertIgnore(
-                        any(), eq(TENANT_ID), eq(STUDENT_ID), any(), any(), any(), anyInt(), any(), anyInt(), any(), any(), any(), any(), any()))
-                .thenAnswer(inv -> claimKeys.add((String) inv.getArgument(4)) ? 1 : 0);
+                        any(), eq(STUDENT_ID), any(), any(), any(), anyInt(), any(), anyInt(), any(), any(), any(), any(), any()))
+                .thenAnswer(inv -> claimKeys.add((String) inv.getArgument(3)) ? 1 : 0);
         lenient().when(economyService.applyLedgerMutation(eq(STUDENT_ID), eq("G"), anyInt(), any(), any()))
                 .thenAnswer(inv -> {
                     int delta = inv.getArgument(2);
@@ -129,7 +132,7 @@ class GameRunServiceTest {
                     player.setAccountLevel(GameAccountProgression.levelForTotalXp(player.getAccountXp()));
                     return player;
                 });
-        lenient().when(playerStatsRepository.findByTenantIdAndStudentId(TENANT_ID, STUDENT_ID))
+        lenient().when(playerStatsRepository.findByStudentId(STUDENT_ID))
                 .thenReturn(Optional.empty());
     }
 
@@ -158,17 +161,16 @@ class GameRunServiceTest {
     void physicalStatAdapter_mapsBoundedStatsFromPlayerStats() {
         GamePlayerStats statsEntity = new GamePlayerStats();
         statsEntity.setId(UUID.randomUUID());
-        statsEntity.setTenantId(TENANT_ID);
         statsEntity.setStudentId(STUDENT_ID);
         statsEntity.setPStr(100.0);
         statsEntity.setPEnd(0.0);
         statsEntity.setPSpd(100.0);
         statsEntity.setPRef(100.0);
         statsEntity.setPAcc(100.0);
-        when(playerStatsRepository.findByTenantIdAndStudentId(TENANT_ID, STUDENT_ID))
+        when(playerStatsRepository.findByStudentId(STUDENT_ID))
                 .thenReturn(Optional.of(statsEntity));
 
-        PhysicalSnapshotDto snap = statAdapter.loadPhysicalSnapshot(TENANT_ID, STUDENT_ID);
+        PhysicalSnapshotDto snap = statAdapter.loadPhysicalSnapshot(STUDENT_ID);
         CombatStatsDto stats = statAdapter.mapToCombatStats(snap);
 
         assertEquals("stat_form", snap.source());
@@ -268,7 +270,6 @@ class GameRunServiceTest {
     void startedRunPhysicalSnapshotRemainsImmutableWhenStatFormGrows() {
         GamePlayerStats statForm = new GamePlayerStats();
         statForm.setId(UUID.randomUUID());
-        statForm.setTenantId(TENANT_ID);
         statForm.setStudentId(STUDENT_ID);
         statForm.setPStr(50.0);
         statForm.setPEnd(50.0);
@@ -276,7 +277,7 @@ class GameRunServiceTest {
         statForm.setPRef(50.0);
         statForm.setPAcc(50.0);
         statForm.setPInt(50.0);
-        when(playerStatsRepository.findByTenantIdAndStudentId(TENANT_ID, STUDENT_ID))
+        when(playerStatsRepository.findByStudentId(STUDENT_ID))
                 .thenReturn(Optional.of(statForm));
 
         service.getProgress(STUDENT_ID);
@@ -331,5 +332,35 @@ class GameRunServiceTest {
         assertTrue(finish.verified());
         assertEquals("victory", finish.outcome());
         assertEquals(Boolean.TRUE, finish.progress().tutorialFlags().get("boss_cleared"));
+    }
+
+    @Test
+    void equipLoadout_validatesUnlockedSlotsOwnershipDuplicatesAndEmpty() {
+        service.getProgress(STUDENT_ID);
+
+        // Slot 1 only unlocked initially -> equipping 2 items throws VERIFICATION_REJECTED
+        ApiException overLimit = assertThrows(ApiException.class,
+                () -> service.equipLoadout(STUDENT_ID, new EquipLoadoutRequest(List.of("tolo", "side"))));
+        assertEquals(GameErrorCode.VERIFICATION_REJECTED, overLimit.getErrorCode());
+
+        // Empty loadout throws VERIFICATION_REJECTED
+        ApiException empty = assertThrows(ApiException.class,
+                () -> service.equipLoadout(STUDENT_ID, new EquipLoadoutRequest(List.of())));
+        assertEquals(GameErrorCode.VERIFICATION_REJECTED, empty.getErrorCode());
+
+        // Unlock slot 2 & slot 3 and set owned techniques via equippedLoadout
+        player.setUnlockedLoadoutSlots(3);
+        player.setEquippedLoadout("[\"tolo\",\"side\",\"spin\"]");
+
+        ApiException duplicate = assertThrows(ApiException.class,
+                () -> service.equipLoadout(STUDENT_ID, new EquipLoadoutRequest(List.of("tolo", "tolo"))));
+        assertEquals(GameErrorCode.VERIFICATION_REJECTED, duplicate.getErrorCode());
+
+        ApiException unowned = assertThrows(ApiException.class,
+                () -> service.equipLoadout(STUDENT_ID, new EquipLoadoutRequest(List.of("tolo", "axe_kick"))));
+        assertEquals(GameErrorCode.VERIFICATION_REJECTED, unowned.getErrorCode());
+
+        ProgressResponse updated = service.equipLoadout(STUDENT_ID, new EquipLoadoutRequest(List.of("tolo", "side", "spin")));
+        assertEquals(List.of("tolo", "side", "spin"), updated.equippedLoadout());
     }
 }

@@ -1,6 +1,5 @@
 package com.dat.ai_receptionist_web.domain.Game;
 
-import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -10,7 +9,7 @@ import java.util.UUID;
 @Getter @Setter
 @Entity
 @Table(name = "game_assessment_evidence", schema = "game")
-public class GameAssessmentEvidence extends TenantScopedEntity {
+public class GameAssessmentEvidence {
     @Id @Column(name = "evidence_id") private UUID id;
     @Column(name = "student_id", nullable = false) private UUID studentId;
     @Column(name = "protocol_id", nullable = false) private String protocolId;

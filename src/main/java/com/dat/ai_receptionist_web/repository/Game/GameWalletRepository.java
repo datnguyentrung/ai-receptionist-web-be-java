@@ -11,12 +11,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface GameWalletRepository extends JpaRepository<GameWallet, UUID> {
-    Optional<GameWallet> findByTenantIdAndStudentId(UUID tenantId, UUID studentId);
+    Optional<GameWallet> findByStudentId(UUID studentId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT w FROM GameWallet w WHERE w.tenantId = :tenantId AND w.studentId = :studentId")
-    Optional<GameWallet> findByTenantIdAndStudentIdForUpdate(
-            @Param("tenantId") UUID tenantId,
+    @Query("SELECT w FROM GameWallet w WHERE w.studentId = :studentId")
+    Optional<GameWallet> findByStudentIdForUpdate(
             @Param("studentId") UUID studentId
     );
 }

@@ -104,24 +104,21 @@ class GameQuizServiceTest {
                 "Luôn chào khi vào và rời Dojang.",
                 null
         );
-        QuizQuestionAdminDto created = quizBankService.createQuestion(TENANT_A, req);
+        QuizQuestionAdminDto created = quizBankService.createQuestion(req);
         assertEquals("PENDING_REVIEW", created.approvalStatus());
-        assertEquals(TENANT_A, created.tenantId());
 
-        GameContentCatalog pendingQ = makeAbcdQuestion(UUID.randomUUID(), TENANT_A, "CENTER_KNOWLEDGE", "A");
+        GameContentCatalog pendingQ = makeAbcdQuestion(UUID.randomUUID(), "CENTER_KNOWLEDGE", "A");
         pendingQ.setStatus("PENDING_REVIEW");
 
-        GameContentCatalog otherTenantQ = makeAbcdQuestion(UUID.randomUUID(), TENANT_B, "CENTER_KNOWLEDGE", "A");
-
-        GameContentCatalog unresolvedTemplateQ = makeAbcdQuestion(UUID.randomUUID(), TENANT_A, "CENTER_KNOWLEDGE", "A");
+        GameContentCatalog unresolvedTemplateQ = makeAbcdQuestion(UUID.randomUUID(), "CENTER_KNOWLEDGE", "A");
         unresolvedTemplateQ.setBody("Câu lạc bộ {{centerName}} thành lập năm nào?");
 
-        GameContentCatalog validApprovedQ = makeAbcdQuestion(UUID.randomUUID(), TENANT_A, "CENTER_KNOWLEDGE", "B");
+        GameContentCatalog validApprovedQ = makeAbcdQuestion(UUID.randomUUID(), "CENTER_KNOWLEDGE", "B");
 
-        when(catalogRepository.findApprovedQuizPool(TENANT_A, "CENTER_KNOWLEDGE"))
-                .thenReturn(List.of(pendingQ, otherTenantQ, unresolvedTemplateQ, validApprovedQ));
+        when(catalogRepository.findApprovedQuizPool("CENTER_KNOWLEDGE"))
+                .thenReturn(List.of(pendingQ, unresolvedTemplateQ, validApprovedQ));
 
-        List<GameContentCatalog> pool = quizBankService.getApprovedPool(TENANT_A, "CENTER_KNOWLEDGE", null);
+        List<GameContentCatalog> pool = quizBankService.getApprovedPool("CENTER_KNOWLEDGE", null);
         assertEquals(1, pool.size());
         assertEquals(validApprovedQ.getId(), pool.get(0).getId());
     }
@@ -136,7 +133,7 @@ class GameQuizServiceTest {
                 "UNLOCK", "COUNT", "TKD_KNOWLEDGE", ASSIGNMENT_ID, "PHY_1", 3, null);
 
         ApiException ex = assertThrows(ApiException.class,
-                () -> quizEngineService.startSession(TENANT_A, STUDENT_ID, req));
+                () -> quizEngineService.startSession(STUDENT_ID, req));
         assertTrue(ex.responseDetail().contains("Sequential unlock gate blocked"));
 
         GameMissionDay day4Blocked = makeDayWithSlot("PHY_1", "STD_PHYSICAL",
@@ -145,7 +142,7 @@ class GameQuizServiceTest {
 
         StartQuizSessionRequest req4 = new StartQuizSessionRequest(
                 "UNLOCK", "COUNT", "TKD_KNOWLEDGE", ASSIGNMENT_ID, "PHY_1", 4, null);
-        assertThrows(ApiException.class, () -> quizEngineService.startSession(TENANT_A, STUDENT_ID, req4));
+        assertThrows(ApiException.class, () -> quizEngineService.startSession(STUDENT_ID, req4));
     }
 
     @Test
@@ -154,16 +151,15 @@ class GameQuizServiceTest {
                 "CONSUMED", "CONSUMED", "CONSUMED", "LOCKED", "LOCKED");
         when(missionDayRepository.findById(ASSIGNMENT_ID)).thenReturn(Optional.of(day));
 
-        GameContentCatalog q1 = makeAbcdQuestion(UUID.randomUUID(), null, "TKD_KNOWLEDGE", "A");
-        GameContentCatalog q2 = makeTrueFalseQuestion(UUID.randomUUID(), null, "TKD_KNOWLEDGE", "TRUE");
-        GameContentCatalog q3 = makeMatchingQuestion(UUID.randomUUID(), null, "TKD_KNOWLEDGE");
+        GameContentCatalog q1 = makeAbcdQuestion(UUID.randomUUID(), "TKD_KNOWLEDGE", "A");
+        GameContentCatalog q2 = makeTrueFalseQuestion(UUID.randomUUID(), "TKD_KNOWLEDGE", "TRUE");
+        GameContentCatalog q3 = makeMatchingQuestion(UUID.randomUUID(), "TKD_KNOWLEDGE");
 
-        when(catalogRepository.findApprovedQuizPool(TENANT_A, "TKD_KNOWLEDGE")).thenReturn(List.of(q1, q2, q3));
+        when(catalogRepository.findApprovedQuizPool("TKD_KNOWLEDGE")).thenReturn(List.of(q1, q2, q3));
         when(activityRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(missionDayRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         StartQuizSessionResponse startRes = quizEngineService.startSession(
-                TENANT_A,
                 STUDENT_ID,
                 new StartQuizSessionRequest("UNLOCK", "COMBO", "TKD_KNOWLEDGE", ASSIGNMENT_ID, "PHY_1", 3, null)
         );
@@ -173,7 +169,6 @@ class GameQuizServiceTest {
 
         GameActivityRecord savedAttempt = new GameActivityRecord();
         savedAttempt.setId(startRes.session().quizSessionId());
-        savedAttempt.setTenantId(TENANT_A);
         savedAttempt.setStudentId(STUDENT_ID);
         savedAttempt.setMissionDayId(ASSIGNMENT_ID);
         savedAttempt.setActivityType(GameActivityRecord.TYPE_QUIZ);
@@ -183,8 +178,8 @@ class GameQuizServiceTest {
         savedAttempt.setPayloadJson("{\"purpose\":\"UNLOCK\",\"mode\":\"COMBO\",\"groupName\":\"TKD_KNOWLEDGE\",\"questionVersion\":1,\"totalQuestions\":3,\"questionIds\":"
                 + objectMapper.writeValueAsString(List.of(q1.getId(), q2.getId(), q3.getId())) + "}");
 
-        when(activityRepository.findByIdAndTenantIdAndStudentIdAndActivityType(
-                savedAttempt.getId(), TENANT_A, STUDENT_ID, GameActivityRecord.TYPE_QUIZ))
+        when(activityRepository.findByIdAndStudentIdAndActivityType(
+                savedAttempt.getId(), STUDENT_ID, GameActivityRecord.TYPE_QUIZ))
                 .thenReturn(Optional.of(savedAttempt));
         when(catalogRepository.findAllById(any())).thenReturn(List.of(q1, q2, q3));
 
@@ -201,7 +196,7 @@ class GameQuizServiceTest {
                 "idem-unlock-3"
         );
 
-        SubmitQuizSessionResponse submitRes = quizEngineService.submitSession(TENANT_A, STUDENT_ID, savedAttempt.getId(), submitReq);
+        SubmitQuizSessionResponse submitRes = quizEngineService.submitSession(STUDENT_ID, savedAttempt.getId(), submitReq);
         assertEquals("PASSED", submitRes.session().status());
         assertEquals(3, submitRes.session().score());
         assertNotNull(submitRes.session().unlockProofId());
@@ -214,28 +209,26 @@ class GameQuizServiceTest {
 
     @Test
     void submitWrongAnswer_enqueuesIntoReviewQueue_andPracticeGrantsZeroReward() throws Exception {
-        GameContentCatalog q1 = makeAbcdQuestion(UUID.randomUUID(), null, "TKD_KNOWLEDGE", "A");
-        GameContentCatalog q2 = makeTrueFalseQuestion(UUID.randomUUID(), null, "TKD_KNOWLEDGE", "TRUE");
+        GameContentCatalog q1 = makeAbcdQuestion(UUID.randomUUID(), "TKD_KNOWLEDGE", "A");
+        GameContentCatalog q2 = makeTrueFalseQuestion(UUID.randomUUID(), "TKD_KNOWLEDGE", "TRUE");
 
         GameActivityRecord attempt = new GameActivityRecord();
         attempt.setId(UUID.randomUUID());
-        attempt.setTenantId(TENANT_A);
         attempt.setStudentId(STUDENT_ID);
         attempt.setActivityType(GameActivityRecord.TYPE_QUIZ);
         attempt.setStatus("IN_PROGRESS");
         attempt.setPayloadJson("{\"purpose\":\"PRACTICE\",\"mode\":\"SURVIVAL\",\"groupName\":\"TKD_KNOWLEDGE\",\"questionVersion\":1,\"totalQuestions\":2,\"questionIds\":"
                 + objectMapper.writeValueAsString(List.of(q1.getId(), q2.getId())) + "}");
 
-        when(activityRepository.findByIdAndTenantIdAndStudentIdAndActivityType(
-                attempt.getId(), TENANT_A, STUDENT_ID, GameActivityRecord.TYPE_QUIZ))
+        when(activityRepository.findByIdAndStudentIdAndActivityType(
+                attempt.getId(), STUDENT_ID, GameActivityRecord.TYPE_QUIZ))
                 .thenReturn(Optional.of(attempt));
         when(catalogRepository.findAllById(any())).thenReturn(List.of(q1, q2));
-        when(reviewQueueRepository.findByTenantIdAndStudentIdAndQuestionId(TENANT_A, STUDENT_ID, q1.getId()))
+        when(reviewQueueRepository.findByStudentIdAndQuestionId(STUDENT_ID, q1.getId()))
                 .thenReturn(Optional.empty());
         when(activityRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         SubmitQuizSessionResponse res = quizEngineService.submitSession(
-                TENANT_A,
                 STUDENT_ID,
                 attempt.getId(),
                 new SubmitQuizSessionRequest(
@@ -263,12 +256,11 @@ class GameQuizServiceTest {
 
     @Test
     void dailyQuizPass_delegatesRewardToBeReward() throws Exception {
-        GameContentCatalog q1 = makeAbcdQuestion(UUID.randomUUID(), null, "TKD_KNOWLEDGE", "A");
+        GameContentCatalog q1 = makeAbcdQuestion(UUID.randomUUID(), "TKD_KNOWLEDGE", "A");
         GameMissionDay day = makeDayWithSlot("KNW_1", "STD_KNOWLEDGE", "AVAILABLE");
 
         GameActivityRecord attempt = new GameActivityRecord();
         attempt.setId(UUID.randomUUID());
-        attempt.setTenantId(TENANT_A);
         attempt.setStudentId(STUDENT_ID);
         attempt.setMissionDayId(ASSIGNMENT_ID);
         attempt.setActivityType(GameActivityRecord.TYPE_QUIZ);
@@ -277,8 +269,8 @@ class GameQuizServiceTest {
         attempt.setPayloadJson("{\"purpose\":\"DAILY\",\"mode\":\"COUNT\",\"groupName\":\"TKD_KNOWLEDGE\",\"questionVersion\":1,\"totalQuestions\":1,\"questionIds\":"
                 + objectMapper.writeValueAsString(List.of(q1.getId())) + "}");
 
-        when(activityRepository.findByIdAndTenantIdAndStudentIdAndActivityType(
-                attempt.getId(), TENANT_A, STUDENT_ID, GameActivityRecord.TYPE_QUIZ))
+        when(activityRepository.findByIdAndStudentIdAndActivityType(
+                attempt.getId(), STUDENT_ID, GameActivityRecord.TYPE_QUIZ))
                 .thenReturn(Optional.of(attempt));
         when(catalogRepository.findAllById(any())).thenReturn(List.of(q1));
         when(dailyQuizRewardDelegateProvider.getIfAvailable()).thenReturn(dailyQuizRewardDelegate);
@@ -286,12 +278,11 @@ class GameQuizServiceTest {
         QuizRewardClaimDto expectedClaim = new QuizRewardClaimDto(
                 UUID.randomUUID(), "MISSION:" + ASSIGNMENT_ID + ":KNW_1:0", "MISSION_QUIZ",
                 25, 35, Map.of("INT", 2), 2, Instant.now());
-        when(dailyQuizRewardDelegate.grantDailyQuizReward(eq(TENANT_A), eq(STUDENT_ID), eq(ASSIGNMENT_ID), eq("KNW_1"), any(), eq("idem-daily-1")))
+        when(dailyQuizRewardDelegate.grantDailyQuizReward(eq(STUDENT_ID), eq(ASSIGNMENT_ID), eq("KNW_1"), any(), eq("idem-daily-1")))
                 .thenReturn(expectedClaim);
         when(activityRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         SubmitQuizSessionResponse res = quizEngineService.submitSession(
-                TENANT_A,
                 STUDENT_ID,
                 attempt.getId(),
                 new SubmitQuizSessionRequest(
@@ -309,7 +300,6 @@ class GameQuizServiceTest {
     private GameMissionDay makeDayWithSlot(String slotId, String slotType, String... entStatuses) {
         GameMissionDay day = new GameMissionDay();
         day.setId(ASSIGNMENT_ID);
-        day.setTenantId(TENANT_A);
         day.setStudentId(STUDENT_ID);
         day.setBusinessDate(LocalDate.of(2026, 12, 16));
 
@@ -333,10 +323,9 @@ class GameQuizServiceTest {
         return day;
     }
 
-    private GameContentCatalog makeAbcdQuestion(UUID id, UUID tenantId, String group, String correctOption) {
+    private GameContentCatalog makeAbcdQuestion(UUID id, String group, String correctOption) {
         GameContentCatalog q = new GameContentCatalog();
         q.setId(id);
-        q.setTenantId(tenantId);
         q.setContentType(GameContentCatalog.TYPE_QUIZ_QUESTION);
         q.setGroupName(group);
         q.setDifficulty("EASY");
@@ -349,10 +338,9 @@ class GameQuizServiceTest {
         return q;
     }
 
-    private GameContentCatalog makeTrueFalseQuestion(UUID id, UUID tenantId, String group, String correctOption) {
+    private GameContentCatalog makeTrueFalseQuestion(UUID id, String group, String correctOption) {
         GameContentCatalog q = new GameContentCatalog();
         q.setId(id);
-        q.setTenantId(tenantId);
         q.setContentType(GameContentCatalog.TYPE_QUIZ_QUESTION);
         q.setGroupName(group);
         q.setDifficulty("EASY");
@@ -365,10 +353,9 @@ class GameQuizServiceTest {
         return q;
     }
 
-    private GameContentCatalog makeMatchingQuestion(UUID id, UUID tenantId, String group) {
+    private GameContentCatalog makeMatchingQuestion(UUID id, String group) {
         GameContentCatalog q = new GameContentCatalog();
         q.setId(id);
-        q.setTenantId(tenantId);
         q.setContentType(GameContentCatalog.TYPE_QUIZ_QUESTION);
         q.setGroupName(group);
         q.setDifficulty("MEDIUM");

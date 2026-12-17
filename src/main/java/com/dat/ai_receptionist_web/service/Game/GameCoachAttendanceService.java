@@ -38,7 +38,7 @@ public class GameCoachAttendanceService {
 
     @Transactional
     public ConfirmAttendanceResponse confirmAttendance(
-            UUID tenantId, UUID coachUserId, ConfirmAttendanceRequest request) {
+            UUID coachUserId, ConfirmAttendanceRequest request) {
         if (!flagsService.isAcceptanceEnabled()) {
             throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Attendance reward policy pending approval.");
         }
@@ -50,13 +50,11 @@ public class GameCoachAttendanceService {
         }
 
         ClassSession session = classSessionRepo.findById(request.classSessionId())
-                .filter(s -> tenantId.equals(s.getTenantId()))
                 .orElseThrow(() -> new ApiException(GameErrorCode.CLASS_SESSION_NOT_FOUND));
 
-        boolean studentInTenant = !userPersonRepo.findAllByTenantIdAndUser_UserIdAndActiveTrue(
-                tenantId, request.studentId()).isEmpty()
-                || playerRepo.findByTenantIdAndStudentId(tenantId, request.studentId()).isPresent();
-        if (!studentInTenant) {
+        boolean studentExists = !userPersonRepo.findAllByUser_UserIdAndActiveTrue(request.studentId()).isEmpty()
+                || playerRepo.findByStudentId(request.studentId()).isPresent();
+        if (!studentExists) {
             throw new ApiException(GameErrorCode.STUDENT_NOT_IN_TENANT);
         }
 
@@ -64,27 +62,26 @@ public class GameCoachAttendanceService {
                 ? session.getSessionDate()
                 : LocalDate.now(GameMissionSupport.VN_ZONE);
 
-        recordAttendanceEntitlementIfAbsent(tenantId, request.studentId(), request.classSessionId(), businessDate);
+        recordAttendanceEntitlementIfAbsent(request.studentId(), request.classSessionId(), businessDate);
 
         ConfirmAttendanceResponse response = rewardDelegate.grantAttendanceReward(
-                tenantId, request.studentId(), request.classSessionId(), businessDate);
+                request.studentId(), request.classSessionId(), businessDate);
 
-        markDailyAttendanceSlotRewarded(tenantId, request.studentId(), businessDate);
+        markDailyAttendanceSlotRewarded(request.studentId(), businessDate);
 
         return response;
     }
 
     private void recordAttendanceEntitlementIfAbsent(
-            UUID tenantId, UUID studentId, UUID classSessionId, LocalDate businessDate) {
-        if (attendanceEntitlementRepo.findByTenantIdAndStudentIdAndOriginalSessionId(
-                tenantId, studentId, classSessionId).isPresent()) {
+            UUID studentId, UUID classSessionId, LocalDate businessDate) {
+        if (attendanceEntitlementRepo.findByStudentIdAndOriginalSessionId(
+                studentId, classSessionId).isPresent()) {
             return;
         }
         String weekKey = businessDate.get(IsoFields.WEEK_BASED_YEAR)
                 + "-W" + String.format("%02d", businessDate.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR));
         GameAttendanceEntitlement record = new GameAttendanceEntitlement();
         record.setId(UUID.randomUUID());
-        record.setTenantId(tenantId);
         record.setStudentId(studentId);
         record.setOriginalSessionId(classSessionId);
         record.setWeekKey(weekKey);
@@ -94,14 +91,14 @@ public class GameCoachAttendanceService {
         try {
             attendanceEntitlementRepo.saveAndFlush(record);
         } catch (DataIntegrityViolationException ignored) {
-            // Concurrent confirmation for the same (tenantId, studentId, classSessionId)
+            // Concurrent confirmation for the same (studentId, classSessionId)
         }
     }
 
-    private void markDailyAttendanceSlotRewarded(UUID tenantId, UUID studentId, LocalDate businessDate) {
+    private void markDailyAttendanceSlotRewarded(UUID studentId, LocalDate businessDate) {
         LocalDate today = LocalDate.now(GameMissionSupport.VN_ZONE);
-        missionDayRepo.findByTenantIdAndStudentIdAndBusinessDateAndMissionGroup(
-                        tenantId, studentId, today, GameMissionSupport.DAILY_MISSION_GROUP)
+        missionDayRepo.findByStudentIdAndBusinessDateAndMissionGroup(
+                        studentId, today, GameMissionSupport.DAILY_MISSION_GROUP)
                 .ifPresent(day -> {
                     List<EmbeddedSlot> slots = support.readSlots(day);
                     support.findSlot(slots, "ATT_1").ifPresent(slot -> {

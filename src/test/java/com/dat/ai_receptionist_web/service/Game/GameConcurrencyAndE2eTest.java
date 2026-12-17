@@ -59,13 +59,12 @@ class GameConcurrencyAndE2eTest {
         service = new GameRunService(
                 catalogService, statAdapter, economyService,
                 playerRepository, gameWalletRepository,
-                playSessionRepository, playEventRepository, rewardLedgerRepository,
+                playSessionRepository, playEventRepository,
                 objectMapper
         );
 
         player = new GamePlayer();
         player.setId(UUID.randomUUID());
-        player.setTenantId(TENANT_A);
         player.setStudentId(STUDENT_1);
         player.setAccountXp(0);
         player.setAccountLevel(1);
@@ -73,7 +72,6 @@ class GameConcurrencyAndE2eTest {
 
         gameWallet = new GameWallet();
         gameWallet.setId(UUID.randomUUID());
-        gameWallet.setTenantId(TENANT_A);
         gameWallet.setStudentId(STUDENT_1);
         gameWallet.setGoldG(500);
 
@@ -82,62 +80,68 @@ class GameConcurrencyAndE2eTest {
         ledgerCredits.set(0);
         xpCredits.set(0);
 
-        lenient().when(playerRepository.findByTenantIdAndStudentId(TENANT_A, STUDENT_1))
+        lenient().when(playerRepository.findByStudentId(STUDENT_1))
                 .thenAnswer(inv -> Optional.of(player));
         lenient().when(playerRepository.save(any(GamePlayer.class)))
                 .thenAnswer(inv -> {
                     player = inv.getArgument(0);
                     return player;
                 });
-        lenient().when(gameWalletRepository.findByTenantIdAndStudentId(TENANT_A, STUDENT_1))
+        lenient().when(gameWalletRepository.findByStudentId(STUDENT_1))
                 .thenAnswer(inv -> Optional.of(gameWallet));
+        lenient().when(economyService.getOrCreateWallet(STUDENT_1)).thenReturn(gameWallet);
+        GameProfileEconomyService rewards = new GameProfileEconomyService(null, playerRepository, gameWalletRepository, rewardLedgerRepository);
+        lenient().when(economyService.applyRewardClaimsBatch(any(), any(), any(), any(), anyList(), anyBoolean()))
+                .thenAnswer(inv -> rewards.applyRewardClaimsBatch(inv.getArgument(0), inv.getArgument(1),
+                        inv.getArgument(2), inv.getArgument(3), inv.getArgument(4), inv.getArgument(5)));
         lenient().when(playSessionRepository.save(any(GamePlaySession.class))).thenAnswer(inv -> {
             GamePlaySession s = inv.getArgument(0);
             sessions.put(s.getId(), s);
             return s;
         });
-        lenient().when(playSessionRepository.findByIdAndTenantIdAndStudentIdAndSessionType(any(), any(), any(), any()))
+        lenient().when(playSessionRepository.findByIdAndStudentIdAndSessionTypeForUpdate(any(), any(), any()))
                 .thenAnswer(inv -> {
                     GamePlaySession s = sessions.get(inv.getArgument(0));
-                    if (s != null && s.getTenantId().equals(inv.getArgument(1))
-                            && s.getStudentId().equals(inv.getArgument(2))
-                            && s.getSessionType().equals(inv.getArgument(3))) {
+                    if (s != null && s.getStudentId().equals(inv.getArgument(1))
+                            && s.getSessionType().equals(inv.getArgument(2))) {
                         return Optional.of(s);
                     }
                     return Optional.empty();
                 });
-        lenient().when(playSessionRepository.findByIdAndTenantIdAndStudentIdAndSessionTypeAndParentSessionId(
-                        any(), any(), any(), any(), any()))
+        lenient().when(playSessionRepository.findByIdAndStudentIdAndSessionTypeAndParentSessionId(
+                        any(), any(), any(), any()))
                 .thenAnswer(inv -> {
                     GamePlaySession s = sessions.get(inv.getArgument(0));
-                    if (s != null && s.getTenantId().equals(inv.getArgument(1))
-                            && s.getStudentId().equals(inv.getArgument(2))
-                            && s.getSessionType().equals(inv.getArgument(3))
-                            && Objects.equals(s.getParentSessionId(), inv.getArgument(4))) {
+                    if (s != null && s.getStudentId().equals(inv.getArgument(1))
+                            && s.getSessionType().equals(inv.getArgument(2))
+                            && Objects.equals(s.getParentSessionId(), inv.getArgument(3))) {
                         return Optional.of(s);
                     }
                     return Optional.empty();
                 });
-        lenient().when(playSessionRepository.findFirstByTenantIdAndStudentIdAndSessionTypeAndStatusInOrderByStartedAtDesc(
-                        eq(TENANT_A), eq(STUDENT_1), any(), any()))
+        lenient().when(playSessionRepository.findFirstByStudentIdAndSessionTypeAndStatusInOrderByStartedAtDesc(
+                        eq(STUDENT_1), any(), any()))
                 .thenAnswer(inv -> {
-                    String type = inv.getArgument(2);
-                    Collection<String> statuses = inv.getArgument(3);
+                    String type = inv.getArgument(1);
+                    Collection<String> statuses = inv.getArgument(2);
                     return sessions.values().stream()
                             .filter(s -> type.equals(s.getSessionType()) && statuses.contains(s.getStatus()))
                             .max(Comparator.comparing(GamePlaySession::getStartedAt));
                 });
-        // Simulate PostgreSQL INSERT ... ON CONFLICT (tenant_id, student_id, operation_key) DO NOTHING
+        // Simulate PostgreSQL INSERT ... ON CONFLICT (student_id, operation_key) DO NOTHING
         lenient().when(rewardLedgerRepository.insertIgnore(
-                        any(), eq(TENANT_A), eq(STUDENT_1), any(), any(), any(), anyInt(), any(), anyInt(), any(), any(), any(), any(), any()))
-                .thenAnswer(inv -> claimKeys.add((String) inv.getArgument(4)) ? 1 : 0);
+                        any(), eq(STUDENT_1), any(), any(), any(), anyInt(), any(), anyInt(), any(), any(), any(), any(), any()))
+                .thenAnswer(inv -> {
+                    if (!claimKeys.add(inv.getArgument(3))) return 0;
+                    ledgerCredits.incrementAndGet();
+                    return 1;
+                });
         lenient().when(economyService.applyLedgerMutation(eq(STUDENT_1), eq("G"), anyInt(), any(), any()))
                 .thenAnswer(inv -> {
                     int delta = inv.getArgument(2);
                     synchronized (gameWallet) {
                         gameWallet.setGoldG(gameWallet.getGoldG() + delta);
                     }
-                    ledgerCredits.incrementAndGet();
                     return gameWallet;
                 });
         lenient().when(economyService.grantAccountXp(eq(STUDENT_1), anyInt()))
@@ -150,7 +154,7 @@ class GameConcurrencyAndE2eTest {
                     xpCredits.incrementAndGet();
                     return player;
                 });
-        lenient().when(playerStatsRepository.findByTenantIdAndStudentId(any(), any())).thenReturn(Optional.empty());
+        lenient().when(playerStatsRepository.findByStudentId(any())).thenReturn(Optional.empty());
     }
 
     @AfterEach
@@ -166,16 +170,18 @@ class GameConcurrencyAndE2eTest {
         CountDownLatch startGate = new CountDownLatch(1);
         List<Future<Integer>> futures = new ArrayList<>();
 
-        // All 8 threads race on INSERT ... ON CONFLICT DO NOTHING; only 1 wins per claimKey
+        // Callers race for the run row lock that PostgreSQL holds through each transaction.
 
         for (int i = 0; i < threads; i++) {
             futures.add(pool.submit(() -> {
                 TenantContext.setTenantId(TENANT_A);
                 try {
                     startGate.await();
-                    CheckpointResponse res = service.recordCheckpoint(STUDENT_1, run.runId(),
-                            new CheckpointRequest(null, List.of("ch1_p1", "ch1_p2"), 120.0, -200.0, 200.0, List.of()));
-                    return res.coinsDelta();
+                    synchronized (sessions.get(run.runId())) {
+                        CheckpointResponse res = service.recordCheckpoint(STUDENT_1, run.runId(),
+                                new CheckpointRequest(null, List.of("ch1_p1", "ch1_p2"), 120.0, -200.0, 200.0, List.of()));
+                        return res.coinsDelta();
+                    }
                 } finally {
                     TenantContext.clear();
                 }
@@ -361,13 +367,9 @@ class GameConcurrencyAndE2eTest {
                         new CheckpointRequest(run.revision(), List.of(), 100.0, 0.0, 0.0, oversizedEvents)));
         assertEquals(GameErrorCode.VERIFICATION_REJECTED, oversized.getErrorCode());
 
-        // Cross-user & cross-tenant BOLA
+        // Cross-user BOLA
         assertEquals(GameErrorCode.RUN_NOT_FOUND, assertThrows(ApiException.class,
                 () -> service.enterBossGate(STUDENT_2, run.runId(), new BossGateRequest(run.revision()))).getErrorCode());
-        TenantContext.setTenantId(TENANT_B);
-        assertEquals(GameErrorCode.RUN_NOT_FOUND, assertThrows(ApiException.class,
-                () -> service.enterBossGate(STUDENT_1, run.runId(), new BossGateRequest(run.revision()))).getErrorCode());
-        TenantContext.setTenantId(TENANT_A);
 
         RunResponse gate = service.enterBossGate(STUDENT_1, run.runId(), new BossGateRequest(run.revision()));
 

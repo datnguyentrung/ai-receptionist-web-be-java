@@ -14,11 +14,11 @@ import java.util.UUID;
 
 public interface GameMissionDayRepository extends JpaRepository<GameMissionDay, UUID> {
 
-    Optional<GameMissionDay> findByTenantIdAndStudentIdAndBusinessDateAndMissionGroup(
-            UUID tenantId, UUID studentId, LocalDate businessDate, String missionGroup);
+    Optional<GameMissionDay> findByStudentIdAndBusinessDateAndMissionGroup(
+            UUID studentId, LocalDate businessDate, String missionGroup);
 
-    List<GameMissionDay> findByTenantIdAndStudentIdAndBusinessDate(
-            UUID tenantId, UUID studentId, LocalDate businessDate);
+    List<GameMissionDay> findByStudentIdAndBusinessDate(
+            UUID studentId, LocalDate businessDate);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT d FROM GameMissionDay d WHERE d.id = :id")
@@ -26,13 +26,11 @@ public interface GameMissionDayRepository extends JpaRepository<GameMissionDay, 
 
     @Query("""
             SELECT d FROM GameMissionDay d
-            WHERE d.tenantId = :tenantId
-              AND d.studentId = :studentId
+            WHERE d.studentId = :studentId
               AND d.businessDate BETWEEN :startDate AND :endDate
               AND d.restOverrideJson IS NOT NULL
             """)
     List<GameMissionDay> findRestOverridesInRange(
-            @Param("tenantId") UUID tenantId,
             @Param("studentId") UUID studentId,
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate

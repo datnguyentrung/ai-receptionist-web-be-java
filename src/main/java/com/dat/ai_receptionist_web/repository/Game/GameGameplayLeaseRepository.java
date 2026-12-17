@@ -5,5 +5,5 @@ import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 public interface GameGameplayLeaseRepository extends JpaRepository<GameGameplayLease, UUID> {
-    Optional<GameGameplayLease> findByTenantIdAndStudentIdAndLocalDate(UUID tenantId, UUID studentId, LocalDate localDate);
+    Optional<GameGameplayLease> findByStudentIdAndLocalDate(UUID studentId, LocalDate localDate);
 }

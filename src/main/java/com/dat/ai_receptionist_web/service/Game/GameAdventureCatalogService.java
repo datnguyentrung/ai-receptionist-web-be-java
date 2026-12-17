@@ -15,9 +15,20 @@ public class GameAdventureCatalogService {
     public static final String DEFAULT_ULTIMATE_ID = "cuon360";
     public static final String DEFAULT_SKIN_ID = "tbot_classic";
 
-    public static final List<String> SPECIAL_TECHNIQUE_IDS = List.of("slide", "side", "spin", "combo");
+    public static final List<String> SPECIAL_TECHNIQUE_IDS = List.of(
+            "bande", "side", "slide", "glide_axe", "heel_hook", "spin", "axe_kick", "combo"
+    );
     public static final List<String> ENHANCEMENT_IDS = List.of(
-            "power", "speed", "move", "ki", "pierce", "range", "homing", "heal"
+            "than_toc", "khong_lo", "tinh_gon", "cu_dai", "tam_xa",
+            "nhan_doi", "tam_lien", "lien_xa", "cuong_kich", "tu_luc",
+            "cuong_luc", "bao_luc", "trong_kich", "pha_the", "khuech_dai",
+            "du_luc", "chan_luc", "tuc_phat"
+    );
+    private static final List<String> SIZE_EXCLUSIVITY_GROUP = List.of("khong_lo", "tinh_gon", "cu_dai");
+    private static final Map<String, String> LEGACY_ENHANCEMENT_MAP = Map.of(
+            "power", "cuong_luc",
+            "speed", "lien_xa",
+            "range", "tam_xa"
     );
 
     private final List<ChapterSpec> chapters;
@@ -105,7 +116,7 @@ public class GameAdventureCatalogService {
 
     public RunBuildDto createInitialBuild(int maxHp) {
         return new RunBuildDto(
-                new ArrayList<>(List.of("tolo", "shot")),
+                new ArrayList<>(List.of("tolo")),
                 new LinkedHashMap<>(),
                 1.0,
                 1.0,
@@ -113,7 +124,7 @@ public class GameAdventureCatalogService {
                 1.0,
                 false,
                 false,
-                230,
+                390,
                 maxHp,
                 maxHp,
                 new ArrayList<>()
@@ -219,8 +230,30 @@ public class GameAdventureCatalogService {
         if (spec == null) return false;
         int stacks = build.enhancements().getOrDefault(id, 0);
         if (stacks >= spec.maxStacks()) return false;
-        if ("heal".equals(id) && build.hp() >= 90) return false;
-        return true;
+
+        if (SIZE_EXCLUSIVITY_GROUP.contains(id)) {
+            boolean anyOtherSize = SIZE_EXCLUSIVITY_GROUP.stream()
+                    .anyMatch(other -> !other.equals(id) && build.enhancements().getOrDefault(other, 0) > 0);
+            if (anyOtherSize) return false;
+        }
+        if ("nhan_doi".equals(id) && build.enhancements().getOrDefault("tam_lien", 0) > 0) {
+            return false;
+        }
+        return isModifierCompatibleWithTechniques(id, build.techniques());
+    }
+
+    public boolean isModifierCompatibleWithTechniques(String modId, List<String> techniques) {
+        List<String> techs = (techniques == null || techniques.isEmpty()) ? List.of("tolo") : techniques;
+        return switch (modId) {
+            case "than_toc" -> techs.stream().anyMatch(t ->
+                    List.of("tolo", "bande", "side", "slide", "heel_hook", "spin").contains(t));
+            case "khuech_dai" -> techs.stream().anyMatch(t -> "glide_axe".equals(t) || "axe_kick".equals(t));
+            case "du_luc" -> techs.contains("heel_hook");
+            case "chan_luc" -> techs.contains("side");
+            case "tuc_phat" -> techs.stream().anyMatch(t ->
+                    "glide_axe".equals(t) || "axe_kick".equals(t) || "tolo".equals(t));
+            default -> true;
+        };
     }
 
     public RunBuildDto applyUpgradeChoice(RunBuildDto build, String offerId, List<UpgradeOptionDto> choices, String optionId) {
@@ -250,19 +283,26 @@ public class GameAdventureCatalogService {
                 techs.add(chosen.id());
             }
         } else {
-            EnhancementSpec spec = enhancementMap.get(chosen.id());
-            int prevStacks = enhs.getOrDefault(chosen.id(), 0);
+            String resolvedId = LEGACY_ENHANCEMENT_MAP.getOrDefault(chosen.id(), chosen.id());
+            EnhancementSpec spec = enhancementMap.get(resolvedId);
+            int prevStacks = enhs.getOrDefault(resolvedId, 0);
             if (spec != null && prevStacks < spec.maxStacks()) {
-                enhs.put(chosen.id(), prevStacks + 1);
-                switch (chosen.id()) {
-                    case "power" -> powerMult = round4(powerMult * 1.2);
-                    case "speed" -> rateMult = round4(rateMult * 0.83);
-                    case "move" -> moveMult = round4(moveMult * 1.15);
-                    case "ki" -> kiGainMult = round4(kiGainMult * 1.25);
-                    case "pierce" -> pierce = true;
-                    case "range" -> shotRange = Math.min(330, (int) Math.round(shotRange * 1.2));
-                    case "homing" -> homing = true;
-                    case "heal" -> hp = Math.min(maxHp, hp + 25);
+                if ("tam_lien".equals(resolvedId)) {
+                    enhs.remove("nhan_doi");
+                }
+                enhs.put(resolvedId, prevStacks + 1);
+                switch (resolvedId) {
+                    case "cuong_luc" -> powerMult = round4(powerMult * 1.25);
+                    case "tu_luc" -> {
+                        powerMult = round4(powerMult * 1.8);
+                        rateMult = round4(rateMult / 0.65);
+                    }
+                    case "cuong_kich" -> {
+                        powerMult = round4(powerMult * 0.8);
+                        rateMult = round4(rateMult / 1.65);
+                    }
+                    case "lien_xa" -> rateMult = round4(rateMult / 1.3);
+                    case "tam_xa" -> shotRange = Math.min(780, (int) Math.round(shotRange * 1.35));
                     default -> {}
                 }
             }
@@ -400,25 +440,38 @@ public class GameAdventureCatalogService {
 
     private List<TechniqueSpec> buildTechniques() {
         return List.of(
-                new TechniqueSpec("tolo", "Tolo thường", "Tolo", "melee", true, 22, 72, 12, 72, 24, 0.67, 0.36, 10, 0, 9, "#a9e3c0", "Đòn đá Tolo cơ bản ở cự ly gần."),
-                new TechniqueSpec("combo", "Tolo liên hoàn", "Liên hoàn", "melee", false, 26, 65, 18, 65, 33, 0.76, 0.38, 7, 1.8, 12, "#ffb39d", "Chuỗi cước liên hoàn áp sát nhanh."),
-                new TechniqueSpec("spin", "Đá xoay hậu", "Xoay hậu", "melee", false, 34, 87, 24, 87, 48, 1.12, 0.42, 8, 3.1, 12, "#e7b2ff", "Đòn xoay hậu uy lực cao ở tầm trung-gần."),
-                new TechniqueSpec("side", "Đạp ngang", "Đạp ngang", "melee", false, 55, 112, 36, 112, 34, 0.88, 0.36, 14, 1.7, 12, "#98dcfb", "Đạp ngang tầm trung, kiểm soát khoảng cách."),
-                new TechniqueSpec("slide", "Lướt Tolo", "Lướt Tolo", "melee", false, 92, 172, 28, 172, 38, 1.05, 0.4, 48, 2.5, 12, "#ffd082", "Lướt nhanh thu hẹp khoảng cách từ tầm xa."),
-                new TechniqueSpec("shot", "Bắn nội lực", "Nội lực", "ranged", true, 88, 230, 88, 230, 8, 0.78, 0.32, 0, 0, 3, "#91dbff", "Đòn nội lực tầm xa an toàn, sát thương thấp.")
+                new TechniqueSpec("tolo", "Kẹp Tolo", "Kẹp Tolo", "bolt", true, 0, 175, 0, 175, 25, 0.75, 0.3, 0, 1.33, 9, "#a9e3c0", "2 bolt nội lực liên tiếp tầm gần (2.5 DMG tổng)."),
+                new TechniqueSpec("bande", "Đá Bande", "Bande", "boomerang_arc", false, 0, 285, 0, 285, 18, 0.8, 0.3, 0, 1.25, 10, "#98dcfb", "Boomerang vòng cung, tối đa 1 hit mỗi lượt cast."),
+                new TechniqueSpec("side", "Yop Chagi", "Yop Chagi", "bolt_break", false, 0, 390, 0, 390, 20, 0.65, 0.3, 0, 1.54, 12, "#7dd3fc", "Bolt nội lực đẩy lùi và phá thế Boss tầm xa."),
+                new TechniqueSpec("slide", "Lướt Tolo", "Lướt Tolo", "bolt", false, 0, 390, 0, 390, 15, 1.0, 0.25, 0, 1.0, 8, "#ffd082", "Bolt nhỏ tốc độ cao tầm xa, hồi chiêu nhanh."),
+                new TechniqueSpec("glide_axe", "Lướt chẻ", "Lướt chẻ", "meteor", false, 0, 390, 0, 390, 20, 0.8, 0.3, 0, 1.25, 11, "#fca5a5", "Meteor nội lực giáng nhanh xuống vị trí đánh dấu."),
+                new TechniqueSpec("heel_hook", "Móc gót", "Móc gót", "ricochet", false, 0, 310, 0, 310, 12, 1.0, 0.3, 0, 1.0, 9, "#c4b5fd", "Nội lực phản xạ tường 1 lần."),
+                new TechniqueSpec("spin", "Móc gót xoay", "Móc gót xoay", "return", false, 0, 390, 0, 390, 15, 0.7, 0.35, 0, 1.43, 12, "#e7b2ff", "Boomerang lưỡi nội lực, đi và về mỗi lượt 1 hit."),
+                new TechniqueSpec("axe_kick", "Đá chẻ", "Đá chẻ", "bomb", false, 0, 285, 0, 285, 25, 0.65, 0.35, 0, 1.54, 14, "#fdba74", "Bomb nội lực tại vị trí đánh dấu, nổ sau 600ms."),
+                new TechniqueSpec("combo", "Đá liên hoàn", "Liên hoàn", "lightning", false, 0, 310, 0, 310, 14, 1.0, 0.25, 0, 1.0, 10, "#fde047", "Sét nội lực đánh trực tiếp Boss trong trận đơn.")
         );
     }
 
     private List<EnhancementSpec> buildEnhancements() {
         return List.of(
-                new EnhancementSpec("power", "Cường Lực", "+20% sát thương tất cả đòn", "stat", 3),
-                new EnhancementSpec("speed", "Thần Tốc", "+20% tốc độ đánh (chu kỳ × 0.83)", "stat", 3),
-                new EnhancementSpec("move", "Khinh Thân", "+15% tốc độ di chuyển", "stat", 3),
-                new EnhancementSpec("ki", "Tụ Khí", "+25% nội năng mỗi đòn trúng", "stat", 3),
-                new EnhancementSpec("pierce", "Xuyên Vật Cản", "Chỉ đạn nội lực xuyên đá", "projectile", 1),
-                new EnhancementSpec("range", "Viễn Kích", "+20% tầm tối đa của nội lực (tối đa 330)", "projectile", 2),
-                new EnhancementSpec("homing", "Dẫn Hướng", "Đạn nội lực tìm đường vòng qua đá; -15% sát thương đạn", "projectile", 1),
-                new EnhancementSpec("heal", "Hồi Khí", "Hồi 25 HP (khi HP < 90)", "heal", 99)
+                new EnhancementSpec("than_toc", "Thần tốc", "Tốc độ đạn ×1.5", "projectile", 2),
+                new EnhancementSpec("khong_lo", "Khổng lồ", "Kích thước ×1.8, tốc độ ×0.55, DMG ×1.3", "projectile", 1),
+                new EnhancementSpec("tinh_gon", "Tinh gọn", "Kích thước ×0.6, tốc độ ×1.7, DMG ×0.9", "projectile", 1),
+                new EnhancementSpec("cu_dai", "Cự đại", "Kích thước ×2.2, tốc độ ×0.5, DMG ×1.5, tốc độ đánh ×0.85", "projectile", 1),
+                new EnhancementSpec("tam_xa", "Tầm xa", "Tầm đánh ×1.35", "stat", 2),
+                new EnhancementSpec("nhan_doi", "Nhân đôi", "Số hiệu ứng ×2, DMG/hiệu ứng ×0.7", "multishot", 1),
+                new EnhancementSpec("tam_lien", "Tam liên", "Số hiệu ứng ×3, DMG/hiệu ứng ×0.55 (thay Nhân đôi)", "multishot", 1),
+                new EnhancementSpec("lien_xa", "Liên xạ", "Tốc độ đánh ×1.3", "stat", 2),
+                new EnhancementSpec("cuong_kich", "Cuồng kích", "Tốc độ đánh ×1.65, DMG ×0.8", "stat", 1),
+                new EnhancementSpec("tu_luc", "Tụ lực", "DMG ×1.8, tốc độ đánh ×0.65", "stat", 1),
+                new EnhancementSpec("cuong_luc", "Cường lực", "DMG ×1.25", "stat", 3),
+                new EnhancementSpec("bao_luc", "Bạo lực", "Tỉ lệ chí mạng +15%", "stat", 2),
+                new EnhancementSpec("trong_kich", "Trọng kích", "Sát thương chí mạng +50%", "stat", 2),
+                new EnhancementSpec("pha_the", "Phá thế", "DMG lên Boss ×1.25", "stat", 2),
+                new EnhancementSpec("khuech_dai", "Khuếch đại", "Bán kính AoE ×1.4 (chỉ Lướt chẻ / Đá chẻ)", "aoe", 2),
+                new EnhancementSpec("du_luc", "Dư lực", "Số lần nảy +1 (chỉ Móc gót)", "ricochet", 2),
+                new EnhancementSpec("chan_luc", "Chấn lực", "Lực đẩy/phá thế ×1.6 (chỉ Yop Chagi)", "knockback", 2),
+                new EnhancementSpec("tuc_phat", "Tức phát", "Độ trễ ×0.65 (chỉ đòn có độ trễ)", "delay", 2)
         );
     }
 

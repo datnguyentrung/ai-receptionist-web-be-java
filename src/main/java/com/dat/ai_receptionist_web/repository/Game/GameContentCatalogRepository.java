@@ -15,23 +15,19 @@ public interface GameContentCatalogRepository extends JpaRepository<GameContentC
             SELECT c FROM GameContentCatalog c
             WHERE c.contentType = 'MISSION_TEMPLATE'
               AND c.status = 'RELEASED'
-              AND (c.tenantId IS NULL OR c.tenantId = :tenantId)
             ORDER BY c.code ASC,
-                     CASE WHEN c.tenantId = :tenantId THEN 0 ELSE 1 END ASC,
                      c.contentVersion DESC
             """)
-    List<GameContentCatalog> findReleasedMissionTemplatesForTenant(@Param("tenantId") UUID tenantId);
+    List<GameContentCatalog> findReleasedMissionTemplates();
 
     @Query("""
             SELECT c FROM GameContentCatalog c
             WHERE c.contentType = 'MISSION_TEMPLATE'
               AND c.code = :code
               AND c.contentVersion = :version
-              AND (c.tenantId IS NULL OR c.tenantId = :tenantId)
-            ORDER BY CASE WHEN c.tenantId = :tenantId THEN 0 ELSE 1 END ASC
+            ORDER BY c.updatedAt DESC
             """)
-    List<GameContentCatalog> findMissionTemplateByCodeAndVersionForTenant(
-            @Param("tenantId") UUID tenantId,
+    List<GameContentCatalog> findMissionTemplateByCodeAndVersion(
             @Param("code") String code,
             @Param("version") int version
     );
@@ -44,17 +40,14 @@ public interface GameContentCatalogRepository extends JpaRepository<GameContentC
             WHERE c.contentType = 'QUIZ_QUESTION'
               AND c.groupName = :groupName
               AND c.status = 'APPROVED'
-              AND ((:groupName = 'TKD_KNOWLEDGE' AND (c.tenantId IS NULL OR c.tenantId = :tenantId))
-                   OR (:groupName = 'CENTER_KNOWLEDGE' AND c.tenantId = :tenantId))
             """)
     List<GameContentCatalog> findApprovedQuizPool(
-            @Param("tenantId") UUID tenantId,
             @Param("groupName") String groupName
     );
 
-    List<GameContentCatalog> findByTenantIdAndContentTypeAndGroupNameAndStatus(
-            UUID tenantId, String contentType, String groupName, String status);
+    List<GameContentCatalog> findByContentTypeAndGroupNameAndStatus(
+            String contentType, String groupName, String status);
 
-    Optional<GameContentCatalog> findByTenantIdAndContentTypeAndId(
-            UUID tenantId, String contentType, UUID id);
+    Optional<GameContentCatalog> findByContentTypeAndId(
+            String contentType, UUID id);
 }

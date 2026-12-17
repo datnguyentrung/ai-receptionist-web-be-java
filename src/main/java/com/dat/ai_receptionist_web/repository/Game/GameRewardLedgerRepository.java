@@ -15,26 +15,22 @@ import java.util.UUID;
 public interface GameRewardLedgerRepository extends JpaRepository<GameRewardLedger, UUID> {
     @Query("""
             SELECT l.operationKey FROM GameRewardLedger l
-            WHERE l.tenantId = :tenantId AND l.studentId = :studentId AND l.operationKey IN :keys
+            WHERE l.studentId = :studentId AND l.operationKey IN :keys
             """)
     List<String> findExistingOperationKeys(
-            @Param("tenantId") UUID tenantId,
             @Param("studentId") UUID studentId,
             @Param("keys") Collection<String> keys
     );
-    Optional<GameRewardLedger> findByTenantIdAndStudentIdAndOperationKey(
-            UUID tenantId,
+    Optional<GameRewardLedger> findByStudentIdAndOperationKey(
             UUID studentId,
             String operationKey
     );
 
-    List<GameRewardLedger> findTop20ByTenantIdAndStudentIdOrderByCreatedAtDesc(
-            UUID tenantId,
+    List<GameRewardLedger> findTop20ByStudentIdOrderByCreatedAtDesc(
             UUID studentId
     );
 
-    List<GameRewardLedger> findTop20ByTenantIdAndStudentIdAndEntryTypeOrderByCreatedAtDesc(
-            UUID tenantId,
+    List<GameRewardLedger> findTop20ByStudentIdAndEntryTypeOrderByCreatedAtDesc(
             UUID studentId,
             String entryType
     );
@@ -42,13 +38,12 @@ public interface GameRewardLedgerRepository extends JpaRepository<GameRewardLedg
     @Modifying
     @Query(value = """
             INSERT INTO game.game_reward_ledger
-            (ledger_id, tenant_id, student_id, entry_type, operation_key, currency, delta_amount, balance_after, exp_amount, reason, ref_id, session_id, metadata, created_at)
-            VALUES (:id, :tenantId, :studentId, :entryType, :operationKey, :currency, :deltaAmount, :balanceAfter, :expAmount, :reason, :refId, :sessionId, CAST(:metadata AS jsonb), :createdAt)
-            ON CONFLICT (tenant_id, student_id, operation_key) DO NOTHING
+            (ledger_id, student_id, entry_type, operation_key, currency, delta_amount, balance_after, exp_amount, reason, ref_id, session_id, metadata, created_at)
+            VALUES (:id, :studentId, :entryType, :operationKey, :currency, :deltaAmount, :balanceAfter, :expAmount, :reason, :refId, :sessionId, CAST(:metadata AS jsonb), :createdAt)
+            ON CONFLICT (student_id, operation_key) DO NOTHING
             """, nativeQuery = true)
     int insertIgnore(
             @Param("id") UUID id,
-            @Param("tenantId") UUID tenantId,
             @Param("studentId") UUID studentId,
             @Param("entryType") String entryType,
             @Param("operationKey") String operationKey,

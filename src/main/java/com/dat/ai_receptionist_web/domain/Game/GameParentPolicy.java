@@ -1,6 +1,5 @@
 package com.dat.ai_receptionist_web.domain.Game;
 
-import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -11,7 +10,7 @@ import java.util.UUID;
 @Getter @Setter
 @Entity
 @Table(name = "game_parent_policy", schema = "game")
-public class GameParentPolicy extends TenantScopedEntity {
+public class GameParentPolicy {
     @Id
     @Column(name = "parent_policy_id")
     private UUID id;

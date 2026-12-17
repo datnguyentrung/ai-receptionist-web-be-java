@@ -1,6 +1,5 @@
 package com.dat.ai_receptionist_web.controller.Game;
 
-import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.dto.Game.GameQuizDtos.*;
 import com.dat.ai_receptionist_web.service.Game.GameQuizBankService;
 import com.dat.ai_receptionist_web.service.Game.GameQuizEngineService;
@@ -23,13 +22,9 @@ public class GameQuizController {
         return SecurityUtil.getCurrentUserId().orElseThrow();
     }
 
-    private UUID currentTenantId() {
-        return TenantContext.requireTenantId();
-    }
-
     @PostMapping("/sessions/start")
     public StartQuizSessionResponse startSession(@RequestBody StartQuizSessionRequest request) {
-        return quizEngineService.startSession(currentTenantId(), currentUserId(), request);
+        return quizEngineService.startSession(currentUserId(), request);
     }
 
     @PostMapping("/sessions/{id}/submit")
@@ -37,12 +32,12 @@ public class GameQuizController {
             @PathVariable UUID id,
             @RequestBody SubmitQuizSessionRequest request
     ) {
-        return quizEngineService.submitSession(currentTenantId(), currentUserId(), id, request);
+        return quizEngineService.submitSession(currentUserId(), id, request);
     }
 
     @GetMapping("/review-queue")
     public List<StudentReviewQueueItemDto> getStudentReviewQueue() {
-        return quizBankService.listStudentWrongReviewQueue(currentTenantId(), currentUserId());
+        return quizBankService.listStudentWrongReviewQueue(currentUserId());
     }
 
     @GetMapping("/questions/audit")
@@ -53,20 +48,20 @@ public class GameQuizController {
     @GetMapping("/questions/review-queue")
     @PreAuthorize("hasAnyRole('ADMIN', 'COACH', 'HEAD_COACH', 'STAFF') or hasAuthority('COURSE_UPDATE')")
     public List<QuizQuestionAdminDto> listPendingQuestions(@RequestParam(required = false) String group) {
-        return quizBankService.listPendingReviewQuestions(currentTenantId(), group);
+        return quizBankService.listPendingReviewQuestions(group);
     }
 
     @PostMapping("/questions")
     @PreAuthorize("hasAnyRole('ADMIN', 'COACH', 'HEAD_COACH', 'STAFF') or hasAuthority('COURSE_CREATE')")
     public QuizQuestionAdminDto createQuestion(@RequestBody CreateQuizQuestionRequest request) {
-        return quizBankService.createQuestion(currentTenantId(), request);
+        return quizBankService.createQuestion(request);
     }
 
     @PutMapping("/questions/{questionId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'COACH', 'HEAD_COACH', 'STAFF') or hasAuthority('COURSE_UPDATE')")
     public QuizQuestionAdminDto editDraft(@PathVariable UUID questionId, @RequestParam int expectedVersion,
                                           @RequestBody CreateQuizQuestionRequest request) {
-        return quizBankService.editDraft(currentTenantId(), currentUserId(), questionId, expectedVersion, request);
+        return quizBankService.editDraft(currentUserId(), questionId, expectedVersion, request);
     }
 
     @PostMapping("/questions/{questionId}/approve")
@@ -75,6 +70,6 @@ public class GameQuizController {
             @PathVariable UUID questionId,
             @RequestBody ApproveQuizQuestionRequest request
     ) {
-        return quizBankService.approveQuestion(currentTenantId(), currentUserId(), questionId, request.approved());
+        return quizBankService.approveQuestion(currentUserId(), questionId, request.approved());
     }
 }

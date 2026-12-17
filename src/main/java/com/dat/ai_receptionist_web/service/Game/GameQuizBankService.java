@@ -33,15 +33,9 @@ public class GameQuizBankService {
     private final ObjectMapper objectMapper;
     private final GameExperimentalFeatureFlagsService flags;
 
-    boolean canPlay(UUID tenantId, String group, GameContentCatalog q) {
+    boolean canPlay(String group, GameContentCatalog q) {
         if (q == null || !GameContentCatalog.TYPE_QUIZ_QUESTION.equals(q.getContentType())
                 || !"APPROVED".equals(q.getStatus()) || !group.equals(q.getGroupName())) {
-            return false;
-        }
-        if (q.getTenantId() == null ? !"TKD_KNOWLEDGE".equals(group) : !tenantId.equals(q.getTenantId())) {
-            return false;
-        }
-        if (!flags.isAcceptanceEnabled() && (q.getApprovedByUserId() == null || q.getApprovedAt() == null)) {
             return false;
         }
         return !hasUnresolvedPlaceholders(q);
@@ -70,25 +64,19 @@ public class GameQuizBankService {
     }
 
     @Transactional(readOnly = true)
-    public List<GameContentCatalog> getApprovedPool(UUID tenantId, String groupName, String difficultyFilter) {
+    public List<GameContentCatalog> getApprovedPool(String groupName, String difficultyFilter) {
         validateGroup(groupName);
         if (difficultyFilter != null && !difficultyFilter.isBlank() && !VALID_DIFFICULTIES.contains(difficultyFilter)) {
             throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Invalid difficulty: " + difficultyFilter);
         }
 
-        List<GameContentCatalog> rawPool = catalogRepository.findApprovedQuizPool(tenantId, groupName);
+        List<GameContentCatalog> rawPool = catalogRepository.findApprovedQuizPool(groupName);
         List<GameContentCatalog> filtered = new ArrayList<>();
         for (GameContentCatalog q : rawPool) {
-            if (!canPlay(tenantId, groupName, q)) {
-                continue;
-            }
-            if ("CENTER_KNOWLEDGE".equals(groupName) && !tenantId.equals(q.getTenantId())) {
+            if (!canPlay(groupName, q)) {
                 continue;
             }
             if (difficultyFilter != null && !difficultyFilter.isBlank() && !difficultyFilter.equals(q.getDifficulty())) {
-                continue;
-            }
-            if ("CENTER_KNOWLEDGE".equals(groupName) && hasUnresolvedPlaceholders(q)) {
                 continue;
             }
             filtered.add(q);
@@ -97,20 +85,19 @@ public class GameQuizBankService {
     }
 
     @Transactional
-    public QuizQuestionAdminDto createQuestion(UUID tenantId, CreateQuizQuestionRequest req) {
+    public QuizQuestionAdminDto createQuestion(CreateQuizQuestionRequest req) {
         GameContentCatalog entity = new GameContentCatalog();
         entity.setId(UUID.randomUUID());
-        entity.setTenantId(tenantId);
         entity.setContentType(GameContentCatalog.TYPE_QUIZ_QUESTION);
         entity.setContentVersion(1);
         return saveDraft(entity, req);
     }
 
     @Transactional
-    public QuizQuestionAdminDto editDraft(UUID tenantId, UUID actor, UUID questionId, int expectedVersion,
+    public QuizQuestionAdminDto editDraft(UUID actor, UUID questionId, int expectedVersion,
                                           CreateQuizQuestionRequest request) {
         GameContentCatalog q = catalogRepository
-                .findByTenantIdAndContentTypeAndId(tenantId, GameContentCatalog.TYPE_QUIZ_QUESTION, questionId)
+                .findByContentTypeAndId(GameContentCatalog.TYPE_QUIZ_QUESTION, questionId)
                 .orElseThrow(() -> new ApiException(GameErrorCode.ATTEMPT_NOT_FOUND));
         if ("APPROVED".equals(q.getStatus()) || q.getContentVersion() != expectedVersion) {
             throw new ApiException(GameErrorCode.REVISION_CONFLICT);
@@ -120,8 +107,8 @@ public class GameQuizBankService {
         q.setApprovedByUserId(null);
         q.setUpdatedAt(Instant.now());
         QuizQuestionAdminDto saved = saveDraft(q, request);
-        org.slf4j.LoggerFactory.getLogger(getClass()).info("Quiz edit tenant={} actor={} question={} version={}",
-                tenantId, actor, questionId, q.getContentVersion());
+        org.slf4j.LoggerFactory.getLogger(getClass()).info("Quiz edit actor={} question={} version={}",
+                actor, questionId, q.getContentVersion());
         return saved;
     }
 
@@ -188,17 +175,17 @@ public class GameQuizBankService {
     }
 
     @Transactional(readOnly = true)
-    public List<QuizQuestionAdminDto> listPendingReviewQuestions(UUID tenantId, String groupName) {
+    public List<QuizQuestionAdminDto> listPendingReviewQuestions(String groupName) {
         List<GameContentCatalog> list;
         if (groupName != null && !groupName.isBlank()) {
             validateGroup(groupName);
-            list = catalogRepository.findByTenantIdAndContentTypeAndGroupNameAndStatus(
-                    tenantId, GameContentCatalog.TYPE_QUIZ_QUESTION, groupName, "PENDING_REVIEW");
+            list = catalogRepository.findByContentTypeAndGroupNameAndStatus(
+                    GameContentCatalog.TYPE_QUIZ_QUESTION, groupName, "PENDING_REVIEW");
         } else {
-            List<GameContentCatalog> tkd = catalogRepository.findByTenantIdAndContentTypeAndGroupNameAndStatus(
-                    tenantId, GameContentCatalog.TYPE_QUIZ_QUESTION, "TKD_KNOWLEDGE", "PENDING_REVIEW");
-            List<GameContentCatalog> center = catalogRepository.findByTenantIdAndContentTypeAndGroupNameAndStatus(
-                    tenantId, GameContentCatalog.TYPE_QUIZ_QUESTION, "CENTER_KNOWLEDGE", "PENDING_REVIEW");
+            List<GameContentCatalog> tkd = catalogRepository.findByContentTypeAndGroupNameAndStatus(
+                    GameContentCatalog.TYPE_QUIZ_QUESTION, "TKD_KNOWLEDGE", "PENDING_REVIEW");
+            List<GameContentCatalog> center = catalogRepository.findByContentTypeAndGroupNameAndStatus(
+                    GameContentCatalog.TYPE_QUIZ_QUESTION, "CENTER_KNOWLEDGE", "PENDING_REVIEW");
             list = new ArrayList<>(tkd.size() + center.size());
             list.addAll(tkd);
             list.addAll(center);
@@ -207,13 +194,10 @@ public class GameQuizBankService {
     }
 
     @Transactional
-    public QuizQuestionAdminDto approveQuestion(UUID tenantId, UUID reviewerUserId, UUID questionId, boolean approved) {
+    public QuizQuestionAdminDto approveQuestion(UUID reviewerUserId, UUID questionId, boolean approved) {
         GameContentCatalog q = catalogRepository
-                .findByTenantIdAndContentTypeAndId(tenantId, GameContentCatalog.TYPE_QUIZ_QUESTION, questionId)
+                .findByContentTypeAndId(GameContentCatalog.TYPE_QUIZ_QUESTION, questionId)
                 .orElseThrow(() -> new ApiException(GameErrorCode.ATTEMPT_NOT_FOUND, "Question not found: " + questionId));
-        if (!tenantId.equals(q.getTenantId())) {
-            throw new ApiException(GameErrorCode.CHAPTER_LOCKED, "Cross-tenant question access denied");
-        }
         if (approved && hasUnresolvedPlaceholders(q)) {
             throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Resolve placeholders before approval");
         }
@@ -222,15 +206,15 @@ public class GameQuizBankService {
         q.setApprovedAt(Instant.now());
         q.setUpdatedAt(Instant.now());
         org.slf4j.LoggerFactory.getLogger(getClass()).info(
-                "Quiz review tenant={} reviewer={} question={} version={} decision={}",
-                tenantId, reviewerUserId, questionId, q.getContentVersion(), q.getStatus());
+                "Quiz review reviewer={} question={} version={} decision={}",
+                reviewerUserId, questionId, q.getContentVersion(), q.getStatus());
         return toAdminDto(catalogRepository.save(q));
     }
 
     @Transactional(readOnly = true)
-    public List<StudentReviewQueueItemDto> listStudentWrongReviewQueue(UUID tenantId, UUID studentId) {
+    public List<StudentReviewQueueItemDto> listStudentWrongReviewQueue(UUID studentId) {
         List<GameQuizReviewQueue> entries = reviewQueueRepository
-                .findByTenantIdAndStudentIdAndMasteredFalseOrderByLastWrongAtDesc(tenantId, studentId);
+                .findByStudentIdAndMasteredFalseOrderByLastWrongAtDesc(studentId);
         if (entries.isEmpty()) {
             return List.of();
         }
@@ -241,8 +225,7 @@ public class GameQuizBankService {
         List<StudentReviewQueueItemDto> out = new ArrayList<>();
         for (GameQuizReviewQueue entry : entries) {
             GameContentCatalog q = qMap.get(entry.getQuestionId());
-            if (q == null || !canPlay(tenantId, q.getGroupName(), q)) continue;
-            if ("CENTER_KNOWLEDGE".equals(q.getGroupName()) && !tenantId.equals(q.getTenantId())) continue;
+            if (q == null || !canPlay(q.getGroupName(), q)) continue;
             JsonNode spec = readSpec(q);
             out.add(new StudentReviewQueueItemDto(
                     entry.getId(),
@@ -308,7 +291,7 @@ public class GameQuizBankService {
         JsonNode spec = readSpec(q);
         return new QuizQuestionAdminDto(
                 q.getId(),
-                q.getTenantId(),
+                null,
                 q.getGroupName(),
                 spec.path("questionType").asText("ABCD"),
                 q.getDifficulty(),

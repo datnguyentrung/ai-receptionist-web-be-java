@@ -38,17 +38,17 @@ public class GameMissionAttemptService {
     private final ObjectMapper objectMapper;
 
     @Transactional
-    public GetActiveAttemptResponse getActiveAttempt(UUID tenantId, UUID studentId) {
+    public GetActiveAttemptResponse getActiveAttempt(UUID studentId) {
         Instant now = Instant.now();
-        support.sweepExpiredAttempts(tenantId, studentId, now);
+        support.sweepExpiredAttempts(studentId, now);
 
-        List<GameActivityRecord> active = activityRepo.findByTenantIdAndStudentIdAndActivityTypeAndStatusIn(
-                tenantId, studentId, GameActivityRecord.TYPE_MISSION, List.of("CREATED", "ACTIVE"));
+        List<GameActivityRecord> active = activityRepo.findByStudentIdAndActivityTypeAndStatusIn(
+                studentId, GameActivityRecord.TYPE_MISSION, List.of("CREATED", "ACTIVE"));
         if (active.isEmpty()) {
             return new GetActiveAttemptResponse(null, null);
         }
         GameActivityRecord attempt = active.get(0);
-        GameContentCatalog tpl = findTemplate(tenantId, attempt.getTemplateId(),
+        GameContentCatalog tpl = findTemplate(attempt.getTemplateId(),
                 attempt.getTemplateVersion() != null ? attempt.getTemplateVersion() : 1);
         ChallengeConfigDto config = support.buildChallengeConfig(tpl, attempt.getDifficulty());
         return new GetActiveAttemptResponse(support.toAttemptDto(attempt), config);
@@ -56,13 +56,13 @@ public class GameMissionAttemptService {
 
     @Transactional
     public StartMissionAttemptResponse startAttempt(
-            UUID tenantId, UUID studentId, StartMissionAttemptRequest request) {
+            UUID studentId, StartMissionAttemptRequest request) {
         if (request.idempotencyKey() != null && !request.idempotencyKey().isBlank()) {
-            Optional<GameActivityRecord> replay = activityRepo.findByTenantIdAndStudentIdAndActivityTypeAndIdempotencyKey(
-                    tenantId, studentId, GameActivityRecord.TYPE_MISSION, request.idempotencyKey());
+            Optional<GameActivityRecord> replay = activityRepo.findByStudentIdAndActivityTypeAndIdempotencyKey(
+                    studentId, GameActivityRecord.TYPE_MISSION, request.idempotencyKey());
             if (replay.isPresent()) {
                 GameActivityRecord existing = replay.get();
-                GameContentCatalog tpl = findTemplate(tenantId, existing.getTemplateId(),
+                GameContentCatalog tpl = findTemplate(existing.getTemplateId(),
                         existing.getTemplateVersion() != null ? existing.getTemplateVersion() : 1);
                 GameMissionDay day = missionDayRepo.findById(existing.getMissionDayId()).orElseThrow();
                 EmbeddedSlot slot = support.findSlot(support.readSlots(day), existing.getSlotId()).orElseThrow();
@@ -81,14 +81,14 @@ public class GameMissionAttemptService {
         // Lock mission day first so concurrent starts from multiple devices serialize cleanly
         GameMissionDay day = missionDayRepo.findByIdForUpdate(request.dailyAssignmentId())
                 .or(() -> missionDayRepo.findById(request.dailyAssignmentId()))
-                .filter(d -> tenantId.equals(d.getTenantId()) && studentId.equals(d.getStudentId()))
+                .filter(d -> studentId.equals(d.getStudentId()))
                 .orElseThrow(() -> new ApiException(GameErrorCode.MISSION_SLOT_NOT_FOUND, "Daily assignment not found."));
 
-        support.sweepExpiredAttempts(tenantId, studentId, now);
+        support.sweepExpiredAttempts(studentId, now);
 
         // Enforce single active unexpired lease across devices
-        List<GameActivityRecord> activeAttempts = activityRepo.findByTenantIdAndStudentIdAndActivityTypeAndStatusIn(
-                tenantId, studentId, GameActivityRecord.TYPE_MISSION, List.of("CREATED", "ACTIVE"));
+        List<GameActivityRecord> activeAttempts = activityRepo.findByStudentIdAndActivityTypeAndStatusIn(
+                studentId, GameActivityRecord.TYPE_MISSION, List.of("CREATED", "ACTIVE"));
         if (!activeAttempts.isEmpty()) {
             GameActivityRecord active = activeAttempts.get(0);
             throw new AttemptLeaseConflictException(
@@ -131,7 +131,7 @@ public class GameMissionAttemptService {
                     "Entitlement status is " + entitlement.getStatus());
         }
 
-        GameContentCatalog template = findTemplate(tenantId, slot.getTemplateId(), slot.getTemplateVersion());
+        GameContentCatalog template = findTemplate(slot.getTemplateId(), slot.getTemplateVersion());
         JsonNode spec = support.readSpec(template);
         if (!flagsService.allowsTemplate(template)
                 || !"AI_CAMERA".equals(spec.path("verificationKind").asText(""))
@@ -145,7 +145,6 @@ public class GameMissionAttemptService {
 
         GameActivityRecord attempt = new GameActivityRecord();
         attempt.setId(attemptId);
-        attempt.setTenantId(tenantId);
         attempt.setStudentId(studentId);
         attempt.setMissionDayId(day.getId());
         attempt.setActivityType(GameActivityRecord.TYPE_MISSION);
@@ -194,8 +193,8 @@ public class GameMissionAttemptService {
 
     @Transactional
     public HeartbeatMissionAttemptResponse heartbeat(
-            UUID tenantId, UUID studentId, UUID attemptId, HeartbeatMissionAttemptRequest request) {
-        GameActivityRecord attempt = loadOwnedAttempt(tenantId, studentId, attemptId);
+            UUID studentId, UUID attemptId, HeartbeatMissionAttemptRequest request) {
+        GameActivityRecord attempt = loadOwnedAttempt(studentId, attemptId);
         validateLease(attempt, request.leaseToken(), request.deviceId());
 
         Instant now = Instant.now();
@@ -216,7 +215,7 @@ public class GameMissionAttemptService {
         }
 
         int maxDurationSec = support.resolveMaxDurationSec(
-                tenantId, attempt.getTemplateId(),
+                attempt.getTemplateId(),
                 attempt.getTemplateVersion() != null ? attempt.getTemplateVersion() : 1,
                 attempt.getDifficulty());
         long accounted = support.computeCappedElapsedMs(attempt, request.clientElapsedMs(), maxDurationSec, now);
@@ -237,18 +236,18 @@ public class GameMissionAttemptService {
 
     @Transactional
     public FinishMissionAttemptResponse finish(
-            UUID tenantId, UUID studentId, UUID attemptId, FinishMissionAttemptRequest request) {
-        GameActivityRecord attempt = loadOwnedAttempt(tenantId, studentId, attemptId);
+            UUID studentId, UUID attemptId, FinishMissionAttemptRequest request) {
+        GameActivityRecord attempt = loadOwnedAttempt(studentId, attemptId);
         if (!request.idempotencyKey().equals(attempt.getIdempotencyKey())) {
             validateLease(attempt, request.leaseToken(), request.deviceId());
         }
-        return rewardDelegate.verifyAndRewardAttempt(tenantId, studentId, attemptId, request);
+        return rewardDelegate.verifyAndRewardAttempt(studentId, attemptId, request);
     }
 
     @Transactional
     public RetryMissionAttemptResponse retry(
-            UUID tenantId, UUID studentId, UUID attemptId, RetryMissionAttemptRequest request) {
-        GameActivityRecord attempt = loadOwnedAttempt(tenantId, studentId, attemptId);
+            UUID studentId, UUID attemptId, RetryMissionAttemptRequest request) {
+        GameActivityRecord attempt = loadOwnedAttempt(studentId, attemptId);
         validateLease(attempt, request.leaseToken(), request.deviceId());
 
         Instant now = Instant.now();
@@ -262,7 +261,7 @@ public class GameMissionAttemptService {
         }
 
         int maxDurationSec = support.resolveMaxDurationSec(
-                tenantId, attempt.getTemplateId(),
+                attempt.getTemplateId(),
                 attempt.getTemplateVersion() != null ? attempt.getTemplateVersion() : 1,
                 attempt.getDifficulty());
         long accounted = support.computeCappedElapsedMs(attempt, request.clientElapsedMs(), maxDurationSec, now);
@@ -279,8 +278,8 @@ public class GameMissionAttemptService {
 
     @Transactional
     public CancelMissionAttemptResponse cancel(
-            UUID tenantId, UUID studentId, UUID attemptId, CancelMissionAttemptRequest request) {
-        GameActivityRecord attempt = loadOwnedAttempt(tenantId, studentId, attemptId);
+            UUID studentId, UUID attemptId, CancelMissionAttemptRequest request) {
+        GameActivityRecord attempt = loadOwnedAttempt(studentId, attemptId);
         ObjectNode payload = support.readPayload(attempt);
         if ("CANCELLED".equals(attempt.getStatus())) {
             return new CancelMissionAttemptResponse(
@@ -294,7 +293,7 @@ public class GameMissionAttemptService {
 
         Instant now = Instant.now();
         int maxDurationSec = support.resolveMaxDurationSec(
-                tenantId, attempt.getTemplateId(),
+                attempt.getTemplateId(),
                 attempt.getTemplateVersion() != null ? attempt.getTemplateVersion() : 1,
                 attempt.getDifficulty());
         long prevAccounted = payload.path("accountedElapsedMs").asLong(0L);
@@ -318,8 +317,8 @@ public class GameMissionAttemptService {
 
     @Transactional
     public ExpireMissionAttemptResponse expire(
-            UUID tenantId, UUID studentId, UUID attemptId, ExpireMissionAttemptRequest request) {
-        GameActivityRecord attempt = loadOwnedAttempt(tenantId, studentId, attemptId);
+            UUID studentId, UUID attemptId, ExpireMissionAttemptRequest request) {
+        GameActivityRecord attempt = loadOwnedAttempt(studentId, attemptId);
         if ("EXPIRED".equals(attempt.getStatus())) {
             return new ExpireMissionAttemptResponse(
                     attempt.getId(), "EXPIRED", support.readPayload(attempt).path("accountedElapsedMs").asLong(0L), false);
@@ -336,9 +335,9 @@ public class GameMissionAttemptService {
                 attempt.getId(), "EXPIRED", support.readPayload(attempt).path("accountedElapsedMs").asLong(0L), released);
     }
 
-    private GameActivityRecord loadOwnedAttempt(UUID tenantId, UUID studentId, UUID attemptId) {
-        return activityRepo.findByIdAndTenantIdAndStudentIdAndActivityType(
-                        attemptId, tenantId, studentId, GameActivityRecord.TYPE_MISSION)
+    private GameActivityRecord loadOwnedAttempt(UUID studentId, UUID attemptId) {
+        return activityRepo.findByIdAndStudentIdAndActivityType(
+                        attemptId, studentId, GameActivityRecord.TYPE_MISSION)
                 .orElseThrow(() -> new ApiException(GameErrorCode.ATTEMPT_NOT_FOUND));
     }
 
@@ -349,9 +348,9 @@ public class GameMissionAttemptService {
         }
     }
 
-    private GameContentCatalog findTemplate(UUID tenantId, String templateId, int templateVersion) {
-        List<GameContentCatalog> candidates = catalogRepo.findMissionTemplateByCodeAndVersionForTenant(
-                tenantId, templateId, templateVersion);
+    private GameContentCatalog findTemplate(String templateId, int templateVersion) {
+        List<GameContentCatalog> candidates = catalogRepo.findMissionTemplateByCodeAndVersion(
+                templateId, templateVersion);
         if (!candidates.isEmpty()) {
             return candidates.get(0);
         }

@@ -181,18 +181,8 @@ public class GameAdventureCatalogService {
     public List<UpgradeOptionDto> generateUpgradeChoices(long seed, RunBuildDto build, boolean prioritizeTechniques) {
         Mulberry32 rng = new Mulberry32(seed);
 
-        List<String> unownedTechIds = SPECIAL_TECHNIQUE_IDS.stream()
-                .filter(id -> !build.techniques().contains(id))
-                .toList();
-        List<UpgradeOptionDto> unownedTechniques = seededShuffle(unownedTechIds, rng).stream()
-                .map(id -> {
-                    TechniqueSpec t = techniqueMap.get(id);
-                    String desc = String.format("Kỹ thuật • Tầm %d–%d • %d sát thương",
-                            (int) t.activationMin(), (int) t.activationMax(), t.damage());
-                    return new UpgradeOptionDto(t.id(), "technique", t.name(), desc, 0, 1);
-                })
-                .toList();
-
+        // V8 Rule: Climbing & Boss pickups ONLY drop Skill Cards (Enhancements/Buffs).
+        // Technique Cards are long-term assets owned/purchased in Collection/Shop and NEVER dropped in gameplay.
         List<String> eligibleEnhIds = ENHANCEMENT_IDS.stream()
                 .filter(id -> isEnhancementEligible(id, build))
                 .toList();
@@ -206,16 +196,7 @@ public class GameAdventureCatalogService {
 
         List<UpgradeOptionDto> selected = new ArrayList<>();
         Set<String> seen = new HashSet<>();
-
-        if (prioritizeTechniques) {
-            for (UpgradeOptionDto opt : unownedTechniques) pushUnique(selected, seen, opt);
-            for (UpgradeOptionDto opt : eligibleEnhancements) pushUnique(selected, seen, opt);
-        } else {
-            List<UpgradeOptionDto> combined = new ArrayList<>(unownedTechniques.size() + eligibleEnhancements.size());
-            combined.addAll(unownedTechniques);
-            combined.addAll(eligibleEnhancements);
-            for (UpgradeOptionDto opt : seededShuffle(combined, rng)) pushUnique(selected, seen, opt);
-        }
+        for (UpgradeOptionDto opt : eligibleEnhancements) pushUnique(selected, seen, opt);
         return selected;
     }
 

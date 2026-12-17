@@ -23,6 +23,9 @@ public class GameWallet {
     @Column(name = "gold_g", nullable = false)
     private int goldG = 500;
 
+    @Column(name = "diamonds", nullable = false)
+    private int diamonds = 0;
+
     @Column(name = "attendance_j", nullable = false)
     private int attendanceJ = 0;
 

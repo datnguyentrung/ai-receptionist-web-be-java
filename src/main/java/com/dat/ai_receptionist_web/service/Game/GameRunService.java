@@ -781,6 +781,75 @@ public class GameRunService {
         return buildProgressResponse(studentId, player);
     }
 
+    private static final Map<String, Integer> TECHNIQUE_GOLD_PRICES = Map.of(
+            "side", 300,
+            "slide", 400,
+            "glide_axe", 500,
+            "axe_kick", 600
+    );
+
+    private static final Map<String, Integer> TECHNIQUE_DIAMOND_PRICES = Map.of(
+            "heel_hook", 40,
+            "spin", 60
+    );
+
+    @Transactional
+    public ProgressResponse purchaseTechnique(UUID studentId, String techniqueId, String idempotencyKey) {
+        GamePlayer player = ensurePlayer(studentId);
+        String tid = "shot".equals(techniqueId) ? "tolo" : techniqueId;
+        catalogService.findTechnique(tid)
+                .orElseThrow(() -> new ApiException(GameErrorCode.INVALID_SKILL_CHOICE, "Unknown technique: " + tid));
+
+        List<String> owned = new ArrayList<>(readOwnedTechniques(player));
+        if (owned.contains(tid)) {
+            return buildProgressResponse(studentId, player);
+        }
+
+        if ("combo".equals(tid)) {
+            throw new ApiException(GameErrorCode.VERIFICATION_REJECTED, "Event-only technique cannot be purchased");
+        }
+
+        GameWallet wallet = gameWalletRepository.findByStudentIdForUpdate(studentId)
+                .orElseGet(() -> gameWalletRepository.findByStudentId(studentId).orElseThrow());
+
+        if (TECHNIQUE_GOLD_PRICES.containsKey(tid)) {
+            int price = TECHNIQUE_GOLD_PRICES.get(tid);
+            if (wallet.getGoldG() < price) {
+                throw new ApiException(GameErrorCode.INSUFFICIENT_COINS,
+                        "Need " + price + " gold, have " + wallet.getGoldG());
+            }
+            String ref = "tech:" + tid + (idempotencyKey != null && !idempotencyKey.isBlank() ? ":" + idempotencyKey : "");
+            economyService.applyLedgerMutation(studentId, "G", -price, "TECHNIQUE_PURCHASE", ref);
+        } else if (TECHNIQUE_DIAMOND_PRICES.containsKey(tid)) {
+            int price = TECHNIQUE_DIAMOND_PRICES.get(tid);
+            if (wallet.getDiamonds() < price) {
+                throw new ApiException(GameErrorCode.INSUFFICIENT_COINS,
+                        "Need " + price + " diamonds, have " + wallet.getDiamonds());
+            }
+            wallet.setDiamonds(wallet.getDiamonds() - price);
+            gameWalletRepository.save(wallet);
+        }
+
+        owned.add(tid);
+        player.setOwnedTechniqueIds(writeJson(owned));
+        player.setUpdatedAt(Instant.now());
+        playerRepository.save(player);
+        return buildProgressResponse(studentId, player);
+    }
+
+    private List<String> readOwnedTechniques(GamePlayer player) {
+        Set<String> set = new LinkedHashSet<>();
+        set.add("tolo");
+        set.add("bande");
+        for (String id : readStringList(player.getOwnedTechniqueIds())) {
+            set.add("shot".equals(id) ? "tolo" : id);
+        }
+        for (String id : readLoadout(player)) {
+            set.add(id);
+        }
+        return new ArrayList<>(set);
+    }
+
     @Transactional
     public ProgressResponse updateTutorialFlags(UUID studentId, TutorialFlagsRequest request) {
         GamePlayer player = ensurePlayer(studentId);
@@ -960,10 +1029,12 @@ public class GameRunService {
                 TenantContext.getTenantIdOrNull(),
                 catalogService.getCatalogVersion(),
                 wallet.getGoldG(),
+                wallet.getDiamonds(),
                 player.getAccountXp(),
                 player.getAccountLevel(),
                 readStringList(player.getUnlockedChapterIds()),
                 readStringList(player.getCompletedChapterIds()),
+                readOwnedTechniques(player),
                 readStringList(player.getOwnedUltimateIds()),
                 player.getEquippedUltimateId(),
                 readStringList(player.getOwnedSkinIds()),
@@ -974,7 +1045,7 @@ public class GameRunService {
                 activeRun,
                 player.getVersion(),
                 readLoadout(player),
-                Math.max(1, Math.min(3, player.getUnlockedLoadoutSlots()))
+                Math.max(2, Math.min(2, player.getUnlockedLoadoutSlots()))
         );
     }
 

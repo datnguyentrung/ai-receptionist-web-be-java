@@ -77,11 +77,15 @@ public class GamePlayer {
     private String activeSkinId = "tbot_classic";
 
     @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "owned_technique_ids", nullable = false, columnDefinition = "jsonb")
+    private String ownedTechniqueIds = "[\"tolo\",\"bande\"]";
+
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "equipped_loadout", nullable = false, columnDefinition = "jsonb")
-    private String equippedLoadout = "[\"tolo\"]";
+    private String equippedLoadout = "[\"tolo\",\"bande\"]";
 
     @Column(name = "unlocked_loadout_slots", nullable = false)
-    private int unlockedLoadoutSlots = 1;
+    private int unlockedLoadoutSlots = 2;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "tutorial_flags", nullable = false, columnDefinition = "jsonb")

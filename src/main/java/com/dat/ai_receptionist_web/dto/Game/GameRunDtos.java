@@ -224,15 +224,21 @@ public final class GameRunDtos {
             List<PregeneratedOfferDto> pregeneratedOffers
     ) {}
 
+    public record PurchaseTechniqueRequest(
+            String idempotencyKey
+    ) {}
+
     public record ProgressResponse(
             UUID playerId,
             UUID tenantId,
             String catalogVersion,
             int coins,
+            int diamonds,
             int exp,
             int level,
             List<String> unlockedChapterIds,
             List<String> completedChapterIds,
+            List<String> ownedTechniqueIds,
             List<String> ownedUltimateIds,
             String equippedUltimateId,
             List<String> ownedSkinIds,
@@ -245,6 +251,34 @@ public final class GameRunDtos {
             List<String> equippedLoadout,
             int unlockedLoadoutSlots
     ) {
+        public ProgressResponse(
+                UUID playerId,
+                UUID tenantId,
+                String catalogVersion,
+                int coins,
+                int exp,
+                int level,
+                List<String> unlockedChapterIds,
+                List<String> completedChapterIds,
+                List<String> ownedUltimateIds,
+                String equippedUltimateId,
+                List<String> ownedSkinIds,
+                String activeSkinId,
+                Map<String, Boolean> tutorialFlags,
+                PhysicalSnapshotDto physicalSnapshot,
+                CombatStatsDto combatStats,
+                RunResponse activeRun,
+                int revision,
+                List<String> equippedLoadout,
+                int unlockedLoadoutSlots
+        ) {
+            this(playerId, tenantId, catalogVersion, coins, 0, exp, level,
+                    unlockedChapterIds, completedChapterIds, List.of("tolo", "bande"),
+                    ownedUltimateIds, equippedUltimateId, ownedSkinIds, activeSkinId,
+                    tutorialFlags, physicalSnapshot, combatStats, activeRun, revision,
+                    equippedLoadout, unlockedLoadoutSlots);
+        }
+
         public ProgressResponse(
                 UUID playerId,
                 UUID tenantId,

@@ -117,6 +117,16 @@ public class GameRunController {
     }
 
     @PatchMapping("/tutorial-flags")
+    @PostMapping("/shop/techniques/{techniqueId}/purchase")
+    public ProgressResponse purchaseTechnique(
+            @PathVariable String techniqueId,
+            @RequestBody(required = false) PurchaseTechniqueRequest request) {
+        return gameRunService.purchaseTechnique(
+                currentStudentId(),
+                techniqueId,
+                request != null ? request.idempotencyKey() : null);
+    }
+
     public ProgressResponse updateTutorialFlags(@RequestBody TutorialFlagsRequest request) {
         return gameRunService.updateTutorialFlags(currentStudentId(), request);
     }

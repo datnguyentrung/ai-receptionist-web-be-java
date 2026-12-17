@@ -63,6 +63,36 @@ public class Notification extends TenantScopedEntity {
     @Column(name = "occurrence_key", length = 200)
     private String occurrenceKey;
 
+    /** Người gửi announcement thủ công (null với thông báo tự động). */
+    @Column(name = "created_by_user_id")
+    private UUID createdByUserId;
+
+    @Column(name = "created_by_person_id")
+    private UUID createdByPersonId;
+
+    /** Snapshot phạm vi/đối tượng tại thời điểm phát hành (jsonb). */
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name = "audience_spec", columnDefinition = "jsonb")
+    private String audienceSpec;
+
+    /** Khóa idempotency do client sinh; unique theo (tenant, sender). */
+    @Column(name = "client_request_id")
+    private UUID clientRequestId;
+
+    /** SHA-256 nội dung nghiệp vụ của request, phân biệt replay với conflict. */
+    @Column(name = "request_fingerprint", length = 64)
+    private String requestFingerprint;
+
+    @Column(name = "published_at")
+    private LocalDateTime publishedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "publish_status", length = 20)
+    private com.dat.ai_receptionist_web.enums.Notification.AnnouncementPublishStatus publishStatus;
+
+    @Column(name = "publish_completed_at")
+    private LocalDateTime publishCompletedAt;
+
     /** Thời điểm thông báo được tạo. */
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)

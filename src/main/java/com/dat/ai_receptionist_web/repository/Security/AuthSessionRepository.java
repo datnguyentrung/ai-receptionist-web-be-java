@@ -45,6 +45,15 @@ public interface AuthSessionRepository extends JpaRepository<AuthSession, UUID> 
     List<AuthSession> findAllByActiveUserPerson_Person_PersonIdAndRevokedFalse(UUID personId);
     Optional<AuthSession> findByFcmToken(String fcmToken);
 
+    @Query("select s.user.userId, s.fcmToken from AuthSession s where s.user.userId in :userIds "
+            + "and s.revoked = false and s.expiresAt > :now and s.fcmToken is not null")
+    List<Object[]> findActiveFcmTokenRows(@Param("userIds") java.util.Collection<UUID> userIds,
+                                          @Param("now") LocalDateTime now);
+
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update AuthSession s set s.fcmToken = null where s.fcmToken in :tokens")
+    int clearFcmTokens(@Param("tokens") java.util.Collection<String> tokens);
+
     long countByUser_UserId(UUID userId);
 
     boolean existsByUser_UserIdAndDeviceFingerprint(UUID userId, String deviceFingerprint);

@@ -88,6 +88,41 @@ public class NotificationRecipient extends TenantScopedEntity {
     @Column(name = "notification_recipient_status", nullable = false, length = 30)
     private NotificationRecipientStatus notificationRecipientStatus;
 
+    /** Snapshot nhóm đối tượng (STUDENT,GUARDIAN,STAFF,DIRECT) lúc gửi; null với thông báo cũ. */
+    @Column(name = "audience_types", length = 60)
+    private String audienceTypes;
+
+    /** Trạng thái push bền vững; null nghĩa là recipient không đi qua announcement worker. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "push_status", length = 20)
+    private com.dat.ai_receptionist_web.enums.Notification.AnnouncementPushStatus pushStatus;
+
+    @Builder.Default
+    @Column(name = "push_attempt_count", nullable = false)
+    private int pushAttemptCount = 0;
+
+    @Builder.Default
+    @Column(name = "push_attempt_limit", nullable = false)
+    private int pushAttemptLimit = 5;
+
+    @Column(name = "push_next_attempt_at")
+    private LocalDateTime pushNextAttemptAt;
+
+    @Column(name = "push_last_attempt_at")
+    private LocalDateTime pushLastAttemptAt;
+
+    @Column(name = "push_last_error_code", length = 40)
+    private String pushLastErrorCode;
+
+    @Column(name = "push_lease_until")
+    private LocalDateTime pushLeaseUntil;
+
+    @Column(name = "push_lease_token")
+    private UUID pushLeaseToken;
+
+    @Column(name = "push_accepted_at")
+    private LocalDateTime pushAcceptedAt;
+
     /**
      * Thời điểm bản ghi được tạo.
      */

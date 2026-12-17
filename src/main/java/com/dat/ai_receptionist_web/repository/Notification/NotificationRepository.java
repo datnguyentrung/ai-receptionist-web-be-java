@@ -6,4 +6,10 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     void deleteByReferenceTypeAndReferenceIdIn(String referenceType, java.util.Collection<String> referenceIds);
 
     boolean existsByTenantIdAndOccurrenceKey(UUID tenantId, String occurrenceKey);
+
+    java.util.Optional<Notification> findByTenantIdAndCreatedByUserIdAndClientRequestId(
+            UUID tenantId, UUID createdByUserId, UUID clientRequestId);
+
+    long countByTenantIdAndCreatedByUserIdAndPublishedAtAfter(
+            UUID tenantId, UUID createdByUserId, java.time.LocalDateTime after);
 }

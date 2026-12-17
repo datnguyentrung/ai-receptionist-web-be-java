@@ -1,89 +1,110 @@
 {
-  "version": 1,
   "skills": {
     "code-review": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
+      "commit": "61703f8f71d668e40369940cc95e0d758d02e67b",
+      "computedHash": "1bcd7a01fbe7aac807def8ae9248b2c30ee8ccf0c4b66971de1b2f44eb8fcd9f",
       "skillPath": "skills/engineering/code-review/SKILL.md",
-      "computedHash": "591a274f7be02c24da6628b464b66be44c351adfccd7e8c12f550715c695e3fe"
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     },
     "codebase-design": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
+      "commit": "61703f8f71d668e40369940cc95e0d758d02e67b",
+      "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
       "skillPath": "skills/engineering/codebase-design/SKILL.md",
-      "computedHash": "caea3cb8a8281ff829fd1a2b985044e77601b62f301adf43f689ccfc74c15f6f"
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     },
     "database-architect": {
-      "source": "rmyndharis/antigravity-skills",
-      "sourceType": "github",
+      "commit": "d6dfedefb4b137ed2b06ac17dda7c22e66182ab7",
+      "computedHash": "eeffb6d3cf88618f77fc1898855576a4b0b15b6471e8b8df8de11ae8ce40a16b",
       "skillPath": "skills/database-architect/SKILL.md",
-      "computedHash": "4200c80bbaa1c1ec1ef77363c99a87c3fe74c9768739e22ee41662c4d9621c02"
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github"
     },
     "database-schema-design": {
-      "source": "mohitagw15856/pm-claude-skills",
-      "sourceType": "github",
+      "commit": "fde8f72d31074d351e18219c01d1b7ff59ed7878",
+      "computedHash": "39669c0d413d75badf4d9b7997e315455926358543109898b843f26aa10a527d",
       "skillPath": "skills/database-schema-design/SKILL.md",
-      "computedHash": "4905519fb7edbf4ab636627f3691e278533f9090c9a48072a5c4d77d9bbe34fa"
+      "source": "mohitagw15856/pm-claude-skills",
+      "sourceType": "github"
+    },
+    "find-skills": {
+      "commit": "97dc068369c333513f644050f39315cb745d73d4",
+      "computedHash": "eef1286b68248a1e06278bc21833a44f61d0bc9bea17a3191cc2a254b15313c7",
+      "skillPath": "skills/find-skills/SKILL.md",
+      "source": "vercel-labs/skills",
+      "sourceType": "github"
     },
     "firebase-basics": {
-      "source": "firebase/agent-skills",
-      "sourceType": "github",
+      "commit": "2b37ae267308d9d608b61ee04de775442c6e6560",
+      "computedHash": "07600b6684ce11f609ce62eb9fef9b2ef031fdeee991674569429cf6bae117f6",
       "skillPath": "skills/firebase-basics/SKILL.md",
-      "computedHash": "6c40f96765c945a406244f2f020133c7cf4e7857be055f7420e2f9465e5b1e7e"
+      "source": "firebase/agent-skills",
+      "sourceType": "github"
     },
     "improve-codebase-architecture": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
+      "commit": "61703f8f71d668e40369940cc95e0d758d02e67b",
+      "computedHash": "ba3c687d1f7e318ce14494332edac52d2ee8acc79ed5026b2772ee2fbc4212d3",
       "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
-      "computedHash": "016f12709bff30a27419e8add978a9be70f5ca1fb6738b3be6793038e0aba631"
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     },
     "redis-connections": {
-      "source": "redis/agent-skills",
-      "sourceType": "github",
+      "commit": "74708dab4b3f81a9845803c3f642a4f7d443af69",
+      "computedHash": "4c6e3df793e22814caa266f6c3a02afe7268cdf980c5f6c446081d867c7d817b",
       "skillPath": "skills/redis-connections/SKILL.md",
-      "computedHash": "650825cfc353cff566cf04523e79932a43a9ef4774e795473ee224377602e495"
+      "source": "redis/agent-skills",
+      "sourceType": "github"
     },
     "redis-core": {
-      "source": "redis/agent-skills",
-      "sourceType": "github",
+      "commit": "74708dab4b3f81a9845803c3f642a4f7d443af69",
+      "computedHash": "90a1693b597e61a3224a203661e26022f94d2c17cea1f659d826cd783aea34d5",
       "skillPath": "skills/redis-core/SKILL.md",
-      "computedHash": "cb71ae830f0e6431fc4696c2a0578d40840b2f3de84daa40cbe6275f16591ee0"
+      "source": "redis/agent-skills",
+      "sourceType": "github"
     },
     "senior-architect": {
-      "source": "alirezarezvani/claude-skills",
-      "sourceType": "github",
+      "commit": "40b19f35dbeb989f87fae219f700cbc7af635a61",
+      "computedHash": "b147e81a6c240edb917368608c7d6f99e6b4cd8cfcbf4be4c0abe6cbeb467dd1",
       "skillPath": "engineering-team/skills/senior-architect/SKILL.md",
-      "computedHash": "2b463626bf730b21872768447388c18a4387a7a307e00013b696c0f15e5659e3"
+      "source": "alirezarezvani/claude-skills",
+      "sourceType": "github"
     },
     "senior-backend": {
-      "source": "alirezarezvani/claude-skills",
-      "sourceType": "github",
+      "commit": "40b19f35dbeb989f87fae219f700cbc7af635a61",
+      "computedHash": "017e1e0aed343d9c3b3947c8f4fbcf898c2993efb79b54d89d9153b96ced4b27",
       "skillPath": "engineering-team/skills/senior-backend/SKILL.md",
-      "computedHash": "86dbafb23f7c101f59d8d3233522683baf0614141b4a02ba6dbfc4174b4867f6"
+      "source": "alirezarezvani/claude-skills",
+      "sourceType": "github"
     },
     "senior-prompt-engineer": {
-      "source": "alirezarezvani/claude-skills",
-      "sourceType": "github",
+      "commit": "40b19f35dbeb989f87fae219f700cbc7af635a61",
+      "computedHash": "4e9277d37d63699938e5e82757b8a6871e53969bd1936ae6d4b973af30a419f3",
       "skillPath": "engineering-team/skills/senior-prompt-engineer/SKILL.md",
-      "computedHash": "09c11f243d8e01bc3c7d7a94c6a46daff7a1a349351b7aad223a00eace1914be"
+      "source": "alirezarezvani/claude-skills",
+      "sourceType": "github"
     },
     "setup-matt-pocock-skills": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
+      "commit": "61703f8f71d668e40369940cc95e0d758d02e67b",
+      "computedHash": "aaebb918fccc4e490ccae386dfd35e9eb6064b803ca49143b03f8117dc657244",
       "skillPath": "skills/engineering/setup-matt-pocock-skills/SKILL.md",
-      "computedHash": "1114faf86d8658d6b3c729e7e604fbfecdee3fa112f23c4889463e87da662aec"
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     },
     "video-engineer": {
-      "source": "belokonm/claude-supercode-skills",
-      "sourceType": "github",
+      "commit": "bd3a30550bbb622ecceaea6b2bbc43c8f345ea52",
+      "computedHash": "40905ce29c4b1cfddcf69ef9e694fa4bcefb28a17314bb5ca12ead334699fe29",
       "skillPath": "video-engineer-skill/SKILL.md",
-      "computedHash": "4c185d18fb49fe83e813b189dd54af234831920b56aa7157f7ccacfcee77e3ae"
+      "source": "belokonm/claude-supercode-skills",
+      "sourceType": "github"
     },
     "websocket-engineer": {
+      "commit": "1baa9a2c0193cbaf955a175e8415380d41f3803e",
+      "computedHash": "609bec04340274286a0dcf98ef118139051c1ff3b1514f717ac5421f3437b389",
+      "skillPath": "plugin/skills/websocket-engineer/SKILL.md",
       "source": "jeffallan/claude-skills",
-      "sourceType": "github",
-      "skillPath": "skills/websocket-engineer/SKILL.md",
-      "computedHash": "4bef4aa100aed52e40e3acf88defb3cdc55afd399cbeb95c505aac2bd1b19fd6"
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

@@ -415,6 +415,31 @@ public class GameMissionSupport {
         List<RewardEntitlementDto> entDtos = slot.getEntitlements() != null
                 ? slot.getEntitlements().stream().map(e -> toEntitlementDto(missionDayId, slot.getSlotId(), e)).toList()
                 : List.of();
+        String title = null;
+        String body = null;
+        Map<String, DifficultyTargetDto> difficultyProfiles = null;
+        if (slot.getTemplateId() != null) {
+            List<GameContentCatalog> candidates = catalogRepo.findMissionTemplateByCodeAndVersion(
+                    slot.getTemplateId(), slot.getTemplateVersion());
+            if (!candidates.isEmpty()) {
+                GameContentCatalog tpl = candidates.get(0);
+                title = tpl.getTitle();
+                body = tpl.getBody();
+                JsonNode profilesNode = readSpec(tpl).path("difficultyProfiles");
+                if (profilesNode.isObject()) {
+                    Map<String, DifficultyTargetDto> map = new LinkedHashMap<>();
+                    profilesNode.fields().forEachRemaining(entry -> {
+                        JsonNode p = entry.getValue();
+                        Integer targetCount = p.hasNonNull("targetCount") ? p.get("targetCount").asInt() : null;
+                        Integer timeLimitSec = p.hasNonNull("timeLimitSec") ? p.get("timeLimitSec").asInt() : null;
+                        map.put(entry.getKey(), new DifficultyTargetDto(targetCount, timeLimitSec));
+                    });
+                    if (!map.isEmpty()) {
+                        difficultyProfiles = map;
+                    }
+                }
+            }
+        }
         return new DailyMissionSlotDto(
                 missionDayId,
                 slot.getSlotId(),
@@ -428,7 +453,10 @@ public class GameMissionSupport {
                 entDtos,
                 slot.isEligible(),
                 slot.getIneligibleReason(),
-                slot.getFallbackTemplateId()
+                slot.getFallbackTemplateId(),
+                title,
+                body,
+                difficultyProfiles
         );
     }
 

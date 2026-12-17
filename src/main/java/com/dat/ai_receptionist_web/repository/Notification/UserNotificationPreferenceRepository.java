@@ -13,4 +13,12 @@ public interface UserNotificationPreferenceRepository extends JpaRepository<User
 
     Optional<UserNotificationPreference> findByTenantIdAndUserIdAndPreferenceGroup(
             UUID tenantId, UUID userId, NotificationPreferenceGroup preferenceGroup);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select p from UserNotificationPreference p
+            where p.tenantId = :tenantId and p.preferenceGroup = :group and p.userId in :userIds""")
+    List<UserNotificationPreference> findAllByTenantAndGroupAndUsers(
+            @org.springframework.data.repository.query.Param("tenantId") UUID tenantId,
+            @org.springframework.data.repository.query.Param("group") NotificationPreferenceGroup group,
+            @org.springframework.data.repository.query.Param("userIds") java.util.Collection<UUID> userIds);
 }

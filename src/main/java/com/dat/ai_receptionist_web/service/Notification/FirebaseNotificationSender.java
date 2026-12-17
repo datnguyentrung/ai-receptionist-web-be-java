@@ -54,6 +54,63 @@ public class FirebaseNotificationSender {
         }
     }
 
+    /** Kết quả phân loại của một lần đẩy announcement tới toàn bộ thiết bị của một tài khoản. */
+    public record PushResult(int accepted, int transientFailures, int permanentFailures,
+                             Set<String> invalidTokens, boolean configError) {
+        public static PushResult notConfigured() {
+            return new PushResult(0, 0, 0, Set.of(), true);
+        }
+    }
+
+    /**
+     * Gửi announcement (gom theo tài khoản, chia lô theo giới hạn 500 token của FCM) và phân loại lỗi từng token.
+     * FCM chấp nhận request ≠ thiết bị đã hiển thị; không bảo đảm exactly-once.
+     */
+    public PushResult sendAnnouncement(Set<String> tokens, String title, String body, Map<String, String> data) {
+        if (firebaseMessaging == null) {
+            return PushResult.notConfigured();
+        }
+        int accepted = 0;
+        int transientFailures = 0;
+        int permanent = 0;
+        boolean config = false;
+        Set<String> invalid = new LinkedHashSet<>();
+        List<String> all = new ArrayList<>(tokens);
+        for (int i = 0; i < all.size(); i += 500) {
+            List<String> chunk = all.subList(i, Math.min(all.size(), i + 500));
+            MulticastMessage message = MulticastMessage.builder().addAllTokens(chunk)
+                    .setNotification(Notification.builder().setTitle(title).setBody(body).build())
+                    .putAllData(data).build();
+            try {
+                BatchResponse response = firebaseMessaging.sendEachForMulticast(message);
+                List<SendResponse> responses = response.getResponses();
+                for (int j = 0; j < responses.size(); j++) {
+                    SendResponse item = responses.get(j);
+                    if (item.isSuccessful()) {
+                        accepted++;
+                        continue;
+                    }
+                    MessagingErrorCode code = item.getException() == null ? null : item.getException().getMessagingErrorCode();
+                    if (code == MessagingErrorCode.UNREGISTERED || code == MessagingErrorCode.SENDER_ID_MISMATCH) {
+                        invalid.add(chunk.get(j));
+                        permanent++;
+                    } else if (code == MessagingErrorCode.INVALID_ARGUMENT) {
+                        permanent++;
+                    } else if (code == MessagingErrorCode.THIRD_PARTY_AUTH_ERROR) {
+                        config = true;
+                    } else {
+                        transientFailures++;
+                    }
+                }
+            } catch (RuntimeException | FirebaseMessagingException exception) {
+                log.warn("[NOTIFICATION_TRACE] FCM announcement batch failed tokens={} errorType={}",
+                        chunk.size(), exception.getClass().getSimpleName());
+                transientFailures += chunk.size();
+            }
+        }
+        return new PushResult(accepted, transientFailures, permanent, invalid, config && accepted == 0);
+    }
+
     public boolean sendPasswordResetCode(Set<String> tokens, String code) {
         if (tokens.isEmpty() || firebaseMessaging == null) return false;
         try {

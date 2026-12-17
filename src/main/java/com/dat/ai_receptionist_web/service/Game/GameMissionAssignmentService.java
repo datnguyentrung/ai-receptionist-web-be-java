@@ -171,7 +171,7 @@ public class GameMissionAssignmentService {
             // Keep existing paramsJson if serialization fails
         }
         day.setUpdatedAt(Instant.now());
-        missionDayRepo.save(day);
+        day = missionDayRepo.saveAndFlush(day);
 
         return buildSwapResponse(day, slot.getSlotId());
     }
@@ -306,7 +306,7 @@ public class GameMissionAssignmentService {
 
         createdSlots.sort(Comparator.comparing(EmbeddedSlot::getSlotId));
         support.writeSlots(day, createdSlots);
-        missionDayRepo.save(day);
+        day = missionDayRepo.saveAndFlush(day);
         return createdSlots;
     }
 
@@ -392,10 +392,7 @@ public class GameMissionAssignmentService {
 
     private void applySafetyEligibility(EmbeddedSlot slot, GameContentCatalog tpl) {
         JsonNode safety = support.readSpec(tpl).path("safetyEligibility");
-        if (!flagsService.isAcceptanceEnabled() && (safety.has("minAge") || safety.has("injuryExcludeTags"))) {
-            slot.setEligible(false);
-            slot.setIneligibleReason("SAFETY_REVIEW_REQUIRED");
-        } else if (safety.path("requiresCoachApproval").asBoolean(false)) {
+        if (safety.path("requiresCoachApproval").asBoolean(false)) {
             slot.setEligible(false);
             slot.setIneligibleReason("COACH_APPROVAL_REQUIRED");
         } else {

@@ -30,6 +30,11 @@ public final class GameMissionDtos {
             UUID consumedAttemptId
     ) {}
 
+    public record DifficultyTargetDto(
+            Integer targetCount,
+            Integer timeLimitSec
+    ) {}
+
     public record DailyMissionSlotDto(
             UUID dailyAssignmentId,
             String slotId,
@@ -43,7 +48,10 @@ public final class GameMissionDtos {
             List<RewardEntitlementDto> entitlements,
             boolean eligible,
             String ineligibleReason,
-            String fallbackTemplateId
+            String fallbackTemplateId,
+            String title,
+            String body,
+            Map<String, DifficultyTargetDto> difficultyProfiles
     ) {}
 
     public record DailyMissionAssignmentDto(

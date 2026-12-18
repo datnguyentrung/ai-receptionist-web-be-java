@@ -38,21 +38,18 @@ public interface AuthSessionRepository extends JpaRepository<AuthSession, UUID> 
     List<AuthSession> findAllByUser_UserId(UUID userId);
     List<AuthSession> findAllByUser_UserIdAndRevokedFalse(UUID userId);
 
-    @Query("select distinct s.fcmToken from AuthSession s where s.user.userId = :userId "
-            + "and s.revoked = false and s.expiresAt > :now and s.fcmToken is not null")
-    Set<String> findActiveFcmTokensByUserId(@Param("userId") UUID userId,
-                                          @Param("now") LocalDateTime now);
     List<AuthSession> findAllByActiveUserPerson_Person_PersonIdAndRevokedFalse(UUID personId);
     Optional<AuthSession> findByFcmToken(String fcmToken);
 
-    @Query("select s.user.userId, s.fcmToken from AuthSession s where s.user.userId in :userIds "
-            + "and s.revoked = false and s.expiresAt > :now and s.fcmToken is not null")
-    List<Object[]> findActiveFcmTokenRows(@Param("userIds") java.util.Collection<UUID> userIds,
+    @Query("select s.user.userId, s.fcmToken from AuthSession s where s.tenantId = :tenantId and s.user.userId in :userIds "
+            + "and s.revoked = false and s.expiresAt > :now and s.fcmToken is not null and s.fcmToken <> ''")
+    List<Object[]> findActiveFcmTokenRows(@Param("tenantId") UUID tenantId,
+                                          @Param("userIds") java.util.Collection<UUID> userIds,
                                           @Param("now") LocalDateTime now);
 
     @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update AuthSession s set s.fcmToken = null where s.fcmToken in :tokens")
-    int clearFcmTokens(@Param("tokens") java.util.Collection<String> tokens);
+    @Query("update AuthSession s set s.fcmToken = null where s.tenantId = :tenantId and s.fcmToken in :tokens")
+    int clearFcmTokens(@Param("tenantId") UUID tenantId, @Param("tokens") java.util.Collection<String> tokens);
 
     long countByUser_UserId(UUID userId);
 

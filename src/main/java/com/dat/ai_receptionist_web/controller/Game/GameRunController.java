@@ -116,7 +116,6 @@ public class GameRunController {
         return gameRunService.unlockSkin(currentStudentId(), skinId);
     }
 
-    @PatchMapping("/tutorial-flags")
     @PostMapping("/shop/techniques/{techniqueId}/purchase")
     public ProgressResponse purchaseTechnique(
             @PathVariable String techniqueId,
@@ -127,6 +126,7 @@ public class GameRunController {
                 request != null ? request.idempotencyKey() : null);
     }
 
+    @PatchMapping("/tutorial-flags")
     public ProgressResponse updateTutorialFlags(@RequestBody TutorialFlagsRequest request) {
         return gameRunService.updateTutorialFlags(currentStudentId(), request);
     }

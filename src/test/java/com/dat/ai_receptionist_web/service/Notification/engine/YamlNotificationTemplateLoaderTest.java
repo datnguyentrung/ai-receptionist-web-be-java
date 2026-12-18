@@ -19,11 +19,11 @@ class YamlNotificationTemplateLoaderTest {
     );
 
     @Test
-    void loadsAll17ClasspathTemplates82KeysAnd137Variants() {
+    void loadsAll17ClasspathTemplates82KeysAnd138Variants() {
         List<NotificationTemplate> templates = loader.loadDefaultTemplates();
         NotificationRegistry registry = new NotificationRegistry(templates);
 
-        assertThat(templates).hasSize(137);
+        assertThat(templates).hasSize(138);
         assertThat(templates.stream().map(NotificationTemplate::eventCode).distinct()).hasSize(82);
         for (NotificationEventCode code : NotificationEventCode.values()) {
             assertThat(templates.stream().anyMatch(t -> t.eventCode().equals(code.name()))).isTrue();
@@ -155,7 +155,7 @@ class YamlNotificationTemplateLoaderTest {
     }
 
     @Test
-    void rendersAndBuildsPayloadForAll137TemplatesWithLengthAndUtf8Checks() {
+    void rendersAndBuildsPayloadForAll138TemplatesWithLengthAndUtf8Checks() {
         List<NotificationTemplate> templates = loader.loadDefaultTemplates();
         NotificationTemplateRenderer templateRenderer = new NotificationTemplateRenderer();
         NotificationPayloadBuilder payloadBuilder = new NotificationPayloadBuilder(

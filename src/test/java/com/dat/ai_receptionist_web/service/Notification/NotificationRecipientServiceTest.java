@@ -216,7 +216,9 @@ class NotificationRecipientServiceTest {
                 null,
                 null,
                 NotificationRecipientStatus.SENT,
-                LocalDateTime.now()));
+                LocalDateTime.now(),
+                false,
+                false));
 
         NotificationRecipientDTO.MineResponse response = service.getMine(recipientId);
 

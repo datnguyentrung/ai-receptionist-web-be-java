@@ -76,7 +76,7 @@ class SchemaMigrationContractTest {
     @Test
     void v7AddsPolicyAuthorizationFactsAndCourseStaffAssignment() throws Exception {
         String sql = Files.readString(Path.of(
-                "src/main/resources/db/migration/_hybrid_policy_authorization_facts.sql"));
+                "src/main/resources/db/migration/V7__hybrid_policy_authorization_facts.sql"));
 
         assertThat(sql)
                 .contains("WHERE code = 'COACH_ASSIGNMENT_READ'")

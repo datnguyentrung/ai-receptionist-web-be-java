@@ -5,7 +5,6 @@ import com.dat.ai_receptionist_web.domain.Notification.Notification;
 import com.dat.ai_receptionist_web.enums.Notification.AnnouncementPublishStatus;
 import com.dat.ai_receptionist_web.repository.Notification.AnnouncementDeliveryRepository;
 import com.dat.ai_receptionist_web.repository.Notification.AnnouncementDeliveryRepository.Claimed;
-import com.dat.ai_receptionist_web.repository.Notification.NotificationRepository;
 import com.dat.ai_receptionist_web.repository.Security.AuthSessionRepository;
 import com.dat.ai_receptionist_web.service.Notification.AnnouncementPushPlanner.UserPush;
 import com.dat.ai_receptionist_web.service.Notification.FirebaseNotificationSender.PushResult;
@@ -35,45 +34,44 @@ public class AnnouncementDeliveryProcessor {
     private final AnnouncementPushPlanner planner;
     private final FirebaseNotificationSender sender;
     private final AuthSessionRepository authSessionRepository;
-    private final NotificationRepository notificationRepository;
     private final PlatformTransactionManager transactionManager;
     private final AnnouncementProperties properties;
 
-    private record Outcome(String status, String code) {
-    }
+    private record Outcome(String status, String code) {}
+
+    private record Batch(List<Claimed> recipients, Set<UUID> announcementIds, Map<UUID, UserPush> plan,
+                         Map<String, UUID> singleContext) {}
 
     /** @return số dòng đã claim (0 = hàng đợi trống). */
     public int processBatch(UUID tenantId) {
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         UUID token = UUID.randomUUID();
         LocalDateTime now = LocalDateTime.now();
-        List<Claimed> claimed = tx.execute(s -> repository.load(
-                repository.claim(tenantId, token, now, now.plusSeconds(properties.getLeaseSeconds()),
-                        properties.getWorkerBatchSize())));
-        if (claimed == null || claimed.isEmpty()) return 0;
+        Batch batch = tx.execute(s -> claimBatch(tenantId, token, now));
+        if (batch == null || batch.recipients().isEmpty()) return 0;
 
-        Set<UUID> userIds = new LinkedHashSet<>();
-        Set<UUID> notificationIds = new LinkedHashSet<>();
-        claimed.forEach(c -> {
-            userIds.add(c.userId());
-            notificationIds.add(c.notificationId());
-        });
-        TransactionTemplate readTx = new TransactionTemplate(transactionManager);
-        readTx.setReadOnly(true);
-        Map<UUID, UserPush> plan = readTx.execute(s -> planner.plan(tenantId, userIds, now));
-        Map<String, UUID> singleContext = readTx.execute(s -> repository.singleContextByNotificationUser(notificationIds, userIds));
-
+        LocalDateTime stopSendingAt = now.plusSeconds(properties.getLeaseSeconds() - properties.getLeaseSendReserveSeconds());
+        List<UUID> deferred = new ArrayList<>();
         Map<Outcome, List<UUID>> finals = new LinkedHashMap<>();
         Map<LocalDateTime, Map<String, List<UUID>>> retries = new LinkedHashMap<>();
         Set<String> invalidTokens = new LinkedHashSet<>();
 
-        for (Claimed c : claimed) {
+        Map<UUID, long[]> revokedCache = new HashMap<>();
+        for (Claimed c : batch.recipients()) {
             if (c.attemptCount() > c.attemptLimit()) {
                 finals.computeIfAbsent(new Outcome("FAILED", "ATTEMPTS_EXHAUSTED"), k -> new ArrayList<>()).add(c.recipientId());
                 continue;
             }
-            UserPush push = plan.get(c.userId());
-            if (push == null || !push.pushEnabled()) {
+            if (c.revoked()) { // race: thu hồi giữa lúc claim và gửi ⇒ không gửi
+                finals.computeIfAbsent(new Outcome("SKIPPED", "ANNOUNCEMENT_REVOKED"), k -> new ArrayList<>()).add(c.recipientId());
+                continue;
+            }
+            if (c.remindPending() && !c.accountUnread()) { // nhắc: người dùng đã đọc trong lúc chờ ⇒ không gửi
+                finals.computeIfAbsent(new Outcome("SKIPPED", "ALREADY_READ"), k -> new ArrayList<>()).add(c.recipientId());
+                continue;
+            }
+            UserPush push = batch.plan().get(c.userId());
+            if (push == null || (c.announcement() && !push.pushEnabled())) {
                 finals.computeIfAbsent(new Outcome("SKIPPED", "PUSH_DISABLED"), k -> new ArrayList<>()).add(c.recipientId());
                 continue;
             }
@@ -81,7 +79,15 @@ public class AnnouncementDeliveryProcessor {
                 finals.computeIfAbsent(new Outcome("SKIPPED", "NO_DEVICE"), k -> new ArrayList<>()).add(c.recipientId());
                 continue;
             }
-            PushResult result = send(tenantId, c, push, singleContext.get(c.notificationId() + ":" + c.userId()));
+            if (!LocalDateTime.now().isBefore(stopSendingAt)) {
+                deferred.add(c.recipientId());
+                continue;
+            }
+            if (isRevokedNow(tx, c.notificationId(), revokedCache)) { // thu hồi SAU khi load: chặn ngay trước FCM
+                finals.computeIfAbsent(new Outcome("SKIPPED", "ANNOUNCEMENT_REVOKED"), k -> new ArrayList<>()).add(c.recipientId());
+                continue;
+            }
+            PushResult result = send(tenantId, c, push, batch.singleContext().get(c.notificationId() + ":" + c.userId()));
             invalidTokens.addAll(result.invalidTokens());
             if (result.accepted() > 0) {
                 finals.computeIfAbsent(new Outcome("ACCEPTED", null), k -> new ArrayList<>()).add(c.recipientId());
@@ -91,7 +97,7 @@ public class AnnouncementDeliveryProcessor {
                 if (c.attemptCount() >= c.attemptLimit()) {
                     finals.computeIfAbsent(new Outcome("FAILED", "TRANSIENT_EXHAUSTED"), k -> new ArrayList<>()).add(c.recipientId());
                 } else {
-                    LocalDateTime next = now.plusSeconds(backoffSeconds(c.attemptCount()));
+                    LocalDateTime next = LocalDateTime.now().plusSeconds(backoffSeconds(c.attemptCount()));
                     retries.computeIfAbsent(next.withNano(0), k -> new LinkedHashMap<>())
                             .computeIfAbsent("TRANSIENT", k -> new ArrayList<>()).add(c.recipientId());
                 }
@@ -103,28 +109,82 @@ public class AnnouncementDeliveryProcessor {
 
         LocalDateTime doneAt = LocalDateTime.now();
         tx.executeWithoutResult(s -> {
+            List<Notification> announcements = repository.lockAnnouncements(batch.announcementIds());
             finals.forEach((o, ids) -> repository.finish(ids, token, o.status(), o.code(), doneAt));
             retries.forEach((next, byCode) -> byCode.forEach((code, ids) -> repository.reschedule(ids, token, next, code)));
-            if (!invalidTokens.isEmpty()) authSessionRepository.clearFcmTokens(invalidTokens);
-            notificationIds.forEach(id -> refreshPublishStatus(id, doneAt));
+            if (!deferred.isEmpty()) repository.releaseUnsent(deferred, token);
+            Map<UUID, Map<String, Long>> counts = repository.statusCounts(batch.announcementIds());
+            announcements.forEach(n -> refreshPublishStatus(n,
+                    counts.getOrDefault(n.getNotificationId(), Map.of()), doneAt));
         });
-        log.info("[ANNOUNCEMENT_PUSH] tenantId={} claimed={} outcomes={} retries={}", tenantId, claimed.size(),
+        if (!invalidTokens.isEmpty()) {
+            try {
+                tx.executeWithoutResult(s -> authSessionRepository.clearFcmTokens(tenantId, invalidTokens));
+            } catch (RuntimeException ex) {
+                log.warn("Could not clear rejected FCM tokens for tenant {}", tenantId, ex);
+            }
+        }
+        log.info("[ANNOUNCEMENT_PUSH] tenantId={} claimed={} outcomes={} retries={}", tenantId, batch.recipients().size(),
                 finals.entrySet().stream().map(e -> e.getKey().status() + "/" + e.getKey().code() + "=" + e.getValue().size()).toList(),
                 retries.values().stream().mapToInt(m -> m.values().stream().mapToInt(List::size).sum()).sum());
-        return claimed.size();
+        return batch.recipients().size();
+    }
+
+    static final long REVOKE_RECHECK_NANOS = 2_000_000_000L;
+
+    /**
+     * Kiểm tra lại revoked_at trong DB ngay trước mỗi lần gửi (cache ≤2 giây theo announcement; đã thu hồi thì giữ
+     * nguyên). Cache lưu [checkedAtNanos, revoked(0/1)].
+     */
+    private boolean isRevokedNow(TransactionTemplate tx, UUID notificationId, Map<UUID, long[]> cache) {
+        long now = System.nanoTime();
+        long[] entry = cache.get(notificationId);
+        if (entry != null && (entry[1] == 1 || now - entry[0] < REVOKE_RECHECK_NANOS)) {
+            return entry[1] == 1;
+        }
+        boolean revoked = Boolean.TRUE.equals(tx.execute(s -> repository.revokedNotificationIds(List.of(notificationId))
+                .contains(notificationId)));
+        cache.put(notificationId, new long[]{now, revoked ? 1 : 0});
+        return revoked;
+    }
+
+    private Batch claimBatch(UUID tenantId, UUID token, LocalDateTime now) {
+        List<UUID> ids = repository.claim(tenantId, token, now, now.plusSeconds(properties.getLeaseSeconds()),
+                properties.getWorkerBatchSize(), properties.isWorkerEnabled());
+        if (ids.isEmpty()) return new Batch(List.of(), Set.of(), Map.of(), Map.of());
+        List<Claimed> recipients = repository.load(ids);
+        Set<UUID> userIds = new LinkedHashSet<>();
+        Set<UUID> announcementIds = new LinkedHashSet<>();
+        Set<UUID> announcementUsers = new LinkedHashSet<>();
+        recipients.forEach(recipient -> {
+            if (recipient.attemptCount() <= recipient.attemptLimit()) userIds.add(recipient.userId());
+            if (recipient.announcement()) {
+                announcementIds.add(recipient.notificationId());
+                announcementUsers.add(recipient.userId());
+            }
+        });
+        Map<UUID, UserPush> plan = planner.plan(tenantId, userIds, announcementUsers, now);
+        Map<String, UUID> contexts = announcementIds.isEmpty() ? Map.of()
+                : repository.singleContextByNotificationUser(announcementIds, announcementUsers);
+        return new Batch(recipients, announcementIds, plan, contexts);
     }
 
     private PushResult send(UUID tenantId, Claimed c, UserPush push, UUID singleContextPersonId) {
         Map<String, String> data = new LinkedHashMap<>();
-        data.put("type", "ANNOUNCEMENT");
         data.put("notificationId", c.notificationId().toString());
         data.put("notificationRecipientId", c.recipientId().toString());
-        data.put("recipientId", c.recipientId().toString());
-        data.put("tenantId", tenantId.toString());
-        data.put("urgent", String.valueOf("URGENT_ANNOUNCEMENT".equals(c.key())));
+        UUID contextPersonId = c.contextPersonId();
+        if (c.announcement()) {
+            data.put("type", "ANNOUNCEMENT");
+            data.put("recipientId", c.recipientId().toString());
+            data.put("tenantId", tenantId.toString());
+            data.put("urgent", String.valueOf("URGENT_ANNOUNCEMENT".equals(c.key())));
+            if (c.remindPending()) data.put("reminder", "true");
+            contextPersonId = singleContextPersonId;
+        }
         data.put("title", c.title());
         data.put("body", c.body());
-        if (singleContextPersonId != null) data.put("contextPersonId", singleContextPersonId.toString());
+        if (contextPersonId != null) data.put("contextPersonId", contextPersonId.toString());
         if (c.payload() != null) data.put("payload", c.payload());
         try {
             return sender.sendAnnouncement(push.tokens(), c.title(), c.body(), data);
@@ -141,8 +201,7 @@ public class AnnouncementDeliveryProcessor {
     }
 
     /** Tổng hợp publish status từ delivery unit. SKIPPED không bị tính là lỗi. */
-    public void refreshPublishStatus(UUID notificationId, LocalDateTime now) {
-        Map<String, Long> counts = repository.statusCounts(notificationId);
+    static void refreshPublishStatus(Notification n, Map<String, Long> counts, LocalDateTime now) {
         long pending = counts.getOrDefault("PENDING", 0L);
         long processing = counts.getOrDefault("PROCESSING", 0L);
         long failed = counts.getOrDefault("FAILED", 0L);
@@ -155,10 +214,10 @@ public class AnnouncementDeliveryProcessor {
         } else {
             status = AnnouncementPublishStatus.COMPLETED;
         }
-        Notification n = notificationRepository.findById(notificationId).orElse(null);
-        if (n == null || n.getPublishStatus() == null) return;
         boolean terminal = status != AnnouncementPublishStatus.QUEUED && status != AnnouncementPublishStatus.PROCESSING;
-        n.setPublishStatus(status);
-        n.setPublishCompletedAt(terminal ? now : null);
+        if (n.getPublishStatus() != status || (terminal && n.getPublishCompletedAt() == null)) {
+            n.setPublishStatus(status);
+            n.setPublishCompletedAt(terminal ? now : null);
+        }
     }
 }

@@ -28,10 +28,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.AbstractPlatformTransactionManager;
-import org.springframework.transaction.support.DefaultTransactionStatus;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.*;
 
@@ -173,29 +169,6 @@ class NotificationSecurityRegressionTest {
     }
 
     @Test
-    void afterCommitExecutorRestoresTenantContextBeforeNewTransactionAndCleansUp() {
-        List<UUID> tenantSeenOnBegin = new ArrayList<>();
-        AbstractPlatformTransactionManager txManager = new AbstractPlatformTransactionManager() {
-            @Override protected Object doGetTransaction() { return new Object(); }
-            @Override protected void doBegin(Object transaction, TransactionDefinition definition) {
-                if (definition.getPropagationBehavior() == TransactionDefinition.PROPAGATION_REQUIRES_NEW) {
-                    tenantSeenOnBegin.add(TenantContext.getTenantIdOrNull());
-                }
-            }
-            @Override protected void doCommit(DefaultTransactionStatus status) {}
-            @Override protected void doRollback(DefaultTransactionStatus status) {}
-        };
-        TransactionAfterCommitExecutor executor = new TransactionAfterCommitExecutor(txManager);
-
-        TenantContext.runWithTenant(tenantA, () ->
-                new TransactionTemplate(txManager).executeWithoutResult(status ->
-                        executor.afterCommit(() -> assertThat(TenantContext.getTenantIdOrNull()).isEqualTo(tenantA))));
-
-        assertThat(tenantSeenOnBegin).containsExactly(tenantA);
-        assertThat(TenantContext.getTenantIdOrNull()).isNull();
-    }
-
-    @Test
     void genericNotificationCommandCannotBypassEligibilityOrTenantIsolation() {
         NotificationRepository notificationRepository = mock(NotificationRepository.class);
         UserPersonRepository userPersonRepository = mock(UserPersonRepository.class);
@@ -207,15 +180,15 @@ class NotificationSecurityRegressionTest {
         NotificationTemplateRenderer renderer = new NotificationTemplateRenderer();
         NotificationRegistry registry = new NotificationRegistry(
                 new YamlNotificationTemplateLoader(new NotificationRecipientEligibilityPolicy(), renderer));
+        ObjectMapper json = new ObjectMapper();
+        var outbox = mock(com.dat.ai_receptionist_web.service.Projection.ProjectionOutboxService.class);
+        org.mockito.Mockito.doAnswer(call -> {
+            notificationService.createIfHasRecipients(json.readValue(call.getArgument(0, String.class),
+                    NotificationDTO.CreateRequest.class));
+            return null;
+        }).when(outbox).enqueueNotification(org.mockito.ArgumentMatchers.anyString());
         NotificationEngine engine = new NotificationEngine(
-                registry, renderer, new NotificationPayloadBuilder(new ObjectMapper()),
-                new TransactionAfterCommitExecutor(new AbstractPlatformTransactionManager() {
-                    @Override protected Object doGetTransaction() { return new Object(); }
-                    @Override protected void doBegin(Object t, TransactionDefinition d) {}
-                    @Override protected void doCommit(DefaultTransactionStatus s) {}
-                    @Override protected void doRollback(DefaultTransactionStatus s) {}
-                }),
-                notificationService);
+                registry, renderer, new NotificationPayloadBuilder(json), outbox, json);
 
         UUID personInB = UUID.randomUUID();
         when(userPersonRepository.findActiveByPersonIdsAndTenantId(Set.of(personInB), tenantA))
@@ -248,7 +221,7 @@ class NotificationSecurityRegressionTest {
 
         UUID reviewerId = UUID.randomUUID();
         User reviewer = User.builder().userId(reviewerId).status(UserStatus.ACTIVE).build();
-        when(userRepository.findUserIdsByPermissionCode(tenantA, "LEAVE_REQUEST_REVIEW"))
+        when(userRepository.findUserIdsByPermissionCodes(tenantA, Set.of("LEAVE_REQUEST_REVIEW")))
                 .thenReturn(List.of(reviewerId));
         when(membershipRepository.findActiveUserIdsInTenant(tenantA, Set.of(reviewerId)))
                 .thenReturn(Set.of(reviewerId));
@@ -291,6 +264,6 @@ class NotificationSecurityRegressionTest {
         return new NotificationService(
                 notificationRepository, userRepository, userPersonRepository, membershipRepository,
                 recipientService, policy, mock(NotificationDeliveryService.class),
-                Mappers.getMapper(NotificationMapper.class), mock(TransactionAfterCommitExecutor.class));
+                Mappers.getMapper(NotificationMapper.class), new com.dat.ai_receptionist_web.config.AnnouncementProperties());
     }
 }

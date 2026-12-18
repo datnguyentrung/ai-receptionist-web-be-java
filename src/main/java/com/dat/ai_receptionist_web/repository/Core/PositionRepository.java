@@ -16,6 +16,9 @@ public interface PositionRepository extends JpaRepository<Position, UUID> {
 
     Optional<Position> findByCodeIgnoreCase(String code);
 
+    @Query("select p from Position p where upper(p.code) in :codes")
+    List<Position> findByUpperCodes(@Param("codes") Collection<String> codes);
+
     @Modifying
     @Query(value = """
             insert into core.position (position_id, tenant_id, code, name, description, active, created_at, updated_at)
@@ -25,6 +28,8 @@ public interface PositionRepository extends JpaRepository<Position, UUID> {
                 description = excluded.description,
                 active = true,
                 updated_at = current_timestamp
+            where (position.name, position.description, position.active)
+                  is distinct from (excluded.name, excluded.description, true)
             """, nativeQuery = true)
     void upsertSystemPosition(
             @Param("positionId") UUID positionId,

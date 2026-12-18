@@ -142,8 +142,10 @@ public class NotificationScheduleCoordinator {
         UUID tenantId = TenantContext.requireTenantId();
         reminderStateRepository.findByTenantIdAndNotificationKeyAndBusinessEntityId(tenantId, key.name(), businessEntityId)
                 .ifPresent(state -> {
-                    state.setStopped(true);
-                    reminderStateRepository.save(state);
+                    if (!state.isStopped()) {
+                        state.setStopped(true);
+                        reminderStateRepository.save(state);
+                    }
                 });
     }
 }

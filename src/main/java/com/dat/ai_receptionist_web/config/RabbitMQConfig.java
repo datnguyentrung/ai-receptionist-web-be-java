@@ -28,6 +28,19 @@ public class RabbitMQConfig {
     public static final String SESSION_ATTENDANCE_COMMAND_ROUTING_KEY = "session-attendance.command";
     public static final String SESSION_ATTENDANCE_COMMAND_DLQ = "session_attendance_command_dlq";
 
+    public static final String NOTIFICATION_WAKE_QUEUE = "notification_push_wake_queue";
+    public static final String NOTIFICATION_WAKE_ROUTING_KEY = "notification.push.wake";
+
+    @Bean
+    Queue notificationWakeQueue() {
+        return QueueBuilder.durable(NOTIFICATION_WAKE_QUEUE).build();
+    }
+
+    @Bean
+    Binding notificationWakeBinding(Queue notificationWakeQueue, TopicExchange exchange) {
+        return BindingBuilder.bind(notificationWakeQueue).to(exchange).with(NOTIFICATION_WAKE_ROUTING_KEY);
+    }
+
     @Bean
     TopicExchange exchange() {
         return new TopicExchange(EXCHANGE_NAME, true, false);

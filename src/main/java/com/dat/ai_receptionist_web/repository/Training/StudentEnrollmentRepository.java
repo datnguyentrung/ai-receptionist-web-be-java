@@ -315,5 +315,17 @@ public interface StudentEnrollmentRepository extends JpaRepository<StudentEnroll
             @Param("dependents") boolean dependents,
             @Param("assignedCourses") boolean assignedCourses);
 
+    @Query("""
+            select e from StudentEnrollment e
+            left join fetch e.studentPerson
+            left join fetch e.coursePurchase p
+            left join fetch p.trainingPlan plan
+            left join fetch plan.course
+            where e.tenantId = :tenantId and e.endDate between :start and :end
+              and e.status = com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus.ACTIVE
+            """)
+    List<StudentEnrollment> findRenewalCandidates(@Param("tenantId") UUID tenantId, @Param("start") LocalDate start,
+                                                   @Param("end") LocalDate end);
+
     List<StudentEnrollment> findByTenantIdAndStatus(UUID tenantId, com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus status);
 }

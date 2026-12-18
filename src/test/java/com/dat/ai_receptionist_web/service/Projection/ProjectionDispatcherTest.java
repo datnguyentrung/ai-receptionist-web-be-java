@@ -24,7 +24,7 @@ class ProjectionDispatcherTest {
                 processed.set(true);
             }
         };
-        ProjectionDispatcher dispatcher = new ProjectionDispatcher(List.of(handler));
+        ProjectionDispatcher dispatcher = new ProjectionDispatcher(List.of(handler), org.mockito.Mockito.mock(com.dat.ai_receptionist_web.service.Notification.NotificationService.class), new com.fasterxml.jackson.databind.ObjectMapper());
 
         dispatcher.process(new ProjectionJob(
                 1L, java.util.UUID.randomUUID(), ProjectionType.LEADERBOARD_CONDUCT, "key", "student",

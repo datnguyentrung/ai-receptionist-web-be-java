@@ -45,13 +45,13 @@ public class SparringRoomRegistry {
      * và lặp lại sau mỗi 1 giây.</p>
      */
     public SparringRoomRegistry() {
-        // Mỗi giây kiểm tra các room đang chạy để giảm thời gian còn lại của trận.
-        ticker.scheduleAtFixedRate(
-                this::tickAll,
-                1,
-                1,
-                TimeUnit.SECONDS
-        );
+        this(1000);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public SparringRoomRegistry(@org.springframework.beans.factory.annotation.Value(
+            "${app.background.sparring-room-tick-ms:1000}") long tickMs) {
+        ticker.scheduleAtFixedRate(this::tickAll, tickMs, tickMs, TimeUnit.MILLISECONDS);
     }
 
     /**

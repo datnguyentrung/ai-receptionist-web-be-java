@@ -35,6 +35,7 @@ build/
 .env
 .env_comment
 *.md
+!docs/background-worker-audit.md
 
 .agents**
 .claude**

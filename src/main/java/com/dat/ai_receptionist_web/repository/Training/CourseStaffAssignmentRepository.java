@@ -16,6 +16,13 @@ import java.util.UUID;
 
 public interface CourseStaffAssignmentRepository extends JpaRepository<CourseStaffAssignment, UUID> {
     List<CourseStaffAssignment> findByCourseSchedule_CourseScheduleId(UUID id);
+
+    @Query("""
+            select a from CourseStaffAssignment a left join fetch a.staffPerson
+            where a.courseSchedule.courseScheduleId in :scheduleIds
+              and a.assignmentStatus = com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ACTIVE
+            """)
+    List<CourseStaffAssignment> findActiveForReminderSchedules(@Param("scheduleIds") Collection<UUID> scheduleIds);
     boolean existsByCourseSchedule_CourseScheduleId(UUID courseScheduleId);
 
     @Query("""

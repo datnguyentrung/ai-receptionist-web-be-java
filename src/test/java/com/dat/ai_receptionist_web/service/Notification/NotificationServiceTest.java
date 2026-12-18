@@ -42,7 +42,7 @@ class NotificationServiceTest {
         UserPersonRepository userPersonRepository = mock(UserPersonRepository.class);
         TenantMembershipRepository tenantMembershipRepository = mock(TenantMembershipRepository.class);
         NotificationRecipientService recipientService = mock(NotificationRecipientService.class);
-        TransactionAfterCommitExecutor afterCommitExecutor = mock(TransactionAfterCommitExecutor.class);
+        NotificationDeliveryService deliveryService = mock(NotificationDeliveryService.class);
 
         NotificationService service = new NotificationService(
                 notificationRepository,
@@ -51,9 +51,9 @@ class NotificationServiceTest {
                 tenantMembershipRepository,
                 recipientService,
                 mock(NotificationRecipientEligibilityPolicy.class),
-                mock(NotificationDeliveryService.class),
+                deliveryService,
                 Mappers.getMapper(NotificationMapper.class),
-                afterCommitExecutor);
+                new com.dat.ai_receptionist_web.config.AnnouncementProperties());
 
         UUID userId = UUID.randomUUID();
         User user = User.builder().userId(userId).build();
@@ -79,7 +79,7 @@ class NotificationServiceTest {
         NotificationRecipient recipient = captor.getValue().iterator().next();
         assertThat(recipient.getRecipientUser().getUserId()).isEqualTo(userId);
         assertThat(recipient.getContextPerson()).isNull();
-        verify(afterCommitExecutor).afterCommit(any(Runnable.class));
+        verify(deliveryService).signalAfterCommit();
     }
 
     @Test
@@ -98,11 +98,19 @@ class NotificationServiceTest {
                 mock(NotificationRecipientEligibilityPolicy.class),
                 mock(NotificationDeliveryService.class),
                 Mappers.getMapper(NotificationMapper.class),
-                mock(TransactionAfterCommitExecutor.class));
+                new com.dat.ai_receptionist_web.config.AnnouncementProperties());
+
+        // HTTP create theo role chỉ được phép với quyền gửi toàn tenant (review bảo mật H1).
+        var resolver = mock(com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver.class);
+        when(resolver.current()).thenReturn(new com.dat.ai_receptionist_web.service.Security.access.AccessContext(
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                com.dat.ai_receptionist_web.enums.Security.RelationshipType.OWNER, Set.of(),
+                Set.of(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition.ANNOUNCEMENT_SEND_TENANT.getCode())));
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "accessContextResolver", resolver);
 
         UUID userId = UUID.randomUUID();
         User user = User.builder().userId(userId).build();
-        when(userRepository.findUserIdsByRoleCode(any(), eq("SYSTEM_ADMIN"))).thenReturn(List.of(userId));
+        when(userRepository.findUserIdsByRoleCodes(any(), eq(Set.of("SYSTEM_ADMIN")))).thenReturn(List.of(userId));
         when(tenantMembershipRepository.findActiveUserIdsInTenant(any(), eq(Set.of(userId))))
                 .thenReturn(Set.of(userId));
         when(userRepository.findAllById(Set.of(userId))).thenReturn(List.of(user));
@@ -134,7 +142,7 @@ class NotificationServiceTest {
                 eligibilityPolicy,
                 mock(NotificationDeliveryService.class),
                 mock(NotificationMapper.class),
-                mock(TransactionAfterCommitExecutor.class));
+                new com.dat.ai_receptionist_web.config.AnnouncementProperties());
 
         UUID personId = UUID.randomUUID();
         UserPerson candidate = UserPerson.builder()
@@ -178,7 +186,7 @@ class NotificationServiceTest {
                 new NotificationRecipientEligibilityPolicy(),
                 mock(NotificationDeliveryService.class),
                 mock(NotificationMapper.class),
-                mock(TransactionAfterCommitExecutor.class));
+                new com.dat.ai_receptionist_web.config.AnnouncementProperties());
 
         when(userPersonRepository.findActiveByPersonIdsAndTenantId(anySet(), any())).thenReturn(List.of(UserPerson.builder()
                 .user(User.builder().userId(UUID.randomUUID()).build())
@@ -201,7 +209,7 @@ class NotificationServiceTest {
         UserRepository userRepository = mock(UserRepository.class);
         UserPersonRepository userPersonRepository = mock(UserPersonRepository.class);
         NotificationRecipientService recipientService = mock(NotificationRecipientService.class);
-        TransactionAfterCommitExecutor afterCommitExecutor = mock(TransactionAfterCommitExecutor.class);
+        NotificationDeliveryService deliveryService = mock(NotificationDeliveryService.class);
 
         NotificationService service = new NotificationService(
                 notificationRepository,
@@ -210,9 +218,9 @@ class NotificationServiceTest {
                 mock(TenantMembershipRepository.class),
                 recipientService,
                 new NotificationRecipientEligibilityPolicy(),
-                mock(NotificationDeliveryService.class),
+                deliveryService,
                 Mappers.getMapper(NotificationMapper.class),
-                afterCommitExecutor);
+                new com.dat.ai_receptionist_web.config.AnnouncementProperties());
 
         UUID personId = UUID.randomUUID();
         UUID guardianUserId = UUID.randomUUID();
@@ -252,7 +260,7 @@ class NotificationServiceTest {
         assertThat(response.recipientCount()).isEqualTo(1);
         verify(recipientService).createRecipient(any(), eq(guardianUser), eq(person), eq(TargetSource.PERSON), eq(guardianCandidate), eq(ALLOW));
         verify(recipientService, never()).createRecipient(any(), eq(managerUser), any(), any(), any(), any());
-        verify(afterCommitExecutor).afterCommit(any(Runnable.class));
+        verify(deliveryService).signalAfterCommit();
     }
 
     @Test
@@ -269,7 +277,7 @@ class NotificationServiceTest {
                 new NotificationRecipientEligibilityPolicy(),
                 mock(NotificationDeliveryService.class),
                 Mappers.getMapper(NotificationMapper.class),
-                mock(TransactionAfterCommitExecutor.class));
+                new com.dat.ai_receptionist_web.config.AnnouncementProperties());
 
         UUID personId = UUID.randomUUID();
         when(userPersonRepository.findActiveByPersonIdsAndTenantId(eq(Set.of(personId)), any())).thenReturn(List.of());

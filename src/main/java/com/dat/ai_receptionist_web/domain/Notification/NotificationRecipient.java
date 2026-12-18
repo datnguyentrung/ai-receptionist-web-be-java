@@ -123,6 +123,11 @@ public class NotificationRecipient extends TenantScopedEntity {
     @Column(name = "push_accepted_at")
     private LocalDateTime pushAcceptedAt;
 
+    /** true ⇒ dòng được xếp lại hàng đợi để NHẮC người chưa đọc; worker kiểm tra lại "còn chưa đọc" trước khi gửi. */
+    @Column(name = "remind_pending", nullable = false)
+    @Builder.Default
+    private boolean remindPending = false;
+
     /**
      * Thời điểm bản ghi được tạo.
      */

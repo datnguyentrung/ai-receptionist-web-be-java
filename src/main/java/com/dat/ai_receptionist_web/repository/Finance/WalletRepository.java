@@ -23,6 +23,8 @@ public interface WalletRepository extends JpaRepository<Wallet, UUID> {
 
     Optional<Wallet> findByPerson_PersonId(UUID personId);
 
+    List<Wallet> findByPerson_PersonIdIn(java.util.Collection<UUID> personIds);
+
     @EntityGraph(attributePaths = "person")
     Page<Wallet> findByPerson_PersonId(UUID personId, Pageable pageable);
 

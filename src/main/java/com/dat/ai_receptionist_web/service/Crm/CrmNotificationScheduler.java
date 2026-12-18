@@ -32,7 +32,7 @@ public class CrmNotificationScheduler {
     private final LeadRepository leadRepository;
     private final TrialRegistrationRepository trialRepository;
 
-    @Scheduled(cron = "0 */5 * * * *", zone = "Asia/Ho_Chi_Minh")
+    @Scheduled(cron = "${app.background.crm-reminders-cron:0 */5 * * * *}", zone = "Asia/Ho_Chi_Minh")
     public void runCrmReminders() {
         tenantJobRunner.runForAllActiveTenants("crm-notification-5m", this::processTenant);
     }

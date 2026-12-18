@@ -14,7 +14,16 @@ import java.util.UUID;
 public class TenantPathCacheService {
     public static final String CACHE_NAME = "tenantByPath";
 
+    public static final String ACTIVE_TENANT_CACHE = "activeJobTenants";
+    public static final String ACTIVE_TENANT_KEY = "ids";
+
     private final TenantRepository tenantRepository;
+
+    @Cacheable(cacheNames = ACTIVE_TENANT_CACHE, key = "'ids'")
+    @Transactional(readOnly = true)
+    public java.util.List<UUID> findActiveTenantIds() {
+        return new java.util.ArrayList<>(tenantRepository.findIdsByStatus(TenantStatus.ACTIVE));
+    }
 
     @Cacheable(
             cacheNames = CACHE_NAME,

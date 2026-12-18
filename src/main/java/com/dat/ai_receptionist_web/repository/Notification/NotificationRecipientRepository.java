@@ -26,22 +26,25 @@ public interface NotificationRecipientRepository extends JpaRepository<Notificat
             join fetch nr.notification
             join fetch nr.recipientUser
             left join fetch nr.contextPerson
+            where nr.notification.publishStatus is null and nr.notification.audienceSpec is null
+              and (nr.notification.notificationKey is null
+                   or nr.notification.notificationKey not in ('MANUAL_ANNOUNCEMENT', 'URGENT_ANNOUNCEMENT'))
             """,
             countQuery = """
                     select count(nr)
                     from NotificationRecipient nr
+                    where nr.notification.publishStatus is null and nr.notification.audienceSpec is null
+                      and (nr.notification.notificationKey is null
+                           or nr.notification.notificationKey not in ('MANUAL_ANNOUNCEMENT', 'URGENT_ANNOUNCEMENT'))
                     """)
     Page<NotificationRecipient> findAllDetailed(Pageable pageable);
-
-    @EntityGraph(attributePaths = {"notification", "recipientUser", "contextPerson"})
-    @Query("select nr from NotificationRecipient nr where nr.notification.notificationId = :id")
-    List<NotificationRecipient> findDeliveryRows(@Param("id") UUID notificationId);
 
     @EntityGraph(attributePaths = {"notification", "recipientUser", "contextPerson"})
     @Query("""
             select nr
             from NotificationRecipient nr
             where nr.recipientUser.userId = :userId
+              and nr.notification.revokedAt is null
               and (
                 (:activePersonId is null and nr.contextPerson is null)
                 or
@@ -89,6 +92,7 @@ public interface NotificationRecipientRepository extends JpaRepository<Notificat
             from NotificationRecipient nr
             where nr.recipientUser.userId = :userId
               and nr.read = false
+              and nr.notification.revokedAt is null
               and (
                 (:activePersonId is null and nr.contextPerson is null)
                 or
@@ -126,6 +130,8 @@ public interface NotificationRecipientRepository extends JpaRepository<Notificat
                 nr.readAt = :readAt
             where nr.recipientUser.userId = :userId
               and nr.read = false
+              and not exists (select 1 from Notification rn
+                              where rn.notificationId = nr.notification.notificationId and rn.revokedAt is not null)
               and (
                 (:activePersonId is null and nr.contextPerson is null)
                 or

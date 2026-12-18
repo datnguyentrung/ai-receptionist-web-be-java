@@ -1,6 +1,7 @@
 package com.dat.ai_receptionist_web.service.Core;
 
 import com.dat.ai_receptionist_web.repository.Core.PositionRepository;
+import com.dat.ai_receptionist_web.domain.Core.Position;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
@@ -69,10 +70,17 @@ public class SystemPositionSynchronizer implements ApplicationRunner {
 
     int syncSystemPositions() {
         UUID tenantId = com.dat.ai_receptionist_web.context.TenantContext.requireTenantId();
+        List<Position> positions = positionRepository.findByUpperCodes(
+                SYSTEM_POSITIONS.stream().map(SystemPositionSpec::code).toList());
         int createdCount = 0;
         for (SystemPositionSpec spec : SYSTEM_POSITIONS) {
-            if (positionRepository.findByCodeIgnoreCase(spec.code()).isEmpty()) {
+            if (positions.stream().noneMatch(p -> spec.code().equalsIgnoreCase(p.getCode()))) {
                 createdCount++;
+            }
+            if (positions.stream().anyMatch(p -> spec.code().equals(p.getCode())
+                    && spec.name().equals(p.getName()) && Objects.equals(spec.description(), p.getDescription())
+                    && p.isActive())) {
+                continue;
             }
             // Fixed legacy ids are only meaningful for the default tenant; other tenants get fresh ids\r
             // (position_id is globally unique and RLS hides other tenants' rows from the SQL guard).

@@ -30,25 +30,25 @@ public class ClassSessionScheduler implements ApplicationRunner {
         });
     }
 
-    @Scheduled(cron = "0 0 2 * * *", zone = "Asia/Ho_Chi_Minh")
+    @Scheduled(cron = "${app.background.training-horizon-cron:0 0 2 * * *}", zone = "Asia/Ho_Chi_Minh")
     public void maintainGenerationHorizon() {
         tenantJobRunner.runForAllActiveTenants("maintain-generation-horizon",
                 tenantId -> planningService.maintainGenerationHorizon());
     }
 
-    @Scheduled(cron = "0 */5 * * * *", zone = "Asia/Ho_Chi_Minh")
+    @Scheduled(cron = "${app.background.training-session-activate-cron:0 */5 * * * *}", zone = "Asia/Ho_Chi_Minh")
     public void activateSessions() {
         tenantJobRunner.runForAllActiveTenants("activate-sessions",
                 tenantId -> lifecycleService.activateSessions());
     }
 
-    @Scheduled(cron = "40 */10 * * * *", zone = "Asia/Ho_Chi_Minh")
+    @Scheduled(cron = "${app.background.training-session-close-cron:40 */10 * * * *}", zone = "Asia/Ho_Chi_Minh")
     public void closeAttendance() {
         tenantJobRunner.runForAllActiveTenants("close-due-sessions",
                 tenantId -> lifecycleService.closeDueSessions());
     }
 
-    @Scheduled(cron = "20 */10 * * * *", zone = "Asia/Ho_Chi_Minh")
+    @Scheduled(cron = "${app.background.training-session-complete-cron:20 */10 * * * *}", zone = "Asia/Ho_Chi_Minh")
     public void completeSessions() {
         tenantJobRunner.runForAllActiveTenants("complete-sessions",
                 tenantId -> lifecycleService.completeSessions());

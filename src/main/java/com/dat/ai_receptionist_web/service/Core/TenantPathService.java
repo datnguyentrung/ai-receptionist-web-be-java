@@ -110,6 +110,13 @@ public class TenantPathService {
             } catch (RuntimeException ex) {
                 log.warn("Failed to sync tenantByPath cache for oldPath={}, newPath={}: {}",
                         oldPath, newPath, ex.getMessage());
+            } finally {
+                try {
+                    Cache activeTenants = cacheManager.getCache(TenantPathCacheService.ACTIVE_TENANT_CACHE);
+                    if (activeTenants != null) activeTenants.evict(TenantPathCacheService.ACTIVE_TENANT_KEY);
+                } catch (RuntimeException ex) {
+                    log.warn("Failed to evict active job tenants", ex);
+                }
             }
         };
 

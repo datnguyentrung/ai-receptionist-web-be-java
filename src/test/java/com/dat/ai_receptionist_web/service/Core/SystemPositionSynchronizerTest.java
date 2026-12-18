@@ -4,7 +4,8 @@ import com.dat.ai_receptionist_web.domain.Core.Position;
 import com.dat.ai_receptionist_web.repository.Core.PositionRepository;
 import org.junit.jupiter.api.Test;
 
-import java.util.Optional;
+import java.util.List;
+import static org.mockito.ArgumentMatchers.anyCollection;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -18,9 +19,7 @@ class SystemPositionSynchronizerTest {
 
     @Test
     void createsSystemPositionsWhenMissing() {
-        when(positionRepository.findByCodeIgnoreCase("STUDENT")).thenReturn(Optional.empty());
-        when(positionRepository.findByCodeIgnoreCase("SYSTEM_ADMIN")).thenReturn(Optional.empty());
-        when(positionRepository.findByCodeIgnoreCase("SUPER_ADMIN")).thenReturn(Optional.empty());
+        when(positionRepository.findByUpperCodes(anyCollection())).thenReturn(List.of());
 
         int createdCount = synchronizer.syncSystemPositions();
 
@@ -47,12 +46,10 @@ class SystemPositionSynchronizerTest {
 
     @Test
     void upsertsExistingSystemPositions() {
-        when(positionRepository.findByCodeIgnoreCase("STUDENT"))
-                .thenReturn(Optional.of(mock(Position.class)));
-        when(positionRepository.findByCodeIgnoreCase("SYSTEM_ADMIN"))
-                .thenReturn(Optional.of(mock(Position.class)));
-        when(positionRepository.findByCodeIgnoreCase("SUPER_ADMIN"))
-                .thenReturn(Optional.of(mock(Position.class)));
+        when(positionRepository.findByUpperCodes(anyCollection())).thenReturn(List.of(
+                Position.builder().code("STUDENT").build(),
+                Position.builder().code("SYSTEM_ADMIN").build(),
+                Position.builder().code("SUPER_ADMIN").build()));
 
         int createdCount = synchronizer.syncSystemPositions();
 

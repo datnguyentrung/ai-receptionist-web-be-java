@@ -178,8 +178,9 @@ class NotificationSchedulersAndProducersTest {
                 .build();
 
         when(enrollRepo.findByTenantIdAndStatus(TENANT_ID, StudentEnrollmentStatus.PENDING_START)).thenReturn(List.of());
-        when(enrollRepo.findByTenantIdAndStatus(TENANT_ID, StudentEnrollmentStatus.ACTIVE)).thenReturn(List.of(activeEnrollment));
-        when(walletRepo.findByPerson_PersonId(personId)).thenReturn(Optional.of(wallet));
+        when(enrollRepo.findRenewalCandidates(TENANT_ID, LocalDate.of(2026, 6, 15), LocalDate.of(2026, 6, 22)))
+                .thenReturn(List.of(activeEnrollment));
+        when(walletRepo.findByPerson_PersonIdIn(Set.of(personId))).thenReturn(List.of(wallet));
 
         doAnswer(inv -> {
             ((java.util.function.Consumer<UUID>) inv.getArgument(1)).accept(TENANT_ID);
@@ -291,7 +292,11 @@ class NotificationSchedulersAndProducersTest {
                 .capacity(20)
                 .build();
         when(courseRepo.findAllByTenantIdAndStatus(TENANT_ID, CourseStatus.ACTIVE)).thenReturn(List.of(fullCourse));
-        when(enrollRepo.countCurrentStudentsByCourseId(fullCourse.getCourseId(), LocalDate.of(2026, 6, 15))).thenReturn(19L);
+        var occupancy = mock(StudentEnrollmentRepository.CourseStudentCount.class);
+        when(occupancy.getCourseId()).thenReturn(fullCourse.getCourseId());
+        when(occupancy.getStudentCount()).thenReturn(19L);
+        when(enrollRepo.countCurrentStudentsByCourseIds(List.of(fullCourse.getCourseId()), LocalDate.of(2026, 6, 15)))
+                .thenReturn(List.of(occupancy));
 
         Person birthdayStudent = Person.builder()
                 .personId(UUID.randomUUID())

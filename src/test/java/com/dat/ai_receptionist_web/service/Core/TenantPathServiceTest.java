@@ -101,6 +101,8 @@ class TenantPathServiceTest {
         when(tenantRepository.existsByPathAndTenantIdNot("new-path", tenantId)).thenReturn(false);
         when(tenantRepository.save(any(Tenant.class))).thenAnswer(inv -> inv.getArgument(0));
         when(cacheManager.getCache(TenantPathCacheService.CACHE_NAME)).thenReturn(cache);
+        Cache activeTenants = org.mockito.Mockito.mock(Cache.class);
+        when(cacheManager.getCache(TenantPathCacheService.ACTIVE_TENANT_CACHE)).thenReturn(activeTenants);
 
         var updated = service.updateTenantPath(tenantId, " New-Path ");
 
@@ -108,5 +110,6 @@ class TenantPathServiceTest {
         verify(cache).evict("old-path");
         verify(cache).evict("new-path");
         verify(cache).put("new-path", updated);
+        verify(activeTenants).evict(TenantPathCacheService.ACTIVE_TENANT_KEY);
     }
 }

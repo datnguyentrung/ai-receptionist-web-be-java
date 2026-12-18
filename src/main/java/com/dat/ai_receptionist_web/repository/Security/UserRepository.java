@@ -100,9 +100,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             SELECT DISTINCT ur.user_id
             FROM security.user_role ur
             WHERE ur.tenant_id = :tenantId
-              AND ur.role_id = :roleCode
+              AND ur.role_id IN (:roleCodes)
             """, nativeQuery = true)
-    List<UUID> findUserIdsByRoleCode(@Param("tenantId") UUID tenantId, @Param("roleCode") String roleCode);
+    List<UUID> findUserIdsByRoleCodes(@Param("tenantId") UUID tenantId, @Param("roleCodes") Set<String> roleCodes);
+
+    default List<UUID> findUserIdsByRoleCode(UUID tenantId, String roleCode) {
+        return roleCode == null ? List.of() : findUserIdsByRoleCodes(tenantId, Set.of(roleCode));
+    }
 
     @Query(value = """
             SELECT DISTINCT ur.user_id
@@ -113,9 +117,14 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             JOIN security.permission p
               ON p.permission_id = rp.permission_id
             WHERE ur.tenant_id = :tenantId
-              AND p.code = :permissionCode
+              AND p.code IN (:permissionCodes)
             """, nativeQuery = true)
-    List<UUID> findUserIdsByPermissionCode(@Param("tenantId") UUID tenantId, @Param("permissionCode") String permissionCode);
+    List<UUID> findUserIdsByPermissionCodes(@Param("tenantId") UUID tenantId,
+                                           @Param("permissionCodes") Set<String> permissionCodes);
+
+    default List<UUID> findUserIdsByPermissionCode(UUID tenantId, String permissionCode) {
+        return permissionCode == null ? List.of() : findUserIdsByPermissionCodes(tenantId, Set.of(permissionCode));
+    }
 
     interface AuthorizationRow {
         UUID getUserId();

@@ -28,10 +28,31 @@ public class ManualAnnouncementController {
 
     private final AnnouncementService announcementService;
 
+    /**
+     * Quyền chung và (tùy chọn) quyền trên MỘT target. Cả hai tham số đều tùy chọn; TENANT không cần id.
+     * Gating UI chỉ dựa vào endpoint này + permission code, không dựa vào role.
+     */
     @GetMapping("/capabilities")
     @PreAuthorize("isAuthenticated()")
-    public AnnouncementDTO.Capabilities capabilities() {
-        return announcementService.capabilities();
+    public AnnouncementDTO.Capabilities capabilities(
+            @RequestParam(required = false) AnnouncementTargetType targetType,
+            @RequestParam(required = false) String targetId) {
+        return announcementService.capabilities(targetType, targetId);
+    }
+
+    /** Dry-run hàng loạt: kiểm tra quyền gửi tới nhiều target mà không tạo gì (always 200; lỗi nằm trong body). */
+    @PostMapping("/targets/validate")
+    @PreAuthorize(CAN_SEND)
+    public AnnouncementDTO.ValidateTargetsResponse validateTargets(
+            @Valid @RequestBody AnnouncementDTO.ValidateTargetsRequest request) {
+        return announcementService.validateTargets(request);
+    }
+
+    /** Tra cứu send theo clientRequestId của chính người gửi (phục hồi khi mất response). 404 nếu không có. */
+    @GetMapping("/requests/{clientRequestId}")
+    @PreAuthorize(CAN_SEND)
+    public AnnouncementDTO.RequestStatusResponse requestStatus(@PathVariable UUID clientRequestId) {
+        return announcementService.requestStatus(clientRequestId);
     }
 
     @GetMapping("/targets")
@@ -65,7 +86,7 @@ public class ManualAnnouncementController {
     @PreAuthorize(CAN_READ)
     public PageResponse<AnnouncementDTO.HistoryItem> history(
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String targetType,
+            @RequestParam(required = false) AnnouncementTargetType targetType,
             @RequestParam(required = false) String targetId,
             @RequestParam(required = false) UUID senderUserId,
             @RequestParam(required = false) AnnouncementPublishStatus status,
@@ -102,5 +123,19 @@ public class ManualAnnouncementController {
     @PreAuthorize("hasAuthority('ANNOUNCEMENT_RETRY')")
     public AnnouncementDTO.RetryResponse retry(@PathVariable UUID announcementId) {
         return announcementService.retry(announcementId);
+    }
+
+    @PostMapping("/{announcementId}/remind-unread")
+    @PreAuthorize("hasAuthority('ANNOUNCEMENT_REMIND')")
+    public AnnouncementDTO.RemindResponse remindUnread(@PathVariable UUID announcementId,
+                                                       @Valid @RequestBody AnnouncementDTO.RemindRequest request) {
+        return announcementService.remindUnread(announcementId, request);
+    }
+
+    @PostMapping("/{announcementId}/revoke")
+    @PreAuthorize("hasAuthority('ANNOUNCEMENT_REVOKE')")
+    public AnnouncementDTO.RevokeResponse revoke(@PathVariable UUID announcementId,
+                                                 @Valid @RequestBody AnnouncementDTO.RevokeRequest request) {
+        return announcementService.revoke(announcementId, request);
     }
 }

@@ -71,7 +71,11 @@ public class NotificationRecipientService {
      */
     @Transactional(readOnly = true)
     public NotificationRecipientDTO.Response get(UUID id) {
-        return mapper.toResponse(find(id));
+        NotificationRecipient entity = find(id);
+        if (LegacyAnnouncementGuard.isAnnouncement(entity.getNotification())) {
+            throw new ApiException(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_FOUND);
+        }
+        return mapper.toResponse(entity);
     }
 
     /**
@@ -87,6 +91,7 @@ public class NotificationRecipientService {
         if (notification.getTenantId() != null && !tenantId.equals(notification.getTenantId())) {
             throw new ApiException(NotificationErrorCode.NOTIFICATION_NOT_FOUND);
         }
+        LegacyAnnouncementGuard.rejectMutation(notification);
         User recipientUser = userRepository.findById(request.recipientUserId())
                 .orElseThrow(() -> new ApiException(SecurityErrorCode.USER_NOT_FOUND));
         if (recipientUser.getStatus() != UserStatus.ACTIVE
@@ -127,6 +132,7 @@ public class NotificationRecipientService {
     @Transactional
     public NotificationRecipientDTO.Response update(UUID id, NotificationRecipientDTO.UpdateRequest request) {
         var entity = find(id);
+        LegacyAnnouncementGuard.rejectMutation(entity.getNotification());
         mapper.updateEntity(request, entity);
         applyReadTransition(entity, request.read());
         validateLifecycle(entity);
@@ -154,9 +160,14 @@ public class NotificationRecipientService {
     @Transactional(readOnly = true)
     public NotificationRecipientDTO.MineResponse getMine(UUID id) {
         AccessContext context = currentAccessContextResolver.current();
-        return mapper.toMineResponse(repository
+        NotificationRecipient recipient = repository
                 .findMineById(id, context.userId(), context.activePersonId())
-                .orElseThrow(() -> new ApiException(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_FOUND)));
+                .orElseThrow(() -> new ApiException(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_FOUND));
+        if (recipient.getNotification() != null && recipient.getNotification().getRevokedAt() != null) {
+            // Danh sách ẩn dòng bị thu hồi; mở trực tiếp (deep link/push cũ) ⇒ 410 ANNOUNCEMENT_REVOKED, không trả nội dung.
+            throw new ApiException(com.dat.ai_receptionist_web.error.code.AnnouncementErrorCode.ANNOUNCEMENT_REVOKED);
+        }
+        return mapper.toMineResponse(recipient);
     }
 
     @Transactional(readOnly = true)
@@ -168,9 +179,13 @@ public class NotificationRecipientService {
     @Transactional
     public NotificationRecipientDTO.UnreadCountResponse markRead(UUID id) {
         AccessContext context = currentAccessContextResolver.current();
-        repository.markRead(id, context.userId(), context.activePersonId(), LocalDateTime.now());
-        repository.findMineById(id, context.userId(), context.activePersonId())
+        NotificationRecipient mine = repository.findMineById(id, context.userId(), context.activePersonId())
                 .orElseThrow(() -> new ApiException(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_FOUND));
+        if (mine.getNotification() != null && mine.getNotification().getRevokedAt() != null) {
+            // Dòng đã thu hồi không đổi được trạng thái đọc (không làm lệch thống kê sau thu hồi).
+            throw new ApiException(com.dat.ai_receptionist_web.error.code.AnnouncementErrorCode.ANNOUNCEMENT_REVOKED);
+        }
+        repository.markRead(id, context.userId(), context.activePersonId(), LocalDateTime.now());
         return mapper.toUnreadCountResponse(repository.countUnreadMine(context.userId(), context.activePersonId()));
     }
 
@@ -210,6 +225,7 @@ public class NotificationRecipientService {
     @Transactional
     public void delete(UUID id) {
         var entity = find(id);
+        LegacyAnnouncementGuard.rejectMutation(entity.getNotification());
         entity.setNotificationRecipientStatus(NotificationRecipientStatus.ARCHIVED);
     }
 

@@ -22,7 +22,7 @@ public class GameMissionScheduler {
     private final GamePlayerRepository playerRepository;
     private final GameMissionAssignmentService assignmentService;
 
-    @Scheduled(cron = "0 5 0 * * *", zone = "Asia/Ho_Chi_Minh")
+    @Scheduled(cron = "${app.background.game-missions-cron:0 5 0 * * *}", zone = "Asia/Ho_Chi_Minh")
     public void preGenerateDailyMissions() {
         LocalDate today = LocalDate.now(GameMissionSupport.VN_ZONE);
         List<GamePlayer> players = playerRepository.findAll();

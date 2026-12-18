@@ -23,6 +23,9 @@ public interface NotificationRecipientMapper {
     @Mapping(target = "referenceType", source = "notification.referenceType")
     @Mapping(target = "referenceId", source = "notification.referenceId")
     @Mapping(target = "payload", source = "notification.payload")
+    @Mapping(target = "urgent", expression = "java(entity.getNotification() != null "
+            + "&& \"URGENT_ANNOUNCEMENT\".equals(entity.getNotification().getNotificationKey()))")
+    @Mapping(target = "revoked", constant = "false")
     NotificationRecipientDTO.MineResponse toMineResponse(NotificationRecipient entity);
 
     default NotificationRecipientDTO.UnreadCountResponse toUnreadCountResponse(long unreadCount) {

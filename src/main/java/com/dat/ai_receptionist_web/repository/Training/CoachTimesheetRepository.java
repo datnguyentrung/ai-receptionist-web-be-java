@@ -8,12 +8,15 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface CoachTimesheetRepository extends JpaRepository<CoachTimesheet, UUID> {
     Optional<CoachTimesheet> findByClassSession_ClassSessionIdAndCourseStaffAssignment_CourseStaffAssignmentId(
             UUID classSessionId, UUID courseStaffAssignmentId);
+
+    List<CoachTimesheet> findByClassSession_ClassSessionIdIn(java.util.Collection<UUID> sessionIds);
 
     @Query("""
         select t

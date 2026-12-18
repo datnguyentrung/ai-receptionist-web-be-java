@@ -33,11 +33,11 @@ class NotificationCatalogAndPolicyMatrixTest {
     }
 
     @Test
-    void all82KeysAnd137Templates_renderValidUtf8AndBuildValidPayload() {
+    void all82KeysAnd138Templates_renderValidUtf8AndBuildValidPayload() {
         List<NotificationTemplate> templates = loader.loadDefaultTemplates();
         NotificationRegistry registry = new NotificationRegistry(templates);
 
-        assertThat(templates).hasSize(137);
+        assertThat(templates).hasSize(138);
         assertThat(NotificationType.values()).hasSize(14);
         for (NotificationEventCode code : NotificationEventCode.values()) {
             assertThat(templates.stream().anyMatch(t -> t.eventCode().equals(code.name()))).isTrue();

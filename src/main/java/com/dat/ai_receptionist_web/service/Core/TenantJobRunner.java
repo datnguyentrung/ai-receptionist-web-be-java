@@ -1,14 +1,10 @@
 package com.dat.ai_receptionist_web.service.Core;
 
 import com.dat.ai_receptionist_web.context.TenantContext;
-import com.dat.ai_receptionist_web.domain.Core.Tenant;
-import com.dat.ai_receptionist_web.enums.Core.TenantStatus;
-import com.dat.ai_receptionist_web.repository.Core.TenantRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -19,17 +15,14 @@ import java.util.function.Consumer;
 @RequiredArgsConstructor
 @Slf4j
 public class TenantJobRunner {
-    private final TenantRepository tenantRepository;
+    private final TenantPathCacheService tenantCache;
 
     public void runForAllActiveTenants(String jobName, Consumer<UUID> task) {
-        List<Tenant> tenants = tenantRepository.findAllByStatusOrderByNameAsc(TenantStatus.ACTIVE);
-        for (Tenant tenant : tenants) {
-            UUID tenantId = tenant.getTenantId();
+        for (UUID tenantId : tenantCache.findActiveTenantIds()) {
             try {
                 TenantContext.runWithTenant(tenantId, () -> task.accept(tenantId));
             } catch (RuntimeException exception) {
-                log.error("Tenant job failed job={} tenantId={} code={}",
-                        jobName, tenantId, tenant.getCode(), exception);
+                log.error("Tenant job failed job={} tenantId={}", jobName, tenantId, exception);
             }
         }
     }

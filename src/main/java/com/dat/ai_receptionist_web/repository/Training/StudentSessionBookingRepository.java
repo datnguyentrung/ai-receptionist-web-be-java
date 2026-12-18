@@ -179,6 +179,21 @@ public interface StudentSessionBookingRepository extends JpaRepository<StudentSe
     Set<UUID> findReservedPersonIdsBySessionId(@Param("classSessionId") UUID classSessionId);
 
     @Query("""
+        select b.enrollment.studentPerson.personId as personId,
+               count(distinct b.classSession.classSessionId) as sessionCount
+        from StudentSessionBooking b
+        where b.classSession.classSessionId in :sessionIds
+          and b.status = com.dat.ai_receptionist_web.enums.Training.BookingStatus.RESERVED
+        group by b.enrollment.studentPerson.personId
+        """)
+    List<ReservedSessionCount> countReservedSessionsByPerson(@Param("sessionIds") Collection<UUID> sessionIds);
+
+    interface ReservedSessionCount {
+        UUID getPersonId();
+        long getSessionCount();
+    }
+
+    @Query("""
         select b
         from StudentSessionBooking b
         join fetch b.enrollment e

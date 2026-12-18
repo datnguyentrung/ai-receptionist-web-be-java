@@ -1,54 +1,33 @@
 package com.dat.ai_receptionist_web.service.Notification;
 
-import com.dat.ai_receptionist_web.context.TenantContext;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
-import java.util.UUID;
+/** Registers wake and cache callbacks without borrowing another database connection. */
+public final class TransactionAfterCommitExecutor {
+    private TransactionAfterCommitExecutor() {}
 
-/**
- * Seam dùng chung để chạy tác vụ sau khi transaction commit thành công.
- * Bảo toàn TenantContext trước khi mở transaction mới và dọn dẹp ThreadLocal sau khi chạy.
- */
-@Component
-@RequiredArgsConstructor
-@Slf4j
-public class TransactionAfterCommitExecutor {
-    private final PlatformTransactionManager transactionManager;
+    public static void afterSuccessfulCommit(Runnable action) {
+        afterSuccessfulCommit(null, action);
+    }
 
-    public void afterCommit(Runnable action) {
-        UUID capturedTenantId = TenantContext.getTenantIdOrNull();
+    public static void afterSuccessfulCommit(String key, Runnable action) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()
                 || !TransactionSynchronizationManager.isActualTransactionActive()) {
-            executeWithTenant(capturedTenantId, action);
+            action.run();
             return;
         }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                executeWithTenant(capturedTenantId, action);
-            }
-        });
-    }
-
-    private void executeWithTenant(UUID tenantId, Runnable action) {
-        if (tenantId != null) {
-            TenantContext.runWithTenant(tenantId, () -> runInNewTransaction(action));
-        } else {
-            runInNewTransaction(action);
+        if (key != null && TransactionSynchronizationManager.getSynchronizations().stream()
+                .anyMatch(sync -> sync instanceof CommitCallback existing && key.equals(existing.key()))) {
+            return;
         }
+        TransactionSynchronizationManager.registerSynchronization(new CommitCallback(key, action));
     }
 
-    private void runInNewTransaction(Runnable action) {
-        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
-        transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-        log.info("[NOTIFICATION_TRACE] Running after-commit action in a new transaction");
-        transaction.executeWithoutResult(status -> action.run());
+    private record CommitCallback(String key, Runnable action) implements TransactionSynchronization {
+        @Override
+        public void afterCommit() {
+            action.run();
+        }
     }
 }

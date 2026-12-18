@@ -31,16 +31,25 @@ public class AnnouncementPushPlanner {
     }
 
     public Map<UUID, UserPush> plan(UUID tenantId, Collection<UUID> userIds, LocalDateTime now) {
+        return plan(tenantId, userIds, new HashSet<>(userIds), now);
+    }
+
+    public Map<UUID, UserPush> plan(UUID tenantId, Collection<UUID> userIds, Set<UUID> announcementUsers,
+                                     LocalDateTime now) {
         List<UUID> all = new ArrayList<>(new LinkedHashSet<>(userIds));
         Map<UUID, Set<String>> tokens = new HashMap<>();
         Map<UUID, Boolean> pushEnabled = new HashMap<>();
         for (int i = 0; i < all.size(); i += CHUNK) {
             List<UUID> chunk = all.subList(i, Math.min(all.size(), i + CHUNK));
-            for (Object[] row : authSessionRepository.findActiveFcmTokenRows(chunk, now)) {
+            for (Object[] row : authSessionRepository.findActiveFcmTokenRows(tenantId, chunk, now)) {
                 tokens.computeIfAbsent((UUID) row[0], k -> new LinkedHashSet<>()).add((String) row[1]);
             }
-            for (UserNotificationPreference pref : preferenceRepository.findAllByTenantAndGroupAndUsers(tenantId, GROUP, chunk)) {
-                pushEnabled.put(pref.getUserId(), GROUP.isMandatory() || (pref.isEnabled() && pref.isPushEnabled()));
+            List<UUID> preferenceUsers = chunk.stream().filter(announcementUsers::contains).toList();
+            if (!preferenceUsers.isEmpty()) {
+                for (UserNotificationPreference pref : preferenceRepository.findAllByTenantAndGroupAndUsers(
+                        tenantId, GROUP, preferenceUsers)) {
+                    pushEnabled.put(pref.getUserId(), GROUP.isMandatory() || (pref.isEnabled() && pref.isPushEnabled()));
+                }
             }
         }
         Map<UUID, UserPush> result = new LinkedHashMap<>();

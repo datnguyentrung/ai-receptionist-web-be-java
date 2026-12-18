@@ -11,7 +11,7 @@ public class DeviceAlertScheduler {
     private final TenantJobRunner tenantJobRunner;
     private final DeviceService devices;
 
-    @Scheduled(fixedDelay = 30000)
+    @Scheduled(fixedDelayString = "${app.background.iot-alert-delay-ms:30000}")
     public void check() {
         tenantJobRunner.runForAllActiveTenants("device-alert-check", tenantId -> devices.checkOffline());
     }

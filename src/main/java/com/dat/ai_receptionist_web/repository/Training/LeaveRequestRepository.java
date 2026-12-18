@@ -37,7 +37,7 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, UUID
             UUID personId, UUID classSessionId, LeaveRequestPurpose purpose, Collection<LeaveRequestStatus> statuses);
     boolean existsByPerson_PersonIdAndMakeupClassSession_ClassSessionIdAndStatusIn(
             UUID personId, UUID makeupClassSessionId, Collection<LeaveRequestStatus> statuses);
-    @Query("select lr from LeaveRequest lr where lr.classSession.classSessionId in :sessionIds")
+    @Query("select lr from LeaveRequest lr left join fetch lr.person where lr.classSession.classSessionId in :sessionIds")
     java.util.List<LeaveRequest> findByClassSessionIds(@Param("sessionIds") Collection<UUID> sessionIds);
 
     @Query("select lr from LeaveRequest lr join fetch lr.person join fetch lr.classSession join fetch lr.makeupClassSession mcs join fetch mcs.course where lr.makeupClassSession.classSessionId = :sessionId and lr.status = :status")

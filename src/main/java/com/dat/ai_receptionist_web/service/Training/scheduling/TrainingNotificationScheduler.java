@@ -41,20 +41,22 @@ public class TrainingNotificationScheduler {
     private final BeltExamRepository beltExamRepository;
     private final EnrollmentQuotaService enrollmentQuotaService;
 
-    @Scheduled(cron = "0 */5 * * * *", zone = "Asia/Ho_Chi_Minh")
+    @Scheduled(cron = "${app.background.training-reminders-cron:0 */5 * * * *}", zone = "Asia/Ho_Chi_Minh")
     public void runFiveMinuteReminders() {
         tenantJobRunner.runForAllActiveTenants("training-notification-5m", this::processFiveMinuteTenant);
     }
 
-    @Scheduled(cron = "0 0 8 * * *", zone = "Asia/Ho_Chi_Minh")
+    @Scheduled(cron = "${app.background.training-daily-cron:0 0 8 * * *}", zone = "Asia/Ho_Chi_Minh")
     public void runDailyReminders() {
         tenantJobRunner.runForAllActiveTenants("training-notification-daily", this::processDailyTenant);
     }
 
-    @Scheduled(cron = "0 0 20 * * SUN", zone = "Asia/Ho_Chi_Minh")
+    @Scheduled(cron = "${app.background.training-weekly-cron:0 0 20 * * SUN}", zone = "Asia/Ho_Chi_Minh")
     public void runWeeklySummaries() {
         tenantJobRunner.runForAllActiveTenants("training-notification-weekly", this::processWeeklyTenant);
     }
+
+    private record SessionAssignment(UUID sessionId, UUID assignmentId) {}
 
     void processFiveMinuteTenant(UUID tenantId) {
         LocalDateTime now = coordinator.now();
@@ -72,10 +74,32 @@ public class TrainingNotificationScheduler {
         int evalIncompleteAfterMin = coordinator.getIntParam(tenantId, NotificationEventCode.SESSION_EVALUATION_INCOMPLETE, "afterMinutes", 30);
         int leaveOverdueBeforeMin = coordinator.getIntParam(tenantId, NotificationEventCode.LEAVE_REQUEST_REVIEW_OVERDUE, "beforeMinutes", 60);
 
-        for (ClassSession session : todaySessions) {
-            if (session.getStartTime() == null || session.getEndTime() == null) {
-                continue;
+        List<ClassSession> candidates = todaySessions.stream()
+                .filter(session -> session.getStartTime() != null && session.getEndTime() != null).toList();
+        if (candidates.isEmpty()) return;
+        List<UUID> sessionIds = candidates.stream().map(ClassSession::getClassSessionId).toList();
+        Map<UUID, List<LeaveRequest>> leavesBySession = leaveRequestRepository.findByClassSessionIds(sessionIds).stream()
+                .collect(java.util.stream.Collectors.groupingBy(leave -> leave.getClassSession().getClassSessionId()));
+        Set<UUID> scheduleIds = new LinkedHashSet<>();
+        List<UUID> staffedSessionIds = new ArrayList<>();
+        for (ClassSession candidate : candidates) {
+            if (candidate.getCourseSchedule() != null) {
+                scheduleIds.add(candidate.getCourseSchedule().getCourseScheduleId());
+                staffedSessionIds.add(candidate.getClassSessionId());
             }
+        }
+        Map<UUID, List<CourseStaffAssignment>> assignmentsBySchedule = scheduleIds.isEmpty() ? Map.of()
+                : assignmentRepository.findActiveForReminderSchedules(scheduleIds).stream()
+                .collect(java.util.stream.Collectors.groupingBy(assignment -> assignment.getCourseSchedule().getCourseScheduleId()));
+        Map<SessionAssignment, CoachTimesheet> timesheets = new HashMap<>();
+        if (!assignmentsBySchedule.isEmpty()) {
+            timesheetRepository.findByClassSession_ClassSessionIdIn(staffedSessionIds).forEach(timesheet -> timesheets.put(
+                    new SessionAssignment(timesheet.getClassSession().getClassSessionId(),
+                            timesheet.getCourseStaffAssignment().getCourseStaffAssignmentId()), timesheet));
+        }
+
+        for (ClassSession session : candidates) {
+            List<LeaveRequest> leaves = leavesBySession.getOrDefault(session.getClassSessionId(), List.of());
             LocalDateTime startAt = LocalDateTime.of(session.getSessionDate(), session.getStartTime());
             LocalDateTime endAt = LocalDateTime.of(session.getSessionDate(), session.getEndTime());
 
@@ -146,7 +170,7 @@ public class TrainingNotificationScheduler {
                                 || a.getAttendanceStatus() == AttendanceStatus.MAKEUP))
                         .toList();
                 Set<UUID> earlyLeavePersons = new HashSet<>();
-                leaveRequestRepository.findByClassSessionIds(List.of(session.getClassSessionId())).stream()
+                leaves.stream()
                         .filter(lr -> lr.getPurpose() == LeaveRequestPurpose.EARLY_LEAVE
                                 && lr.getStatus() == LeaveRequestStatus.APPROVED
                                 && lr.getPerson() != null)
@@ -184,7 +208,7 @@ public class TrainingNotificationScheduler {
                             if (a.getPerson() != null) attendedPersons.add(a.getPerson().getPersonId());
                         });
                 Set<UUID> approvedLeavePersons = new HashSet<>();
-                leaveRequestRepository.findByClassSessionIds(List.of(session.getClassSessionId())).stream()
+                leaves.stream()
                         .filter(lr -> lr.getStatus() == LeaveRequestStatus.APPROVED && lr.getPerson() != null)
                         .forEach(lr -> approvedLeavePersons.add(lr.getPerson().getPersonId()));
                 Set<UUID> reservedPersons = bookingRepository.findReservedPersonIdsBySessionId(session.getClassSessionId());
@@ -206,7 +230,7 @@ public class TrainingNotificationScheduler {
             }
 
             // LR05: pending leave requests within 60m of session start, repeat 15m
-            leaveRequestRepository.findByClassSessionIds(List.of(session.getClassSessionId())).stream()
+            leaves.stream()
                     .filter(lr -> lr.getStatus() == LeaveRequestStatus.PENDING)
                     .forEach(lr -> {
                         if (!now.isBefore(startAt.minusMinutes(leaveOverdueBeforeMin)) && now.isBefore(endAt)) {
@@ -232,8 +256,10 @@ public class TrainingNotificationScheduler {
                     });
 
             // ST04, ST05, ST06, ST07, ST08, ST09: Coach & session tasks
+            if (session.getCourseSchedule() == null) continue;
             processSessionStaffNotifications(
-                    session, now, startAt, endAt,
+                    session, assignmentsBySchedule.getOrDefault(session.getCourseSchedule().getCourseScheduleId(), List.of()),
+                    timesheets, now, startAt, endAt,
                     coachBeforeMin, coachCheckInMin, coachCheckOutAfterMin,
                     attIncompleteAfterMin, evalIncompleteAfterMin);
         }
@@ -241,6 +267,8 @@ public class TrainingNotificationScheduler {
 
     private void processSessionStaffNotifications(
             ClassSession session,
+            List<CourseStaffAssignment> assignments,
+            Map<SessionAssignment, CoachTimesheet> timesheets,
             LocalDateTime now,
             LocalDateTime startAt,
             LocalDateTime endAt,
@@ -249,13 +277,7 @@ public class TrainingNotificationScheduler {
             int coachCheckOutAfterMin,
             int attIncompleteAfterMin,
             int evalIncompleteAfterMin) {
-        if (session.getCourseSchedule() == null) {
-            return;
-        }
-        List<CourseStaffAssignment> activeAssignments = assignmentRepository
-                .findByCourseSchedule_CourseScheduleId(session.getCourseSchedule().getCourseScheduleId())
-                .stream()
-                .filter(a -> a.getAssignmentStatus() == CourseStaffAssignmentStatus.ACTIVE)
+        List<CourseStaffAssignment> activeAssignments = assignments.stream()
                 .filter(a -> !session.getSessionDate().isBefore(a.getStartDate())
                         && (a.getEndDate() == null || !session.getSessionDate().isAfter(a.getEndDate())))
                 .toList();
@@ -286,9 +308,8 @@ public class TrainingNotificationScheduler {
                 continue;
             }
             UUID coachPersonId = assignment.getStaffPerson().getPersonId();
-            Optional<CoachTimesheet> tsOpt = timesheetRepository
-                    .findByClassSession_ClassSessionIdAndCourseStaffAssignment_CourseStaffAssignmentId(
-                            session.getClassSessionId(), assignment.getCourseStaffAssignmentId());
+            CoachTimesheet timesheet = timesheets.get(
+                    new SessionAssignment(session.getClassSessionId(), assignment.getCourseStaffAssignmentId()));
 
             if (!now.isBefore(startAt.minusMinutes(coachBeforeMin)) && now.isBefore(startAt)) {
                 coordinator.fireOnce(NotificationEventCode.COACH_SESSION_STARTING_SOON, assignment.getCourseStaffAssignmentId(), () ->
@@ -306,7 +327,7 @@ public class TrainingNotificationScheduler {
                                 null));
             }
 
-            boolean checkedIn = tsOpt.map(t -> t.getCheckInTime() != null).orElse(false);
+            boolean checkedIn = timesheet != null && timesheet.getCheckInTime() != null;
             if (!checkedIn && !now.isBefore(startAt.minusMinutes(coachCheckInMin)) && now.isBefore(endAt)) {
                 coordinator.fireRepeated(
                         NotificationEventCode.COACH_CHECK_IN_REQUIRED,
@@ -325,7 +346,7 @@ public class TrainingNotificationScheduler {
                 coordinator.stopReminder(NotificationEventCode.COACH_CHECK_IN_REQUIRED, assignment.getCourseStaffAssignmentId());
             }
 
-            boolean checkedOut = tsOpt.map(t -> t.getCheckOutTime() != null).orElse(false);
+            boolean checkedOut = timesheet != null && timesheet.getCheckOutTime() != null;
             if (checkedIn && !checkedOut && !now.isBefore(endAt.plusMinutes(coachCheckOutAfterMin))) {
                 coordinator.fireRepeated(
                         NotificationEventCode.COACH_CHECK_OUT_REQUIRED,
@@ -608,14 +629,10 @@ public class TrainingNotificationScheduler {
         LocalDate nextWeekEnd = today.plusDays(7);
         List<ClassSession> nextWeek = classSessionRepository.findSessionsBetweenDatesAndStatuses(
                 tenantId, nextWeekStart, nextWeekEnd, List.of(SessionStatus.SCHEDULED));
-        Map<UUID, Integer> countByPerson = new HashMap<>();
-        for (ClassSession session : nextWeek) {
-            for (UUID personId : bookingRepository.findReservedPersonIdsBySessionId(session.getClassSessionId())) {
-                countByPerson.merge(personId, 1, Integer::sum);
-            }
-        }
-        for (Map.Entry<UUID, Integer> entry : countByPerson.entrySet()) {
-            UUID personId = entry.getKey();
+        List<StudentSessionBookingRepository.ReservedSessionCount> schedule = nextWeek.isEmpty() ? List.of()
+                : bookingRepository.countReservedSessionsByPerson(nextWeek.stream().map(ClassSession::getClassSessionId).toList());
+        for (var entry : schedule) {
+            UUID personId = entry.getPersonId();
             UUID occId = UUID.nameUUIDFromBytes(("TR06:" + personId + ":" + nextWeekStart).getBytes());
             coordinator.fireOnce(NotificationEventCode.WEEKLY_TRAINING_SCHEDULE, occId, () ->
                     new GenericNotificationCommand(
@@ -626,7 +643,7 @@ public class TrainingNotificationScheduler {
                             NotificationRecipients.person(personId),
                             Map.of(
                                     "studentName", "học viên",
-                                    "sessionCount", entry.getValue(),
+                                    "sessionCount", Math.toIntExact(entry.getSessionCount()),
                                     "periodStartLabel", NotificationFormatters.formatDate(nextWeekStart),
                                     "periodEndLabel", NotificationFormatters.formatDate(nextWeekEnd)),
                             Map.of(
@@ -640,19 +657,10 @@ public class TrainingNotificationScheduler {
         LocalDate evalStart = today.minusDays(6);
         List<ClassSession> pastSessions = classSessionRepository.findSessionsBetweenDatesAndStatuses(
                 tenantId, evalStart, today, List.of(SessionStatus.COMPLETED, SessionStatus.ACTIVE));
-        Map<UUID, Integer> evalCountByPerson = new HashMap<>();
-        Map<UUID, String> studentNames = new HashMap<>();
-        for (ClassSession ps : pastSessions) {
-            for (SessionAttendance sa : attendanceRepository.findByClassSession_ClassSessionId(ps.getClassSessionId())) {
-                if (sa.getPerson() != null && sa.getEvaluationStatus() != null && sa.getEvaluationStatus() != EvaluationStatus.PENDING) {
-                    UUID pid = sa.getPerson().getPersonId();
-                    evalCountByPerson.merge(pid, 1, Integer::sum);
-                    studentNames.putIfAbsent(pid, sa.getPerson().getFullName());
-                }
-            }
-        }
-        for (Map.Entry<UUID, Integer> entry : evalCountByPerson.entrySet()) {
-            UUID personId = entry.getKey();
+        List<SessionAttendanceRepository.EvaluatedSessionCount> evaluations = pastSessions.isEmpty() ? List.of()
+                : attendanceRepository.countEvaluatedSessionsByPerson(pastSessions.stream().map(ClassSession::getClassSessionId).toList());
+        for (var entry : evaluations) {
+            UUID personId = entry.getPersonId();
             UUID occId = UUID.nameUUIDFromBytes(("AT05:" + personId + ":" + evalStart).getBytes());
             coordinator.fireOnce(NotificationEventCode.PERIODIC_TRAINING_EVALUATION, occId, () ->
                     new GenericNotificationCommand(
@@ -662,8 +670,8 @@ public class TrainingNotificationScheduler {
                             "AT05:" + personId + ":" + evalStart,
                             NotificationRecipients.person(personId),
                             Map.of(
-                                    "evaluatedSessionCount", entry.getValue(),
-                                    "studentName", studentNames.getOrDefault(personId, "học viên"),
+                                    "evaluatedSessionCount", Math.toIntExact(entry.getSessionCount()),
+                                    "studentName", Objects.requireNonNullElse(entry.getFullName(), "học viên"),
                                     "periodStartLabel", NotificationFormatters.formatDate(evalStart),
                                     "periodEndLabel", NotificationFormatters.formatDate(today)),
                             Map.of(

@@ -1,6 +1,9 @@
 package com.dat.ai_receptionist_web.service.Notification.engine;
 
 import com.dat.ai_receptionist_web.context.TenantContext;
+import com.dat.ai_receptionist_web.dto.Notification.NotificationDTO;
+import com.dat.ai_receptionist_web.config.AnnouncementProperties;
+import com.dat.ai_receptionist_web.service.Projection.ProjectionOutboxService;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Core.UserPerson;
 import com.dat.ai_receptionist_web.domain.Notification.Notification;
@@ -40,7 +43,6 @@ import java.time.LocalTime;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anySet;
@@ -54,96 +56,33 @@ class NotificationEngineTest {
     }
 
     @Test
-    void publishesOnlyAfterBusinessCommitAndPropagatesTenantContext() {
+    void persistsCommandInTheSourceTransactionWithTenantScopeAndStableOccurrenceKey() throws Exception {
         NotificationTemplateRenderer renderer = new NotificationTemplateRenderer();
         NotificationRegistry registry = new NotificationRegistry(
                 new YamlNotificationTemplateLoader(new NotificationRecipientEligibilityPolicy(), renderer));
-        NotificationPayloadBuilder payloadBuilder = new NotificationPayloadBuilder(new ObjectMapper());
-        NoOpTransactionManager txManager = new NoOpTransactionManager();
-        TransactionAfterCommitExecutor executor = new TransactionAfterCommitExecutor(txManager);
-        NotificationService notificationService = mock(NotificationService.class);
-
-        NotificationEngine engine = new NotificationEngine(
-                registry, renderer, payloadBuilder, executor, notificationService);
-
+        var mapper = new ObjectMapper();
+        var outbox = mock(ProjectionOutboxService.class);
+        NotificationEngine engine = new NotificationEngine(registry, renderer,
+                new NotificationPayloadBuilder(mapper), outbox, mapper);
         UUID tenantId = UUID.randomUUID();
-        UUID personId = UUID.randomUUID();
-        SessionAttendance attendance = SessionAttendance.builder()
-                .sessionAttendanceId(UUID.randomUUID())
-                .person(Person.builder().personId(personId).fullName("Học viên A").build())
-                .classSession(ClassSession.builder().classSessionId(UUID.randomUUID()).build())
-                .attendanceStatus(AttendanceStatus.PRESENT)
-                .build();
-
-        List<UUID> observedTenantIds = new ArrayList<>();
-        when(notificationService.createIfHasRecipients(any())).thenAnswer(inv -> {
-            observedTenantIds.add(TenantContext.getTenantIdOrNull());
-            return Optional.empty();
-        });
-
-        TenantContext.runWithTenant(tenantId, () ->
-                new TransactionTemplate(txManager).executeWithoutResult(status -> {
-                    engine.publish(AttendanceRecordedCommand.from(attendance));
-                    verifyNoInteractions(notificationService);
-                }));
-
-        verify(notificationService, times(1)).createIfHasRecipients(any());
-        assertThat(observedTenantIds).containsExactly(tenantId);
-    }
-
-    @Test
-    void doesNotPublishWhenBusinessTransactionRollsBack() {
-        NotificationTemplateRenderer renderer = new NotificationTemplateRenderer();
-        NotificationRegistry registry = new NotificationRegistry(
-                new YamlNotificationTemplateLoader(new NotificationRecipientEligibilityPolicy(), renderer));
-        NotificationPayloadBuilder payloadBuilder = new NotificationPayloadBuilder(new ObjectMapper());
-        NoOpTransactionManager txManager = new NoOpTransactionManager();
-        TransactionAfterCommitExecutor executor = new TransactionAfterCommitExecutor(txManager);
-        NotificationService notificationService = mock(NotificationService.class);
-
-        NotificationEngine engine = new NotificationEngine(
-                registry, renderer, payloadBuilder, executor, notificationService);
+        doAnswer(invocation -> {
+            assertThat(TenantContext.requireTenantId()).isEqualTo(tenantId);
+            assertThat(org.springframework.transaction.support.TransactionSynchronizationManager
+                    .isActualTransactionActive()).isTrue();
+            return null;
+        }).when(outbox).enqueueNotification(anyString());
 
         SessionAttendance attendance = SessionAttendance.builder()
                 .sessionAttendanceId(UUID.randomUUID())
                 .person(Person.builder().personId(UUID.randomUUID()).fullName("Học viên A").build())
                 .classSession(ClassSession.builder().classSessionId(UUID.randomUUID()).build())
-                .attendanceStatus(AttendanceStatus.PRESENT)
-                .build();
+                .attendanceStatus(AttendanceStatus.PRESENT).build();
+        TenantContext.runWithTenant(tenantId, () -> new TransactionTemplate(new NoOpTransactionManager())
+                .executeWithoutResult(status -> engine.publish(AttendanceRecordedCommand.from(attendance))));
 
-        new TransactionTemplate(txManager).executeWithoutResult(status ->
-                TenantContext.runWithTenant(UUID.randomUUID(), () -> {
-                    engine.publish(AttendanceRecordedCommand.from(attendance));
-                    status.setRollbackOnly();
-                }));
-
-        verifyNoInteractions(notificationService);
-    }
-
-    @Test
-    void postCommitExceptionIsSwallowedSoBusinessCommitDoesNotFail() {
-        NotificationTemplateRenderer renderer = new NotificationTemplateRenderer();
-        NotificationRegistry registry = new NotificationRegistry(
-                new YamlNotificationTemplateLoader(new NotificationRecipientEligibilityPolicy(), renderer));
-        NotificationPayloadBuilder payloadBuilder = new NotificationPayloadBuilder(new ObjectMapper());
-        TransactionAfterCommitExecutor executor = new TransactionAfterCommitExecutor(new NoOpTransactionManager());
-        NotificationService notificationService = mock(NotificationService.class);
-        when(notificationService.createIfHasRecipients(any())).thenThrow(new RuntimeException("DB hiccup"));
-
-        NotificationEngine engine = new NotificationEngine(
-                registry, renderer, payloadBuilder, executor, notificationService);
-
-        SessionAttendance attendance = SessionAttendance.builder()
-                .sessionAttendanceId(UUID.randomUUID())
-                .person(Person.builder().personId(UUID.randomUUID()).fullName("Học viên A").build())
-                .classSession(ClassSession.builder().classSessionId(UUID.randomUUID()).build())
-                .attendanceStatus(AttendanceStatus.PRESENT)
-                .build();
-
-        assertThatCode(() -> TenantContext.runWithTenant(UUID.randomUUID(), () ->
-                engine.publish(AttendanceRecordedCommand.from(attendance))))
-                .doesNotThrowAnyException();
-        verify(notificationService, times(1)).createIfHasRecipients(any());
+        var payload = ArgumentCaptor.forClass(String.class);
+        verify(outbox).enqueueNotification(payload.capture());
+        assertThat(mapper.readValue(payload.getValue(), NotificationDTO.CreateRequest.class).occurrenceKey()).isNotBlank();
     }
 
     @Test
@@ -155,8 +94,7 @@ class NotificationEngineTest {
                 registry,
                 renderer,
                 new NotificationPayloadBuilder(new ObjectMapper()),
-                mock(TransactionAfterCommitExecutor.class),
-                mock(NotificationService.class));
+                mock(ProjectionOutboxService.class), new ObjectMapper());
 
         SessionAttendance attendance = SessionAttendance.builder()
                 .sessionAttendanceId(UUID.randomUUID())
@@ -179,8 +117,7 @@ class NotificationEngineTest {
                 registry,
                 renderer,
                 new NotificationPayloadBuilder(new ObjectMapper()),
-                mock(TransactionAfterCommitExecutor.class),
-                mock(NotificationService.class));
+                mock(ProjectionOutboxService.class), new ObjectMapper());
 
         NotificationCommand badCommand = new GenericNotificationCommand(
                 NotificationEventCode.ATTENDANCE_RECORDED,
@@ -219,7 +156,6 @@ class NotificationEngineTest {
         );
         NotificationDeliveryService deliveryService = mock(NotificationDeliveryService.class);
         NoOpTransactionManager txManager = new NoOpTransactionManager();
-        TransactionAfterCommitExecutor executor = new TransactionAfterCommitExecutor(txManager);
 
         NotificationService notificationService = new NotificationService(
                 notificationRepository,
@@ -230,14 +166,21 @@ class NotificationEngineTest {
                 policy,
                 deliveryService,
                 Mappers.getMapper(NotificationMapper.class),
-                executor
+                new AnnouncementProperties()
         );
 
         NotificationTemplateRenderer renderer = new NotificationTemplateRenderer();
         NotificationRegistry registry = new NotificationRegistry(
                 new YamlNotificationTemplateLoader(policy, renderer));
+        ObjectMapper json = new ObjectMapper();
+        ProjectionOutboxService outbox = mock(ProjectionOutboxService.class);
+        doAnswer(call -> {
+            notificationService.createIfHasRecipients(json.readValue(call.getArgument(0, String.class),
+                    NotificationDTO.CreateRequest.class));
+            return null;
+        }).when(outbox).enqueueNotification(anyString());
         NotificationEngine engine = new NotificationEngine(
-                registry, renderer, new NotificationPayloadBuilder(new ObjectMapper()), executor, notificationService);
+                registry, renderer, new NotificationPayloadBuilder(json), outbox, json);
 
         UUID studentId = UUID.randomUUID();
         UUID guardianUserId = UUID.randomUUID();
@@ -287,7 +230,7 @@ class NotificationEngineTest {
         assertThat(firstSaved).hasSize(1);
         assertThat(firstSaved.getFirst().getRecipientUser().getUserId()).isEqualTo(guardianUserId);
         assertThat(firstSaved.getFirst().getContextPerson().getPersonId()).isEqualTo(studentId);
-        verify(deliveryService, times(1)).deliver(any());
+        verify(deliveryService, times(1)).signalAfterCommit();
 
         // Coach timesheet check-in denies GUARDIAN and allows only OWNER
         UUID coachId = UUID.randomUUID();

@@ -3,8 +3,9 @@ package com.dat.ai_receptionist_web.service.Notification.engine;
 import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.dto.Notification.NotificationDTO;
 import com.dat.ai_receptionist_web.service.Notification.NotificationPolicyService;
-import com.dat.ai_receptionist_web.service.Notification.NotificationService;
-import com.dat.ai_receptionist_web.service.Notification.TransactionAfterCommitExecutor;
+import com.dat.ai_receptionist_web.service.Projection.ProjectionOutboxService;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationTemplateRenderer.RenderedText;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,8 +22,8 @@ public class NotificationEngine {
     private final NotificationRegistry registry;
     private final NotificationTemplateRenderer renderer;
     private final NotificationPayloadBuilder payloadBuilder;
-    private final TransactionAfterCommitExecutor afterCommitExecutor;
-    private final NotificationService notificationService;
+    private final ProjectionOutboxService outbox;
+    private final ObjectMapper objectMapper;
 
     @Autowired(required = false)
     private NotificationPolicyService policyService;
@@ -55,6 +56,10 @@ public class NotificationEngine {
         RenderedText rendered = renderer.render(template, command.variables());
         String payload = payloadBuilder.build(template, command.payloadFields(), command.arrayPayload());
 
+        String occurrenceKey = command.occurrenceKey();
+        if (occurrenceKey == null || occurrenceKey.isBlank()) {
+            occurrenceKey = "outbox:" + UUID.randomUUID();
+        }
         NotificationDTO.CreateRequest request = new NotificationDTO.CreateRequest(
                 rendered.title(),
                 rendered.body(),
@@ -67,10 +72,14 @@ public class NotificationEngine {
                 recipients.roleCodes().isEmpty() ? null : recipients.roleCodes(),
                 recipients.permissionCodes().isEmpty() ? null : recipients.permissionCodes(),
                 template.eventCode(),
-                command.occurrenceKey()
+                occurrenceKey
         );
 
-        afterCommitExecutor.afterCommit(() -> executeAfterCommit(tenantId, template.eventCode(), request));
+        try {
+            outbox.enqueueNotification(objectMapper.writeValueAsString(request));
+        } catch (JsonProcessingException ex) {
+            throw new IllegalArgumentException("Cannot serialize notification command", ex);
+        }
     }
 
     /** Nội dung đã render từ YAML template, dùng cho luồng publish bền vững đồng bộ (Manual Announcement). */
@@ -109,12 +118,4 @@ public class NotificationEngine {
                 template.referenceType(), command.referenceId(), payload, template.eventCode(), command.occurrenceKey()));
     }
 
-    private void executeAfterCommit(UUID tenantId, String eventCode, NotificationDTO.CreateRequest request) {
-        try {
-            TenantContext.runWithTenant(tenantId, () -> notificationService.createIfHasRecipients(request));
-        } catch (Exception ex) {
-            log.error("[NOTIFICATION_TRACE] Failed to persist notification after commit event={} tenantId={} referenceType={} referenceId={}",
-                    eventCode, tenantId, request.referenceType(), request.referenceId(), ex);
-        }
-    }
 }

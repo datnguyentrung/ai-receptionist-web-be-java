@@ -18,7 +18,7 @@ public class WalletTopUpDraftCleanupScheduler {
     private final WalletTopUpRequestRepository repository;
     private final WalletTopUpRequestService service;
 
-    @Scheduled(cron = "0 20 3 * * *", zone = "Asia/Ho_Chi_Minh")
+    @Scheduled(cron = "${app.background.wallet-draft-cleanup-cron:0 20 3 * * *}", zone = "Asia/Ho_Chi_Minh")
     public void purgeExpiredDrafts() {
         LocalDateTime cutoff = LocalDateTime.now().minusDays(7);
         tenantJobRunner.runForAllActiveTenants("wallet-top-up-draft-cleanup", tenantId -> {

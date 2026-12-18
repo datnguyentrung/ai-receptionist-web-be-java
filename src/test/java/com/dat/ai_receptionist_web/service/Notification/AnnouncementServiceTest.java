@@ -68,7 +68,8 @@ class AnnouncementServiceTest {
     void setUp() {
         service = new AnnouncementService(properties, contextResolver, accessPolicy, resolver, pushPlanner,
                 mock(AnnouncementQueryRepository.class), readRepository, mock(AnnouncementDeliveryRepository.class),
-                notificationRepository, recipientRepository, engine, mock(PlatformTransactionManager.class), new ObjectMapper());
+                notificationRepository, recipientRepository, engine, mock(PlatformTransactionManager.class), new ObjectMapper(), mock(NotificationDeliveryService.class),
+                new AnnouncementPreviewTokenService(properties, new ObjectMapper()));
         ReflectionTestUtils.setField(service, "em", em);
         when(em.getReference(eq(User.class), any())).thenAnswer(i -> User.builder().userId(i.getArgument(1)).build());
         when(em.getReference(eq(Person.class), any())).thenAnswer(i -> Person.builder().personId(i.getArgument(1)).build());
@@ -217,6 +218,7 @@ class AnnouncementServiceTest {
                 .publishStatus(AnnouncementPublishStatus.QUEUED).publishedAt(LocalDateTime.now()).build();
         when(notificationRepository.findByTenantIdAndCreatedByUserIdAndClientRequestId(any(), any(), any()))
                 .thenReturn(Optional.empty())            // lúc buildPlan: chưa có
+                .thenReturn(Optional.empty())            // trong transaction ghi, sau khi giữ khóa: vẫn chưa có
                 .thenReturn(Optional.of(winner));        // sau khi unique index từ chối
         when(recipientRepository.saveAll(anyCollection())).thenThrow(new org.springframework.dao.DataIntegrityViolationException("uk_notification_announcement_request"));
         when(readRepository.recipientTotals(winnerId)).thenReturn(new long[]{4, 3, 0});

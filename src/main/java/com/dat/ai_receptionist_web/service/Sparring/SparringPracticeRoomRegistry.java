@@ -23,9 +23,9 @@ public class SparringPracticeRoomRegistry {
     // Thời gian đếm ngược trước khi video bắt đầu hoặc tiếp tục chạy (3 giây).
     private static final long COUNTDOWN_MS = 3_000;
     // Thời hạn của từng phiếu chấm, lấy từ cấu hình backend.
-    @Value("${sparring.practice.scoring-window-ms:${SPARRING_PRACTICE_SCORING_WINDOW_MS:500}}")
-    private long scoringWindowMs = 500;
+    private final long scoringWindowMs;
     private final java.util.function.LongSupplier clock;
+    private final ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor();
     // Vị trí video tối đa chấp nhận khi operator tua/dừng (6 giờ), chặn giá trị rác từ client.
     private static final long MAX_MEDIA_POSITION_MS = 6L * 60 * 60 * 1000;
     // Danh sách phòng trong RAM: roomCode -> Room. ConcurrentHashMap bảo vệ thao tác trên Map, không tự bảo vệ state
@@ -41,6 +41,13 @@ public class SparringPracticeRoomRegistry {
         this(500, System::currentTimeMillis);
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    public SparringPracticeRoomRegistry(
+            @Value("${sparring.practice.scoring-window-ms:${SPARRING_PRACTICE_SCORING_WINDOW_MS:500}}") long scoringWindowMs,
+            @Value("${app.background.sparring-practice-tick-ms:200}") long tickMs) {
+        this(scoringWindowMs, System::currentTimeMillis, tickMs);
+    }
+
     public SparringPracticeRoomRegistry(long scoringWindowMs) {
         this(scoringWindowMs, System::currentTimeMillis);
     }
@@ -51,18 +58,19 @@ public class SparringPracticeRoomRegistry {
     }
 
     SparringPracticeRoomRegistry(long scoringWindowMs, java.util.function.LongSupplier clock) {
+        this(scoringWindowMs, clock, 200);
+    }
+
+    private SparringPracticeRoomRegistry(long scoringWindowMs, java.util.function.LongSupplier clock, long tickMs) {
         if (scoringWindowMs <= 0) throw new IllegalArgumentException("SPARRING_PRACTICE_SCORING_WINDOW_MS must be positive");
         this.scoringWindowMs = scoringWindowMs;
         this.clock = clock;
-        // Một thread scheduler duy nhất để kiểm tra trạng thái các phòng theo thời gian.
-        ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor();
-        // Lần đầu sau 200 ms, sau đó định kỳ 200 ms; không phải độ trễ xử lý lệnh chấm điểm.
-        ticker.scheduleAtFixedRate(
-                this::tickAll,
-                200,
-                200,
-                TimeUnit.MILLISECONDS
-        );
+        ticker.scheduleAtFixedRate(this::tickAll, tickMs, tickMs, TimeUnit.MILLISECONDS);
+    }
+
+    @jakarta.annotation.PreDestroy
+    void shutdown() {
+        ticker.shutdownNow();
     }
 
     /**

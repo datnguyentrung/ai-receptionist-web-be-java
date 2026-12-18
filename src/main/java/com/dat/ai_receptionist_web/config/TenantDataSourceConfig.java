@@ -35,16 +35,26 @@ public class TenantDataSourceConfig implements BeanPostProcessor {
 
         @Override
         public Connection getConnection() throws SQLException {
-            Connection connection = super.getConnection();
-            applyTenantSessionSetting(connection);
-            return connection;
+            return initializeConnection(super.getConnection());
         }
 
         @Override
         public Connection getConnection(String username, String password) throws SQLException {
-            Connection connection = super.getConnection(username, password);
-            applyTenantSessionSetting(connection);
-            return connection;
+            return initializeConnection(super.getConnection(username, password));
+        }
+
+        private Connection initializeConnection(Connection connection) throws SQLException {
+            try {
+                applyTenantSessionSetting(connection);
+                return connection;
+            } catch (SQLException | RuntimeException ex) {
+                try {
+                    connection.close();
+                } catch (SQLException closeFailure) {
+                    ex.addSuppressed(closeFailure);
+                }
+                throw ex;
+            }
         }
 
         private void applyTenantSessionSetting(Connection connection) throws SQLException {

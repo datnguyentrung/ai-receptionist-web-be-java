@@ -9,5 +9,16 @@ public interface ManagedDeviceRepository extends JpaRepository<ManagedDevice, UU
  Optional<ManagedDevice> findByHardwareId(String hardwareId);
  List<ManagedDevice> findByFogGatewayId(UUID fogGatewayId);
  boolean existsByFogGatewayIdOrPairedKioskId(UUID fogGatewayId, UUID pairedKioskId);
- List<ManagedDevice> findByLifecycleStatusAndLastSeenAtBefore(String lifecycleStatus, LocalDateTime cutoff);
+ @Query("""
+         select d from ManagedDevice d
+          where d.lifecycleStatus = 'ACTIVE' and d.lastSeenAt < :cutoff
+            and (d.fogGatewayId is null or exists (
+                 select g.deviceId from ManagedDevice g
+                  where g.deviceId = d.fogGatewayId and g.tenantId = d.tenantId and g.lastSeenAt >= :cutoff))
+            and not exists (select e.deviceEventId from DeviceEvent e
+                 where e.deviceId = d.deviceId and e.tenantId = d.tenantId
+                   and e.eventKind = 'ALERT' and e.eventCode = 'DEVICE_OFFLINE'
+                   and e.alertStatus in ('OPEN', 'ACKNOWLEDGED'))
+         """)
+ List<ManagedDevice> findNewOfflineAlertCandidates(LocalDateTime cutoff);
 }

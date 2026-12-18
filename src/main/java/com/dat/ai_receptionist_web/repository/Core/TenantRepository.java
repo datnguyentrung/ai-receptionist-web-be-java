@@ -14,5 +14,8 @@ public interface TenantRepository extends JpaRepository<Tenant, UUID> {
     boolean existsByCode(String code);
     boolean existsByPath(String path);
     boolean existsByPathAndTenantIdNot(String path, UUID tenantId);
-    List<Tenant> findAllByStatusOrderByNameAsc(TenantStatus status);
+    @org.springframework.data.jpa.repository.Query("""
+            select t.tenantId from Tenant t where t.status = :status order by t.name
+            """)
+    List<UUID> findIdsByStatus(@org.springframework.data.repository.query.Param("status") TenantStatus status);
 }

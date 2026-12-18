@@ -148,7 +148,8 @@ public class ActivityFeatureFlagService {
   try { redis.convertAndSend(CHANNEL,json.writeValueAsString(value)); }
   catch(Exception e) { metrics.counter("activity.features.publish.failure").increment(); log.warn("Feature publish failed; reconciliation will retry",e); }
  }
- @Scheduled(fixedDelay=30000,initialDelay=30000)
+ @Scheduled(fixedDelayString = "${app.background.feature-reconcile-delay-ms:30000}",
+            initialDelayString = "${app.background.feature-reconcile-delay-ms:30000}")
  public void reconcile() {
   try { if(!listener.isRunning())listener.start(); publish(readDatabase(null,null)); }
   catch(RuntimeException e) { metrics.counter("activity.features.reconcile.failure").increment(); log.warn("Feature reconciliation failed",e); }

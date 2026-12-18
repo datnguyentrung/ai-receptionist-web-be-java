@@ -32,12 +32,12 @@ public class FinanceNotificationScheduler {
     private final StudentEnrollmentRepository enrollmentRepository;
     private final WalletRepository walletRepository;
 
-    @Scheduled(cron = "0 */5 * * * *", zone = "Asia/Ho_Chi_Minh")
+    @Scheduled(cron = "${app.background.finance-topup-cron:0 */5 * * * *}", zone = "Asia/Ho_Chi_Minh")
     public void runTopUpOverdueChecks() {
         tenantJobRunner.runForAllActiveTenants("finance-topup-overdue", this::processTopUpOverdue);
     }
 
-    @Scheduled(cron = "0 0 9 * * *", zone = "Asia/Ho_Chi_Minh")
+    @Scheduled(cron = "${app.background.finance-renewal-cron:0 0 9 * * *}", zone = "Asia/Ho_Chi_Minh")
     public void runRenewalWalletChecks() {
         tenantJobRunner.runForAllActiveTenants("finance-renewal-balance", this::processInsufficientForRenewal);
     }
@@ -81,15 +81,20 @@ public class FinanceNotificationScheduler {
                 personsWithNextPlan.add(pending.getStudentPerson().getPersonId());
             }
         }
-        for (StudentEnrollment active : enrollmentRepository.findByTenantIdAndStatus(tenantId, StudentEnrollmentStatus.ACTIVE)) {
-            if (active.getStudentPerson() == null || active.getEndDate() == null) continue;
+        List<StudentEnrollment> candidates = enrollmentRepository.findRenewalCandidates(tenantId, today, today.plusDays(7))
+                .stream().filter(active -> active.getStudentPerson() != null
+                        && !personsWithNextPlan.contains(active.getStudentPerson().getPersonId())).toList();
+        if (candidates.isEmpty()) return;
+        Set<UUID> personIds = new HashSet<>();
+        candidates.forEach(active -> personIds.add(active.getStudentPerson().getPersonId()));
+        Map<UUID, Wallet> wallets = new java.util.HashMap<>();
+        walletRepository.findByPerson_PersonIdIn(personIds)
+                .forEach(wallet -> wallets.putIfAbsent(wallet.getPerson().getPersonId(), wallet));
+        for (StudentEnrollment active : candidates) {
             UUID personId = active.getStudentPerson().getPersonId();
-            if (personsWithNextPlan.contains(personId)) continue;
-            long daysLeft = java.time.temporal.ChronoUnit.DAYS.between(today, active.getEndDate());
-            if (daysLeft < 0 || daysLeft > 7) continue;
             var plan = active.getCoursePurchase() != null ? active.getCoursePurchase().getTrainingPlan() : null;
             if (plan == null || plan.getFinalPrice() == null) continue;
-            Wallet wallet = walletRepository.findByPerson_PersonId(personId).orElse(null);
+            Wallet wallet = wallets.get(personId);
             if (wallet == null || wallet.getBalance() == null) continue;
             if (wallet.getBalance().compareTo(plan.getFinalPrice()) < 0) {
                 String planLabel = plan.getCourse() != null ? plan.getCourse().getName() : "Gói tập";

@@ -71,7 +71,11 @@ public final class NotificationRecipientDTO {
             LocalDateTime readAt,
             LocalDateTime deliveredAt,
             NotificationRecipientStatus notificationRecipientStatus,
-            LocalDateTime createdAt
+            LocalDateTime createdAt,
+            /** true khi là announcement khẩn (notificationKey = URGENT_ANNOUNCEMENT). Additive, mặc định false. */
+            boolean urgent,
+            /** Placeholder cho Phase 5 (revoke); hiện luôn false. */
+            boolean revoked
     ) {
     }
 

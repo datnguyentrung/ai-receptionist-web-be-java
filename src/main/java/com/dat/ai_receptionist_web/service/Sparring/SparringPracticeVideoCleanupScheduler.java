@@ -16,7 +16,7 @@ public class SparringPracticeVideoCleanupScheduler {
     private final SparringPracticeRoomRegistry rooms;
     private final LocalPracticeVideoStorageService localVideoStorage;
 
-    @Scheduled(cron = "0 15 3 * * *", zone = "Asia/Ho_Chi_Minh")
+    @Scheduled(cron = "${app.background.sparring-video-cleanup-cron:0 15 3 * * *}", zone = "Asia/Ho_Chi_Minh")
     public void cleanupAbandonedRooms() {
         long threshold = Instant.now().minus(Duration.ofHours(24)).toEpochMilli();
         for (String objectPath : rooms.removeAbandonedVideoPaths(threshold)) {

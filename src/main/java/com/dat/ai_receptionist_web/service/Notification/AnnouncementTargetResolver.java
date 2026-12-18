@@ -79,41 +79,46 @@ public class AnnouncementTargetResolver {
         }
         Set<TargetKey> keys = new LinkedHashSet<>();
         for (TargetRef ref : refs) {
-            if (ref == null || ref.type() == null) {
-                throw new ApiException(AnnouncementErrorCode.ANNOUNCEMENT_INVALID_TARGET);
-            }
-            String id = ref.id() == null ? null : ref.id().trim();
-            switch (ref.type()) {
-                case TENANT -> {
-                    if (id != null && !id.isEmpty() && !id.equals(tenantId.toString())) {
-                        throw new ApiException(AnnouncementErrorCode.ANNOUNCEMENT_INVALID_TARGET, "TENANT target must not carry a foreign id");
-                    }
-                    id = tenantId.toString();
-                }
-                case BRANCH -> {
-                    try {
-                        id = String.valueOf(Long.parseLong(Objects.requireNonNull(id)));
-                    } catch (RuntimeException e) {
-                        throw new ApiException(AnnouncementErrorCode.ANNOUNCEMENT_INVALID_TARGET, "BRANCH id must be a number");
-                    }
-                }
-                case ROLE -> {
-                    if (id == null || id.isBlank()) {
-                        throw new ApiException(AnnouncementErrorCode.ANNOUNCEMENT_INVALID_TARGET, "ROLE id must be a role code");
-                    }
-                    id = id.toUpperCase(Locale.ROOT);
-                }
-                default -> {
-                    try {
-                        id = UUID.fromString(Objects.requireNonNull(id)).toString();
-                    } catch (RuntimeException e) {
-                        throw new ApiException(AnnouncementErrorCode.ANNOUNCEMENT_INVALID_TARGET, ref.type() + " id must be a UUID");
-                    }
-                }
-            }
-            keys.add(new TargetKey(ref.type(), id));
+            keys.add(normalizeOne(ref, tenantId));
         }
         return List.copyOf(keys);
+    }
+
+    /** Chuẩn hóa + validate cú pháp MỘT target; ném ANNOUNCEMENT_INVALID_TARGET nếu sai cú pháp. */
+    public TargetKey normalizeOne(TargetRef ref, UUID tenantId) {
+        if (ref == null || ref.type() == null) {
+            throw new ApiException(AnnouncementErrorCode.ANNOUNCEMENT_INVALID_TARGET);
+        }
+        String id = ref.id() == null ? null : ref.id().trim();
+        switch (ref.type()) {
+            case TENANT -> {
+                if (id != null && !id.isEmpty() && !id.equals(tenantId.toString())) {
+                    throw new ApiException(AnnouncementErrorCode.ANNOUNCEMENT_INVALID_TARGET, "TENANT target must not carry a foreign id");
+                }
+                id = tenantId.toString();
+            }
+            case BRANCH -> {
+                try {
+                    id = String.valueOf(Long.parseLong(Objects.requireNonNull(id)));
+                } catch (RuntimeException e) {
+                    throw new ApiException(AnnouncementErrorCode.ANNOUNCEMENT_INVALID_TARGET, "BRANCH id must be a number");
+                }
+            }
+            case ROLE -> {
+                if (id == null || id.isBlank()) {
+                    throw new ApiException(AnnouncementErrorCode.ANNOUNCEMENT_INVALID_TARGET, "ROLE id must be a role code");
+                }
+                id = id.toUpperCase(Locale.ROOT);
+            }
+            default -> {
+                try {
+                    id = UUID.fromString(Objects.requireNonNull(id)).toString();
+                } catch (RuntimeException e) {
+                    throw new ApiException(AnnouncementErrorCode.ANNOUNCEMENT_INVALID_TARGET, ref.type() + " id must be a UUID");
+                }
+            }
+        }
+        return new TargetKey(ref.type(), id);
     }
 
     public Set<AnnouncementAudienceType> normalizeAudiences(Set<AnnouncementAudienceType> audiences) {
@@ -130,23 +135,38 @@ public class AnnouncementTargetResolver {
     /** Xác nhận mọi target tồn tại trong tenant hiện tại và lấy tên hiển thị từ DB. */
     @Transactional(readOnly = true)
     public List<TargetView> describe(List<TargetKey> keys, UUID tenantId, String tenantName) {
-        Map<AnnouncementTargetType, List<String>> byType = new EnumMap<>(AnnouncementTargetType.class);
-        keys.forEach(k -> byType.computeIfAbsent(k.type(), t -> new ArrayList<>()).add(k.id()));
-        Map<AnnouncementTargetType, Map<String, TargetInfo>> info = new EnumMap<>(AnnouncementTargetType.class);
-        byType.forEach((type, ids) -> info.put(type, queries.findInfo(type, ids)));
+        Map<TargetKey, TargetInfo> found = describeLenient(keys, tenantId, tenantName);
         List<TargetView> views = new ArrayList<>();
         for (TargetKey key : keys) {
-            if (key.type() == AnnouncementTargetType.TENANT) {
-                views.add(new TargetView(key.type(), tenantId.toString(), tenantName == null ? "Toàn trung tâm" : tenantName));
-                continue;
-            }
-            TargetInfo found = info.get(key.type()).get(key.id());
-            if (found == null) {
+            TargetInfo info = found.get(key);
+            if (info == null) {
                 throw new ApiException(AnnouncementErrorCode.ANNOUNCEMENT_TARGET_NOT_FOUND);
             }
-            views.add(new TargetView(key.type(), key.id(), found.displayName()));
+            views.add(new TargetView(key.type(), key.id(), info.displayName()));
         }
         return views;
+    }
+
+    /**
+     * Như {@link #describe} nhưng KHÔNG ném lỗi: chỉ trả các target tồn tại trong tenant hiện tại (RLS), một truy vấn
+     * cho mỗi loại target (không N+1). TENANT luôn tồn tại.
+     */
+    @Transactional(readOnly = true)
+    public Map<TargetKey, TargetInfo> describeLenient(Collection<TargetKey> keys, UUID tenantId, String tenantName) {
+        Map<AnnouncementTargetType, List<String>> byType = new EnumMap<>(AnnouncementTargetType.class);
+        keys.forEach(k -> byType.computeIfAbsent(k.type(), t -> new ArrayList<>()).add(k.id()));
+        Map<TargetKey, TargetInfo> result = new LinkedHashMap<>();
+        byType.forEach((type, ids) -> {
+            if (type == AnnouncementTargetType.TENANT) return;
+            queries.findInfo(type, ids).forEach((id, info) -> result.put(new TargetKey(type, id), info));
+        });
+        for (TargetKey key : keys) {
+            if (key.type() == AnnouncementTargetType.TENANT) {
+                result.put(key, TargetInfo.builder().type(key.type()).id(tenantId.toString())
+                        .displayName(tenantName == null ? "Toàn trung tâm" : tenantName).build());
+            }
+        }
+        return result;
     }
 
     @Transactional(readOnly = true)

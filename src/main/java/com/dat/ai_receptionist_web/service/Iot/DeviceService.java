@@ -171,9 +171,8 @@ public class DeviceService {
     @Transactional
     public void checkOffline() {
         LocalDateTime cutoff = LocalDateTime.now().minusSeconds(HEARTBEAT_TIMEOUT_SECONDS);
-        for (ManagedDevice d : devices.findByLifecycleStatusAndLastSeenAtBefore("ACTIVE", cutoff)) {
-            if (offlineGateway(d, cutoff)) continue;
-            if (events.findOpenAlert(d.getDeviceId(), "DEVICE_OFFLINE").isEmpty()) event(d, "ALERT", "DEVICE_OFFLINE", "WARNING", "OPEN", "No heartbeat for 120 seconds");
+        for (ManagedDevice d : devices.findNewOfflineAlertCandidates(cutoff)) {
+            event(d, "ALERT", "DEVICE_OFFLINE", "WARNING", "OPEN", "No heartbeat for 120 seconds");
         }
     }
 
@@ -195,7 +194,6 @@ public class DeviceService {
     private ManagedDevice authenticate(String code, String secret) { ManagedDevice d = devices.findByDeviceCode(code).orElseThrow(() -> new SecurityException("Device credentials are invalid")); if (d.getCredentialHash() == null || d.getCredentialRevokedAt() != null || !encoder.matches(secret, d.getCredentialHash())) throw new SecurityException("Device credentials are invalid"); return d; }
     private DeviceDTO.RuntimeProfile runtime(ManagedDevice d) { JsonNode own = json(d.getDesiredConfig()), gateway = json(d.getFogGatewayId() == null ? d.getDesiredConfig() : get(d.getFogGatewayId()).getDesiredConfig()); return new DeviceDTO.RuntimeProfile(gateway.path("mqttWsUrl").asText(null), gateway.path("mqttTcpHost").asText(null), gateway.path("mqttTcpPort").isInt() ? gateway.path("mqttTcpPort").intValue() : null, gateway.path("fogHttpUrl").asText(null), "taekwondo/kiosks/" + d.getDeviceCode() + "/commands", "taekwondo/devices/" + d.getDeviceCode() + "/heartbeat", own.path("heartbeatSeconds").asInt(30), d.getDesiredConfig(), d.getDesiredConfigVersion()); }
     private JsonNode json(String value) { try { return objectMapper.readTree(value); } catch (Exception e) { return objectMapper.createObjectNode(); } }
-    private boolean offlineGateway(ManagedDevice d, LocalDateTime cutoff) { return d.getFogGatewayId() != null && devices.findById(d.getFogGatewayId()).map(g -> g.getLastSeenAt() == null || g.getLastSeenAt().isBefore(cutoff)).orElse(true); }
     private List<String> applyHeartbeats(List<DeviceDTO.Heartbeat> heartbeats, ManagedDevice gateway) {
         Set<String> deviceCodes = new LinkedHashSet<>();
         for (DeviceDTO.Heartbeat heartbeat : heartbeats) {

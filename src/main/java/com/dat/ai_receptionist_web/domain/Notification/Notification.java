@@ -93,6 +93,16 @@ public class Notification extends TenantScopedEntity {
     @Column(name = "publish_completed_at")
     private LocalDateTime publishCompletedAt;
 
+    /** Thu hồi announcement (độc lập publish_status). Dòng bị thu hồi bị ẩn khỏi inbox, không xóa vật lý. */
+    @Column(name = "revoked_at")
+    private LocalDateTime revokedAt;
+
+    @Column(name = "revoked_by_user_id")
+    private UUID revokedByUserId;
+
+    @Column(name = "revoke_reason", length = 500)
+    private String revokeReason;
+
     /** Thời điểm thông báo được tạo. */
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)

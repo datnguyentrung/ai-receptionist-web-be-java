@@ -81,6 +81,8 @@ public enum PermissionDefinition {
     ANNOUNCEMENT_READ_ALL("ANNOUNCEMENT_READ_ALL", "ANNOUNCEMENT", PermissionAction.READ, "Announcement Read All"),
     ANNOUNCEMENT_READ_ASSIGNED("ANNOUNCEMENT_READ_ASSIGNED", "ANNOUNCEMENT", PermissionAction.READ, "Announcement Read Own"),
     ANNOUNCEMENT_RETRY("ANNOUNCEMENT_RETRY", "ANNOUNCEMENT", PermissionAction.UPDATE, "Announcement Retry Failed Push"),
+    ANNOUNCEMENT_REVOKE("ANNOUNCEMENT_REVOKE", "ANNOUNCEMENT", PermissionAction.UPDATE, "Announcement Revoke"),
+    ANNOUNCEMENT_REMIND("ANNOUNCEMENT_REMIND", "ANNOUNCEMENT", PermissionAction.UPDATE, "Announcement Remind Unread"),
     AUTH_SESSION_READ("AUTH_SESSION_READ", "AUTH_SESSION", PermissionAction.READ, "Auth Session Read"),
     AUTH_SESSION_CREATE("AUTH_SESSION_CREATE", "AUTH_SESSION", PermissionAction.CREATE, "Auth Session Create"),
     AUTH_SESSION_UPDATE("AUTH_SESSION_UPDATE", "AUTH_SESSION", PermissionAction.UPDATE, "Auth Session Update"),

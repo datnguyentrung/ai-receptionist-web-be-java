@@ -22,7 +22,9 @@ public class FirebaseConfig {
     private String base64Config;
 
     @Bean
-    public FirebaseApp firebaseApp() throws IOException {
+    public FirebaseApp firebaseApp(@Value("${firebase.connect-timeout-ms:5000}") int connectTimeout,
+                                   @Value("${firebase.read-timeout-ms:10000}") int readTimeout,
+                                   @Value("${firebase.write-timeout-ms:5000}") int writeTimeout) throws IOException {
         if (!FirebaseApp.getApps().isEmpty()) {
             return FirebaseApp.getInstance();
         }
@@ -30,6 +32,9 @@ public class FirebaseConfig {
         try (InputStream serviceAccount = openServiceAccount()) {
             FirebaseOptions options = FirebaseOptions.builder()
                     .setCredentials(GoogleCredentials.fromStream(serviceAccount))
+                    .setConnectTimeout(connectTimeout)
+                    .setReadTimeout(readTimeout)
+                    .setWriteTimeout(writeTimeout)
                     .build();
 
             return FirebaseApp.initializeApp(options);

@@ -190,7 +190,9 @@ public class RedisConfig implements CachingConfigurer {
     public RedisCacheManager redisCacheManager(
             LettuceConnectionFactory connectionFactory,
             CacheTtlConfig ttlConfig,
-            RedisCacheConfiguration cacheConfiguration
+            RedisCacheConfiguration cacheConfiguration,
+            @org.springframework.beans.factory.annotation.Value("${app.background.active-tenant-cache-ttl:60s}") Duration activeTenantTtl,
+            @org.springframework.beans.factory.annotation.Value("${app.background.notification-policy-cache-ttl:60s}") Duration policyTtl
     ) {
 
         // 1. Lấy cấu hình mặc định (dùng JSON serializer và TTL 7 ngày mà bạn đã setup)
@@ -208,6 +210,8 @@ public class RedisConfig implements CachingConfigurer {
         specificCacheConfigs.put("studentEnrollmentsByCode", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
         specificCacheConfigs.put("studentEnrollmentsByClass", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
         specificCacheConfigs.put("singleEnrollment", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
+        specificCacheConfigs.put("activeJobTenants", defaultConfig.entryTtl(activeTenantTtl));
+        specificCacheConfigs.put("tenantNotificationPolicies", defaultConfig.entryTtl(policyTtl));
         specificCacheConfigs.put("tenantByPath", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
         specificCacheConfigs.put("fcmTokensByRole", defaultConfig.entryTtl(ttlConfig.randomOneHour()));
 

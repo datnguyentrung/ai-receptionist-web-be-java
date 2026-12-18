@@ -24,16 +24,16 @@ class ProjectionOutboxWorkerTest {
                 7L, java.util.UUID.randomUUID(), ProjectionType.LEADERBOARD_CONDUCT, "conduct-key", "VQ_A",
                 2026, 3, null, "{}", 5L, 0
         );
-        when(outboxService.claimReadyJobs(anyInt(), anyString())).thenReturn(List.of(job));
+        when(outboxService.claimReadyJobs(anyInt(), anyString(), eq(job.tenantId()), anyInt())).thenReturn(List.of(job));
         when(outboxService.ack(eq(job.id()), eq(job.revision()), anyString())).thenReturn(false);
         when(outboxService.releaseSuperseded(eq(job.id()), eq(job.revision()), anyString())).thenReturn(true);
 
         ProjectionOutboxWorker worker = new ProjectionOutboxWorker(
-                outboxService, dispatcher, retryPolicy, new SimpleMeterRegistry()
+                outboxService, dispatcher, retryPolicy, new SimpleMeterRegistry(), mock(com.dat.ai_receptionist_web.service.Core.TenantJobRunner.class)
         );
         ReflectionTestUtils.setField(worker, "batchSize", 20);
 
-        worker.poll();
+        worker.processSignaledBatch(job.tenantId());
 
         verify(dispatcher).process(job);
         verify(outboxService).ack(eq(job.id()), eq(job.revision()), anyString());

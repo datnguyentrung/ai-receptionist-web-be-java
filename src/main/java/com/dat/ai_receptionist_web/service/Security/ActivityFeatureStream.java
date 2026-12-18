@@ -74,7 +74,8 @@ public class ActivityFeatureStream {
   }); }catch(RejectedExecutionException e) { client.busy.set(false); remove(emitter); }
  }
  private void broadcast(ActivityFeatureSnapshot snapshot) { clients.forEach((emitter,client)->send(emitter,client,snapshot)); }
- @Scheduled(fixedDelay=20000,initialDelay=20000)
+ @Scheduled(fixedDelayString = "${app.background.feature-heartbeat-delay-ms:20000}",
+            initialDelayString = "${app.background.feature-heartbeat-delay-ms:20000}")
  public void heartbeat() {
   if(clients.isEmpty())return;
   clients.forEach((emitter,client)-> { if(client.busy.get() && System.currentTimeMillis()-client.sendingSince>10000)remove(emitter); });

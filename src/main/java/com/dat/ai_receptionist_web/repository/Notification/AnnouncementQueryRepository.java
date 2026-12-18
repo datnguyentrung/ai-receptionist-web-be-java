@@ -1,6 +1,7 @@
 package com.dat.ai_receptionist_web.repository.Notification;
 
 import com.dat.ai_receptionist_web.enums.Notification.AnnouncementTargetType;
+import com.dat.ai_receptionist_web.repository.Training.StaffAssignmentScopeRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Query;
@@ -13,19 +14,31 @@ import java.util.*;
 /**
  * Read-only truy vấn phục vụ Manual Announcement. Toàn bộ là projection (id/scalar), không load entity graph.
  * Tenant isolation do RLS (app.tenant_id) bảo đảm; các query native vẫn lọc tenant_id rõ ràng.
+ * Truy vấn "ai được phân công vào đâu" (phục vụ ủy quyền) nằm ở {@code StaffAssignmentScopeRepository}.
  */
 @Repository
 public class AnnouncementQueryRepository {
-    private static final String VALID_ENROLLMENT_TODAY = """
-            e.status in (com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus.ACTIVE,
-                         com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus.PENDING_START)
-            and (e.endDate is null or e.endDate >= :today)""";
+    private static final String VALID_ENROLLMENT_TODAY = StaffAssignmentScopeRepository.VALID_ENROLLMENT_TODAY;
+    private static final java.time.format.DateTimeFormatter HHMM = java.time.format.DateTimeFormatter.ofPattern("HH:mm");
 
     @PersistenceContext
     private EntityManager em;
 
+    /**
+     * Thông tin hiển thị của một target. Các trường có cấu trúc (status/weekday/startTime/...) là nullable và chỉ
+     * điền khi áp dụng cho loại target. Không chứa số điện thoại hay dữ liệu cá nhân ngoài tên (và mã học viên).
+     */
+    @lombok.Builder
     public record TargetInfo(AnnouncementTargetType type, String id, String displayName, String description,
-                             Long branchId, String branchName, UUID courseId, String courseName) {
+                             Long branchId, String branchName, UUID courseId, String courseName,
+                             String status, String weekday, String startTime, String endTime, String sessionDate,
+                             String sessionStatus, UUID courseScheduleId, String branchAddress, String studentCode,
+                             String roleCode) {
+        public TargetInfo(AnnouncementTargetType type, String id, String displayName, String description,
+                          Long branchId, String branchName, UUID courseId, String courseName) {
+            this(type, id, displayName, description, branchId, branchName, courseId, courseName,
+                    null, null, null, null, null, null, null, null, null, null);
+        }
     }
 
     public record SessionInfo(UUID sessionId, UUID courseScheduleId, UUID courseId, LocalDate sessionDate,
@@ -37,6 +50,12 @@ public class AnnouncementQueryRepository {
 
     // ---------- Target existence + display (snapshot names come from DB only) ----------
 
+    /** Tên hiển thị trung tính cho tài khoản không có người sở hữu: KHÔNG dùng số điện thoại (PII). */
+    public static String anonymousAccountName(String userId) {
+        String compact = userId == null ? "" : userId.replace("-", "");
+        return "Tài khoản #" + (compact.length() > 8 ? compact.substring(0, 8) : compact);
+    }
+
     public Map<String, TargetInfo> findInfo(AnnouncementTargetType type, Collection<String> ids) {
         if (ids.isEmpty()) return Map.of();
         Map<String, TargetInfo> result = new LinkedHashMap<>();
@@ -45,71 +64,91 @@ public class AnnouncementQueryRepository {
                 Set<Long> keys = new LinkedHashSet<>();
                 ids.forEach(id -> keys.add(Long.parseLong(id)));
                 for (Object[] r : rows("select b.branchId, b.name, b.address from Branch b where b.branchId in :ids", "ids", keys)) {
-                    result.put(String.valueOf(r[0]), new TargetInfo(type, String.valueOf(r[0]), (String) r[1], (String) r[2],
-                            (Long) r[0], (String) r[1], null, null));
+                    result.put(String.valueOf(r[0]), TargetInfo.builder().type(type).id(String.valueOf(r[0]))
+                            .displayName((String) r[1]).description((String) r[2]).branchId((Long) r[0])
+                            .branchName((String) r[1]).branchAddress((String) r[2]).build());
                 }
             }
             case COURSE -> {
                 for (Object[] r : rows("select c.courseId, c.name from Course c where c.courseId in :ids", "ids", uuids(ids))) {
-                    result.put(r[0].toString(), new TargetInfo(type, r[0].toString(), (String) r[1], null,
-                            null, null, (UUID) r[0], (String) r[1]));
+                    result.put(r[0].toString(), TargetInfo.builder().type(type).id(r[0].toString())
+                            .displayName((String) r[1]).courseId((UUID) r[0]).courseName((String) r[1]).build());
                 }
             }
             case COURSE_SCHEDULE -> {
                 for (Object[] r : rows("""
                         select cs.courseScheduleId, cs.course.name, cs.course.courseId, cs.classSchedule.weekday,
                                cs.classSchedule.startTime, cs.classSchedule.endTime,
-                               cs.classSchedule.branch.branchId, cs.classSchedule.branch.name
+                               cs.classSchedule.branch.branchId, cs.classSchedule.branch.name, cs.status,
+                               cs.classSchedule.branch.address
                         from CourseSchedule cs where cs.courseScheduleId in :ids""", "ids", uuids(ids))) {
-                    result.put(r[0].toString(), new TargetInfo(type, r[0].toString(), (String) r[1],
-                            slot(r[3], r[4], r[5]), (Long) r[6], (String) r[7], (UUID) r[2], (String) r[1]));
+                    result.put(r[0].toString(), TargetInfo.builder().type(type).id(r[0].toString())
+                            .displayName((String) r[1]).description(slot(r[3], r[4], r[5])).branchId((Long) r[6])
+                            .branchName((String) r[7]).courseId((UUID) r[2]).courseName((String) r[1])
+                            .status(str(r[8])).weekday(str(r[3])).startTime(hhmm(r[4])).endTime(hhmm(r[5]))
+                            .courseScheduleId((UUID) r[0]).branchAddress((String) r[9]).build());
                 }
             }
             case CLASS_SCHEDULE -> {
                 for (Object[] r : rows("""
-                        select s.scheduleId, s.weekday, s.startTime, s.endTime, s.branch.branchId, s.branch.name
+                        select s.scheduleId, s.weekday, s.startTime, s.endTime, s.branch.branchId, s.branch.name,
+                               s.branch.address
                         from ClassSchedule s where s.scheduleId in :ids""", "ids", uuids(ids))) {
-                    result.put(r[0].toString(), new TargetInfo(type, r[0].toString(), r[5] + " - " + slot(r[1], r[2], r[3]),
-                            slot(r[1], r[2], r[3]), (Long) r[4], (String) r[5], null, null));
+                    result.put(r[0].toString(), TargetInfo.builder().type(type).id(r[0].toString())
+                            .displayName(r[5] + " - " + slot(r[1], r[2], r[3])).description(slot(r[1], r[2], r[3]))
+                            .branchId((Long) r[4]).branchName((String) r[5]).weekday(str(r[1]))
+                            .startTime(hhmm(r[2])).endTime(hhmm(r[3])).branchAddress((String) r[6]).build());
                 }
             }
             case CLASS_SESSION -> {
                 for (Object[] r : rows("""
                         select s.classSessionId, s.course.name, s.course.courseId, s.sessionDate, s.startTime, s.endTime,
-                               s.courseSchedule.classSchedule.branch.branchId, s.courseSchedule.classSchedule.branch.name
+                               s.courseSchedule.classSchedule.branch.branchId, s.courseSchedule.classSchedule.branch.name,
+                               s.status, s.courseSchedule.courseScheduleId, s.courseSchedule.classSchedule.weekday,
+                               s.courseSchedule.classSchedule.branch.address
                         from ClassSession s where s.classSessionId in :ids""", "ids", uuids(ids))) {
-                    result.put(r[0].toString(), new TargetInfo(type, r[0].toString(),
-                            r[1] + " - " + r[3], r[4] + "-" + r[5], (Long) r[6], (String) r[7], (UUID) r[2], (String) r[1]));
+                    result.put(r[0].toString(), TargetInfo.builder().type(type).id(r[0].toString())
+                            .displayName(r[1] + " - " + r[3]).description(r[4] + "-" + r[5]).branchId((Long) r[6])
+                            .branchName((String) r[7]).courseId((UUID) r[2]).courseName((String) r[1])
+                            .status(str(r[8])).sessionStatus(str(r[8])).sessionDate(str(r[3])).startTime(hhmm(r[4]))
+                            .endTime(hhmm(r[5])).courseScheduleId((UUID) r[9]).weekday(str(r[10]))
+                            .branchAddress((String) r[11]).build());
                 }
             }
             case TRAINING_PLAN -> {
                 for (Object[] r : rows("""
-                        select p.trainingPlanId, p.course.name, p.course.courseId, p.durationMonths, p.requiredSessionsPerWeek
+                        select p.trainingPlanId, p.course.name, p.course.courseId, p.durationMonths, p.requiredSessionsPerWeek,
+                               p.status
                         from TrainingPlan p where p.trainingPlanId in :ids""", "ids", uuids(ids))) {
-                    result.put(r[0].toString(), new TargetInfo(type, r[0].toString(),
-                            r[1] + " - " + r[3] + " tháng", r[4] + " buổi/tuần", null, null, (UUID) r[2], (String) r[1]));
+                    result.put(r[0].toString(), TargetInfo.builder().type(type).id(r[0].toString())
+                            .displayName(r[1] + " - " + r[3] + " tháng").description(r[4] + " buổi/tuần")
+                            .courseId((UUID) r[2]).courseName((String) r[1]).status(str(r[5])).build());
                 }
             }
             case PERSON -> {
-                for (Object[] r : rows("select p.personId, p.fullName from Person p where p.personId in :ids", "ids", uuids(ids))) {
-                    result.put(r[0].toString(), new TargetInfo(type, r[0].toString(), (String) r[1], null, null, null, null, null));
+                for (Object[] r : rows("select p.personId, p.fullName, p.personCode from Person p where p.personId in :ids",
+                        "ids", uuids(ids))) {
+                    result.put(r[0].toString(), TargetInfo.builder().type(type).id(r[0].toString())
+                            .displayName((String) r[1]).studentCode((String) r[2]).build());
                 }
             }
             case USER -> {
+                // KHÔNG fallback sang số điện thoại (PII): tài khoản không có người sở hữu hiển thị tên trung tính.
                 for (Object[] r : rows("""
-                        select u.userId, coalesce(
-                            (select min(up.person.fullName) from UserPerson up
+                        select u.userId, (select min(up.person.fullName) from UserPerson up
                               where up.user = u and up.relationshipType = com.dat.ai_receptionist_web.enums.Security.RelationshipType.OWNER
-                                and up.active = true), u.phoneNumber)
+                                and up.active = true)
                         from User u where u.userId in :ids
                           and exists (select 1 from TenantMembership tm where tm.user = u
                                       and tm.status = com.dat.ai_receptionist_web.enums.Core.TenantMembershipStatus.ACTIVE)""", "ids", uuids(ids))) {
-                    result.put(r[0].toString(), new TargetInfo(type, r[0].toString(), (String) r[1], null, null, null, null, null));
+                    String name = r[1] == null || ((String) r[1]).isBlank() ? anonymousAccountName(r[0].toString()) : (String) r[1];
+                    result.put(r[0].toString(), TargetInfo.builder().type(type).id(r[0].toString()).displayName(name).build());
                 }
             }
             case ROLE -> {
                 for (Object[] r : rows("select r.code, r.name from Role r where r.code in :ids", "ids", ids)) {
-                    result.put((String) r[0], new TargetInfo(type, (String) r[0], (String) r[1], null, null, null, null, null));
+                    result.put((String) r[0], TargetInfo.builder().type(type).id((String) r[0]).displayName((String) r[1])
+                            .roleCode((String) r[0]).build());
                 }
             }
             case TENANT -> {
@@ -117,6 +156,14 @@ public class AnnouncementQueryRepository {
             }
         }
         return result;
+    }
+
+    private static String str(Object value) {
+        return value == null ? null : value.toString();
+    }
+
+    private static String hhmm(Object time) {
+        return time instanceof LocalTime t ? t.format(HHMM) : time == null ? null : time.toString();
     }
 
     // ---------- Paged target listing for /targets ----------
@@ -127,7 +174,7 @@ public class AnnouncementQueryRepository {
     public TargetPage listTargets(AnnouncementTargetType type, String keyword, Long branchId, UUID courseId,
                                   UUID courseScheduleId, LocalDate from, LocalDate to,
                                   Set<UUID> restrictToCourseScheduleIds, LocalDate today, int page, int size) {
-        String kw = keyword == null || keyword.isBlank() ? null : "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
+        String kw = keyword == null || keyword.isBlank() ? null : AnnouncementLike.contains(keyword);
         boolean restricted = restrictToCourseScheduleIds != null;
         if (restricted && restrictToCourseScheduleIds.isEmpty()) return new TargetPage(List.of(), 0);
         Map<String, Object> params = new HashMap<>();
@@ -139,17 +186,17 @@ public class AnnouncementQueryRepository {
         switch (type) {
             case BRANCH -> {
                 entity = "Branch x"; idExpr = "cast(x.branchId as string)"; order = "x.name";
-                if (kw != null) where.append(" and lower(x.name) like :kw");
+                if (kw != null) where.append(" and lower(x.name) like :kw escape '!'");
             }
             case COURSE -> {
                 entity = "Course x"; idExpr = "cast(x.courseId as string)"; order = "x.name";
-                if (kw != null) where.append(" and lower(x.name) like :kw");
+                if (kw != null) where.append(" and lower(x.name) like :kw escape '!'");
             }
             case COURSE_SCHEDULE -> {
                 entity = "CourseSchedule x"; idExpr = "cast(x.courseScheduleId as string)";
                 order = "x.course.name, x.classSchedule.weekday, x.classSchedule.startTime";
                 where.append(" and x.status = com.dat.ai_receptionist_web.enums.Core.ScheduleStatus.ACTIVE");
-                if (kw != null) where.append(" and lower(x.course.name) like :kw");
+                if (kw != null) where.append(" and lower(x.course.name) like :kw escape '!'");
                 if (branchId != null) { where.append(" and x.classSchedule.branch.branchId = :branchId"); params.put("branchId", branchId); }
                 if (courseId != null) { where.append(" and x.course.courseId = :courseId"); params.put("courseId", courseId); }
                 if (restricted) { where.append(" and x.courseScheduleId in :restrict"); params.put("restrict", restrictToCourseScheduleIds); }
@@ -157,7 +204,7 @@ public class AnnouncementQueryRepository {
             case CLASS_SCHEDULE -> {
                 entity = "ClassSchedule x"; idExpr = "cast(x.scheduleId as string)";
                 order = "x.branch.name, x.weekday, x.startTime";
-                if (kw != null) where.append(" and lower(x.branch.name) like :kw");
+                if (kw != null) where.append(" and lower(x.branch.name) like :kw escape '!'");
                 if (branchId != null) { where.append(" and x.branch.branchId = :branchId"); params.put("branchId", branchId); }
             }
             case CLASS_SESSION -> {
@@ -165,7 +212,7 @@ public class AnnouncementQueryRepository {
                 where.append(" and x.sessionDate >= :from and x.sessionDate <= :to");
                 params.put("from", from == null ? today.minusDays(7) : from);
                 params.put("to", to == null ? today.plusDays(30) : to);
-                if (kw != null) where.append(" and lower(x.course.name) like :kw");
+                if (kw != null) where.append(" and lower(x.course.name) like :kw escape '!'");
                 if (branchId != null) { where.append(" and x.courseSchedule.classSchedule.branch.branchId = :branchId"); params.put("branchId", branchId); }
                 if (courseId != null) { where.append(" and x.course.courseId = :courseId"); params.put("courseId", courseId); }
                 if (courseScheduleId != null) { where.append(" and x.courseSchedule.courseScheduleId = :csId"); params.put("csId", courseScheduleId); }
@@ -174,14 +221,14 @@ public class AnnouncementQueryRepository {
             case TRAINING_PLAN -> {
                 entity = "TrainingPlan x"; idExpr = "cast(x.trainingPlanId as string)"; order = "x.course.name, x.durationMonths";
                 where.append(" and x.status = com.dat.ai_receptionist_web.enums.Catalog.TrainingPlanStatus.ACTIVE");
-                if (kw != null) where.append(" and lower(x.course.name) like :kw");
+                if (kw != null) where.append(" and lower(x.course.name) like :kw escape '!'");
                 if (courseId != null) { where.append(" and x.course.courseId = :courseId"); params.put("courseId", courseId); }
             }
             case PERSON -> {
                 // Không liệt kê toàn bộ người: cần keyword (phạm vi rộng) hoặc giới hạn theo lớp được phân công.
                 if (!restricted && kw == null) return new TargetPage(List.of(), 0);
                 entity = "Person x"; idExpr = "cast(x.personId as string)"; order = "x.fullName";
-                if (kw != null) where.append(" and lower(x.fullName) like :kw");
+                if (kw != null) where.append(" and lower(x.fullName) like :kw escape '!'");
                 if (restricted) {
                     where.append(" " + """
                              and exists (select 1 from StudentEnrollmentSchedule ses join ses.studentEnrollment e
@@ -195,13 +242,13 @@ public class AnnouncementQueryRepository {
             case ROLE -> {
                 if (restricted) return new TargetPage(List.of(), 0);
                 entity = "Role x"; idExpr = "x.code"; order = "x.name";
-                if (kw != null) where.append(" and lower(x.name) like :kw");
+                if (kw != null) where.append(" and lower(x.name) like :kw escape '!'");
             }
             case USER -> {
                 if (restricted || kw == null) return new TargetPage(List.of(), 0);
                 entity = "User x"; idExpr = "cast(x.userId as string)"; order = "x.createdAt";
                 where.append(" and exists (select 1 from TenantMembership tm where tm.user = x and tm.status = com.dat.ai_receptionist_web.enums.Core.TenantMembershipStatus.ACTIVE)");
-                where.append(" and exists (select 1 from UserPerson up where up.user = x and lower(up.person.fullName) like :kw)");
+                where.append(" and exists (select 1 from UserPerson up where up.user = x and lower(up.person.fullName) like :kw escape '!')");
             }
             default -> {
                 return new TargetPage(List.of(), 0);
@@ -308,7 +355,15 @@ public class AnnouncementQueryRepository {
         };
     }
 
-    /** User ids có ít nhất một role khác GUARDIAN trong tenant (nhân sự toàn trung tâm). */
+    /**
+     * User ids có ít nhất một role khác GUARDIAN trong tenant (nhân sự toàn trung tâm).
+     *
+     * <p>PENDING BUSINESS DECISION #5 ("tenant STAFF" là ai): đây là định nghĩa dựa trên TÊN role ('GUARDIAN') dành cho
+     * RECIPIENT RESOLUTION (không phải ủy quyền gửi). Mọi người giữ role khác GUARDIAN (kể cả FINANCE_STAFF, SYSTEM_ADMIN
+     * và role tương lai) đều bị tính là staff. Chưa có cơ chế sạch thay thế trong codebase (position không mang quyền;
+     * gán theo CourseStaffAssignment sẽ loại admin/tài chính). Giữ nguyên hành vi hiện tại cho tới khi nghiệp vụ chốt.
+     * Chỉ dùng cho audience STAFF của target TENANT (cần ANNOUNCEMENT_SEND_TENANT).
+     */
     public Set<UUID> nonGuardianRoleUserIds(UUID tenantId) {
         @SuppressWarnings("unchecked")
         List<UUID> rows = em.createNativeQuery("""
@@ -316,42 +371,6 @@ public class AnnouncementQueryRepository {
                 where ur.tenant_id = :tenantId and ur.role_id <> 'GUARDIAN'""", UUID.class)
                 .setParameter("tenantId", tenantId).getResultList();
         return new LinkedHashSet<>(rows);
-    }
-
-    // ---------- Authorization facts ----------
-
-    /** CourseSchedule mà nhân sự đang được phân công ACTIVE tại ngày {@code date}. */
-    public Set<UUID> assignedCourseScheduleIds(UUID staffPersonId, LocalDate date) {
-        return ids(em.createQuery("""
-                select distinct a.courseSchedule.courseScheduleId from CourseStaffAssignment a
-                where a.staffPerson.personId = :staff
-                  and a.assignmentStatus = com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ACTIVE
-                  and a.startDate <= :date and (a.endDate is null or a.endDate >= :date)""", UUID.class)
-                .setParameter("staff", staffPersonId).setParameter("date", date));
-    }
-
-    public boolean hasActiveAssignment(UUID staffPersonId, UUID courseScheduleId, LocalDate date) {
-        Long count = em.createQuery("""
-                select count(a) from CourseStaffAssignment a
-                where a.staffPerson.personId = :staff and a.courseSchedule.courseScheduleId = :cs
-                  and a.assignmentStatus = com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ACTIVE
-                  and a.startDate <= :date and (a.endDate is null or a.endDate >= :date)""", Long.class)
-                .setParameter("staff", staffPersonId).setParameter("cs", courseScheduleId).setParameter("date", date)
-                .getSingleResult();
-        return count > 0;
-    }
-
-    /** Person id học viên đang đăng ký lịch cố định thuộc một trong các courseSchedule cho trước. */
-    public Set<UUID> studentPersonIdsInSchedules(Collection<UUID> courseScheduleIds, Collection<UUID> candidatePersonIds,
-                                                  LocalDate today) {
-        if (courseScheduleIds.isEmpty() || candidatePersonIds.isEmpty()) return Set.of();
-        return ids(em.createQuery("""
-                select distinct e.studentPerson.personId from StudentEnrollmentSchedule ses join ses.studentEnrollment e
-                where ses.courseSchedule.courseScheduleId in :cs and e.studentPerson.personId in :persons
-                  and ses.status = com.dat.ai_receptionist_web.enums.Training.EnrollmentScheduleStatus.ACTIVE
-                  and (ses.effectiveTo is null or ses.effectiveTo >= :today) and\s""" + VALID_ENROLLMENT_TODAY, UUID.class)
-                .setParameter("cs", courseScheduleIds).setParameter("persons", candidatePersonIds)
-                .setParameter("today", today));
     }
 
     // ---------- helpers ----------

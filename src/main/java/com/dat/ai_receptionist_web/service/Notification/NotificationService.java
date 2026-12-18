@@ -21,6 +21,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.dat.ai_receptionist_web.config.AnnouncementProperties;
+import com.dat.ai_receptionist_web.enums.Notification.AnnouncementPushStatus;
+import java.time.LocalDateTime;
 import java.util.*;
 @Service
 @RequiredArgsConstructor
@@ -34,7 +37,13 @@ public class NotificationService {
     private final NotificationRecipientEligibilityPolicy eligibilityPolicy;
     private final NotificationDeliveryService deliveryService;
     private final NotificationMapper notificationMapper;
-    private final TransactionAfterCommitExecutor afterCommitExecutor;
+    private final AnnouncementProperties deliveryProperties;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver accessContextResolver;
+
+    private com.dat.ai_receptionist_web.service.Security.access.AccessContext currentContext() {
+        return accessContextResolver == null ? null : accessContextResolver.current();
+    }
 
     /**
      * Tác dụng: Lấy danh sách bản ghi theo điều kiện phân trang.
@@ -43,7 +52,8 @@ public class NotificationService {
      */
     @Transactional(readOnly = true)
     public PageResponse<NotificationDTO.SimpleResponse> list(Pageable pageable) {
-        return PageResponse.of(notificationRepository.findAll(pageable), notificationMapper::toSimpleResponse);
+        // Announcement không đi qua kênh legacy: chỉ đọc qua /announcements (scope + quyền riêng).
+        return PageResponse.of(notificationRepository.findLegacyVisible(pageable), notificationMapper::toSimpleResponse);
     }
 
     /**
@@ -53,7 +63,15 @@ public class NotificationService {
      */
     @Transactional(readOnly = true)
     public NotificationDTO.Response get(UUID id) {
-        return notificationMapper.toResponse(find(id));
+        Notification notification = find(id);
+        if (LegacyAnnouncementGuard.isAnnouncement(notification)) {
+            var ctx = currentContext();
+            if (ctx == null || !ctx.hasPermission(
+                    com.dat.ai_receptionist_web.enums.Security.PermissionDefinition.ANNOUNCEMENT_READ_ALL.getCode())) {
+                throw new ApiException(com.dat.ai_receptionist_web.error.code.AnnouncementErrorCode.ANNOUNCEMENT_ACCESS_DENIED);
+            }
+        }
+        return notificationMapper.toResponse(notification);
     }
 
     /**
@@ -63,7 +81,21 @@ public class NotificationService {
      */
     @Transactional
     public NotificationDTO.Response create(NotificationDTO.CreateRequest request) {
-        return createInternal(request, true)
+        // Kênh legacy không được tạo announcement: bỏ qua scope phân công, idempotency, rate limit và audit.
+        if (request.type() == com.dat.ai_receptionist_web.enums.Notification.NotificationType.ANNOUNCEMENT
+                || (request.notificationKey() != null && ANNOUNCEMENT_KEYS.contains(request.notificationKey()))) {
+            throw new ApiException(com.dat.ai_receptionist_web.error.code.AnnouncementErrorCode.ANNOUNCEMENT_ACCESS_DENIED,
+                    "Announcements must be sent through /api/v1/notifications/announcements");
+        }
+        // Đường HTTP: người dùng không được phát sóng theo role/permission nếu không có quyền gửi toàn tenant.
+        var ctx = currentContext();
+        boolean broadcast = !safe(request.recipientRoleCodes()).isEmpty() || !safe(request.recipientPermissionCodes()).isEmpty();
+        if (broadcast && (ctx == null || !ctx.hasPermission(
+                com.dat.ai_receptionist_web.enums.Security.PermissionDefinition.ANNOUNCEMENT_SEND_TENANT.getCode()))) {
+            throw new ApiException(com.dat.ai_receptionist_web.error.code.AnnouncementErrorCode.ANNOUNCEMENT_ACCESS_DENIED,
+                    "Broadcasting by role or permission requires tenant-wide announcement permission");
+        }
+        return createInternal(request, true, ctx)
                 .orElseThrow(() -> new ApiException(NotificationErrorCode.NOTIFICATION_RECIPIENT_REQUIRED));
     }
 
@@ -72,11 +104,12 @@ public class NotificationService {
      */
     @Transactional
     public Optional<NotificationDTO.Response> createIfHasRecipients(NotificationDTO.CreateRequest request) {
-        return createInternal(request, false);
+        return createInternal(request, false, null);
     }
 
     private Optional<NotificationDTO.Response> createInternal(NotificationDTO.CreateRequest request,
-                                                              boolean requireRecipients) {
+                                                              boolean requireRecipients,
+                                                              com.dat.ai_receptionist_web.service.Security.access.AccessContext sender) {
         UUID tenantId = TenantContext.requireTenantId();
         String occurrenceKey = (request.occurrenceKey() != null && !request.occurrenceKey().isBlank())
                 ? request.occurrenceKey().trim()
@@ -104,6 +137,8 @@ public class NotificationService {
                 .payload(request.payload())
                 .notificationKey(request.notificationKey())
                 .occurrenceKey(occurrenceKey)
+                .createdByUserId(sender == null ? null : sender.userId())
+                .createdByPersonId(sender == null ? null : sender.activePersonId())
                 .build());
         List<NotificationRecipient> recipients = targets.stream()
                 .map(resolved -> recipientService.createRecipient(
@@ -114,14 +149,17 @@ public class NotificationService {
                         resolved.candidateUserPerson(),
                         EligibilityResult.ALLOW))
                 .toList();
+        LocalDateTime queuedAt = LocalDateTime.now();
+        recipients.forEach(recipient -> {
+            recipient.setPushStatus(AnnouncementPushStatus.PENDING);
+            recipient.setPushNextAttemptAt(queuedAt);
+            recipient.setPushAttemptLimit(deliveryProperties.getMaxAttempts());
+        });
         recipientService.saveAll(recipients);
         log.info("[NOTIFICATION_TRACE] Persisted notification id={} type={} recipients={} referenceType={} referenceId={}",
                 notification.getNotificationId(), notification.getNotificationType(), recipients.size(),
                 notification.getReferenceType(), notification.getReferenceId());
-        afterCommitExecutor.afterCommit(() -> {
-            log.info("[NOTIFICATION_TRACE] Starting delivery notificationId={}", notification.getNotificationId());
-            deliveryService.deliver(notification.getNotificationId());
-        });
+        deliveryService.signalAfterCommit();
         return Optional.of(notificationMapper.toResponse(notification.getNotificationId(), recipients.size()));
     }
 
@@ -133,6 +171,7 @@ public class NotificationService {
     @Transactional
     public NotificationDTO.Response update(UUID id, NotificationDTO.UpdateRequest request) {
         Notification notification = find(id);
+        rejectAnnouncementMutation(notification);
         notificationMapper.updateEntity(request, notification);
         return notificationMapper.toResponse(notificationRepository.save(notification));
     }
@@ -144,7 +183,20 @@ public class NotificationService {
      */
     @Transactional
     public void delete(UUID id) {
-        notificationRepository.delete(find(id));
+        Notification notification = find(id);
+        rejectAnnouncementMutation(notification);
+        notificationRepository.delete(notification);
+    }
+
+    private static final Set<String> ANNOUNCEMENT_KEYS = LegacyAnnouncementGuard.KEYS;
+
+    /** Announcement là bất biến qua kênh legacy: không sửa/xóa (đã có người nhận, thống kê, audit). */
+    private static void rejectAnnouncementMutation(Notification notification) {
+        if ((notification.getNotificationKey() != null && ANNOUNCEMENT_KEYS.contains(notification.getNotificationKey())) || notification.getPublishStatus() != null
+                || notification.getAudienceSpec() != null) {
+            throw new ApiException(com.dat.ai_receptionist_web.error.code.AnnouncementErrorCode.ANNOUNCEMENT_ACCESS_DENIED,
+                    "Announcements cannot be modified through /api/v1/notifications");
+        }
     }
 
     /**
@@ -169,10 +221,10 @@ public class NotificationService {
 
         Set<String> roleCodes = safe(request.recipientRoleCodes());
         if (!roleCodes.isEmpty()) {
-            Set<UUID> roleUserIds = new LinkedHashSet<>();
-            roleCodes.stream()
+            Set<String> normalizedRoles = roleCodes.stream()
                     .map(code -> code.trim().toUpperCase(Locale.ROOT))
-                    .forEach(roleCode -> roleUserIds.addAll(userRepository.findUserIdsByRoleCode(tenantId, roleCode)));
+                    .collect(java.util.stream.Collectors.toSet());
+            Set<UUID> roleUserIds = new LinkedHashSet<>(userRepository.findUserIdsByRoleCodes(tenantId, normalizedRoles));
             if (!roleUserIds.isEmpty()) {
                 Set<UUID> activeRoleUserIds = tenantMembershipRepository.findActiveUserIdsInTenant(tenantId, roleUserIds);
                 roleUserIds.stream()
@@ -184,10 +236,11 @@ public class NotificationService {
 
         Set<String> permissionCodes = safe(request.recipientPermissionCodes());
         if (!permissionCodes.isEmpty()) {
-            Set<UUID> permissionUserIds = new LinkedHashSet<>();
-            permissionCodes.stream()
+            Set<String> normalizedPermissions = permissionCodes.stream()
                     .map(code -> code.trim().toUpperCase(Locale.ROOT))
-                    .forEach(permCode -> permissionUserIds.addAll(userRepository.findUserIdsByPermissionCode(tenantId, permCode)));
+                    .collect(java.util.stream.Collectors.toSet());
+            Set<UUID> permissionUserIds = new LinkedHashSet<>(
+                    userRepository.findUserIdsByPermissionCodes(tenantId, normalizedPermissions));
             if (!permissionUserIds.isEmpty()) {
                 Set<UUID> activePermUserIds = tenantMembershipRepository.findActiveUserIdsInTenant(tenantId, permissionUserIds);
                 permissionUserIds.stream()

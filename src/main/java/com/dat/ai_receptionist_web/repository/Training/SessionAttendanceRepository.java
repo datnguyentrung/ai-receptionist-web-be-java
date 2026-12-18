@@ -54,6 +54,21 @@ public interface SessionAttendanceRepository extends
     List<SessionAttendance> findByClassSession_ClassSessionId(UUID classSessionId);
 
     @Query("""
+        select p.personId as personId, p.fullName as fullName, count(a) as sessionCount
+        from SessionAttendance a join a.person p
+        where a.classSession.classSessionId in :sessionIds
+          and a.evaluationStatus <> com.dat.ai_receptionist_web.enums.Training.EvaluationStatus.PENDING
+        group by p.personId, p.fullName
+        """)
+    List<EvaluatedSessionCount> countEvaluatedSessionsByPerson(@Param("sessionIds") java.util.Collection<UUID> sessionIds);
+
+    interface EvaluatedSessionCount {
+        UUID getPersonId();
+        String getFullName();
+        long getSessionCount();
+    }
+
+    @Query("""
         select distinct a
         from SessionAttendance a
         join fetch a.classSession session

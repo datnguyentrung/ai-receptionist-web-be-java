@@ -39,7 +39,7 @@ public class MarketingAndCoreNotificationScheduler {
     private final StudentEnrollmentRepository enrollmentRepository;
     private final PersonRepository personRepository;
 
-    @Scheduled(cron = "0 0 8 * * *", zone = "Asia/Ho_Chi_Minh")
+    @Scheduled(cron = "${app.background.marketing-notifications-cron:0 0 8 * * *}", zone = "Asia/Ho_Chi_Minh")
     public void runDailyNotifications() {
         tenantJobRunner.runForAllActiveTenants("marketing-core-daily", this::processDailyTenant);
     }
@@ -152,11 +152,14 @@ public class MarketingAndCoreNotificationScheduler {
 
     private void processCourseCapacity(UUID tenantId, LocalDate today) {
         int thresholdPct = coordinator.getIntParam(tenantId, NotificationEventCode.COURSE_CAPACITY_WARNING, "thresholdPercent", 90);
-        for (Course course : courseRepository.findAllByTenantIdAndStatus(tenantId, CourseStatus.ACTIVE)) {
-            if (course.getCapacity() <= 0) {
-                continue;
-            }
-            int occupied = Math.toIntExact(enrollmentRepository.countCurrentStudentsByCourseId(course.getCourseId(), today));
+        List<Course> courses = courseRepository.findAllByTenantIdAndStatus(tenantId, CourseStatus.ACTIVE)
+                .stream().filter(course -> course.getCapacity() > 0).toList();
+        if (courses.isEmpty()) return;
+        Map<UUID, Long> occupiedByCourse = new HashMap<>();
+        enrollmentRepository.countCurrentStudentsByCourseIds(courses.stream().map(Course::getCourseId).toList(), today)
+                .forEach(row -> occupiedByCourse.put(row.getCourseId(), row.getStudentCount()));
+        for (Course course : courses) {
+            int occupied = Math.toIntExact(occupiedByCourse.getOrDefault(course.getCourseId(), 0L));
             int pct = (occupied * 100) / course.getCapacity();
             if (pct >= thresholdPct) {
                 coordinator.fireOnce(NotificationEventCode.COURSE_CAPACITY_WARNING, course.getCourseId(), () ->

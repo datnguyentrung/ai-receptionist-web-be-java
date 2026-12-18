@@ -6,32 +6,43 @@ import org.springframework.transaction.support.AbstractPlatformTransactionManage
 import org.springframework.transaction.support.DefaultTransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 class TransactionAfterCommitExecutorTest {
     @Test
-    void runsAfterCommitWorkInANewTransaction() {
-        CountingTransactionManager transactionManager = new CountingTransactionManager();
-        TransactionAfterCommitExecutor executor = new TransactionAfterCommitExecutor(transactionManager);
-        AtomicInteger callbackCount = new AtomicInteger();
+    void wakesRabbitOnlyAfterCommitAndCoalescesTheSameTenantSignal() {
+        var rabbit = org.mockito.Mockito.mock(org.springframework.amqp.rabbit.core.RabbitTemplate.class);
+        var publisher = new NotificationDeliveryService(rabbit);
+        var manager = new CountingTransactionManager();
+        var transaction = new TransactionTemplate(manager);
+        var tenant = java.util.UUID.randomUUID();
+        var otherTenant = java.util.UUID.randomUUID();
 
-        new TransactionTemplate(transactionManager).executeWithoutResult(status ->
-                executor.afterCommit(callbackCount::incrementAndGet));
+        transaction.executeWithoutResult(status -> {
+            com.dat.ai_receptionist_web.context.TenantContext.runWithTenant(tenant, () -> {
+                publisher.signalAfterCommit();
+                publisher.signalAfterCommit();
+            });
+            com.dat.ai_receptionist_web.context.TenantContext.runWithTenant(otherTenant, publisher::signalAfterCommit);
+            org.mockito.Mockito.verifyNoInteractions(rabbit);
+        });
 
-        assertThat(callbackCount).hasValue(1);
-        assertThat(transactionManager.beginCount).isEqualTo(2);
-        assertThat(transactionManager.propagations).containsExactly(
-                TransactionDefinition.PROPAGATION_REQUIRED,
-                TransactionDefinition.PROPAGATION_REQUIRES_NEW
-        );
+        String exchange = com.dat.ai_receptionist_web.config.RabbitMQConfig.EXCHANGE_NAME;
+        String routingKey = com.dat.ai_receptionist_web.config.RabbitMQConfig.NOTIFICATION_WAKE_ROUTING_KEY;
+        org.mockito.Mockito.verify(rabbit).convertAndSend(exchange, routingKey, tenant.toString());
+        org.mockito.Mockito.verify(rabbit).convertAndSend(exchange, routingKey, otherTenant.toString());
+        org.mockito.Mockito.verifyNoMoreInteractions(rabbit);
+        assertThat(manager.beginCount).isEqualTo(1);
+
+        transaction.executeWithoutResult(status -> {
+            com.dat.ai_receptionist_web.context.TenantContext.runWithTenant(tenant, publisher::signalAfterCommit);
+            status.setRollbackOnly();
+        });
+        org.mockito.Mockito.verifyNoMoreInteractions(rabbit);
     }
 
     private static final class CountingTransactionManager extends AbstractPlatformTransactionManager {
         private int beginCount;
-        private final List<Integer> propagations = new java.util.ArrayList<>();
 
         @Override
         protected Object doGetTransaction() {
@@ -41,7 +52,6 @@ class TransactionAfterCommitExecutorTest {
         @Override
         protected void doBegin(Object transaction, TransactionDefinition definition) {
             beginCount++;
-            propagations.add(definition.getPropagationBehavior());
         }
 
         @Override

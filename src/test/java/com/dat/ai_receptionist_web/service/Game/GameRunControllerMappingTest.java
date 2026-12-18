@@ -1,0 +1,29 @@
+package com.dat.ai_receptionist_web.service.Game;
+
+import com.dat.ai_receptionist_web.controller.Game.GameRunController;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+
+class GameRunControllerMappingTest {
+    @Test
+    void registersPurchaseAndTutorialFlagsOnDistinctHandlers() {
+        var mvc = MockMvcBuilders.standaloneSetup(new GameRunController(mock(GameRunService.class))).build();
+        var endpoints = mvc.getDispatcherServlet().getWebApplicationContext()
+                .getBean(RequestMappingHandlerMapping.class).getHandlerMethods();
+
+        assertThat(endpoints.entrySet()).anySatisfy(endpoint -> {
+            assertThat(endpoint.getKey().getPatternValues()).containsExactly("/api/v1/game/tutorial-flags");
+            assertThat(endpoint.getKey().getMethodsCondition().getMethods()).containsExactly(RequestMethod.PATCH);
+            assertThat(endpoint.getValue().getMethod().getName()).isEqualTo("updateTutorialFlags");
+        }).anySatisfy(endpoint -> {
+            assertThat(endpoint.getKey().getPatternValues()).containsExactly("/api/v1/game/shop/techniques/{techniqueId}/purchase");
+            assertThat(endpoint.getKey().getMethodsCondition().getMethods()).containsExactly(RequestMethod.POST);
+            assertThat(endpoint.getValue().getMethod().getName()).isEqualTo("purchaseTechnique");
+        });
+    }
+}

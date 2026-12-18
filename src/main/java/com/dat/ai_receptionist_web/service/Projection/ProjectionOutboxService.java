@@ -11,8 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -66,6 +66,14 @@ public class ProjectionOutboxService {
             """;
 
     private final JdbcTemplate jdbcTemplate;
+    private final com.dat.ai_receptionist_web.service.Notification.NotificationDeliveryService wakePublisher;
+
+    @Transactional
+    public void enqueueNotification(String payload) {
+        String eventId = java.util.UUID.randomUUID().toString();
+        markDirty(ProjectionType.NOTIFICATION_CREATE, "notification:" + eventId,
+                "NOTIFICATION", eventId, null, null, null, payload);
+    }
 
     /**
      * Tác dụng: Đánh dấu trạng thái xử lý để các tiến trình liên quan nhận biết thay đổi.
@@ -127,6 +135,7 @@ public class ProjectionOutboxService {
         jdbcTemplate.update(UPSERT_SQL,
                 tenantId, type.name(), projectionKey, aggregateType, aggregateKey,
                 year, quarter, scheduleLevel == null ? null : scheduleLevel.name(), payload);
+        wakePublisher.signalProjectionAfterCommit();
     }
 
     /**
@@ -135,15 +144,18 @@ public class ProjectionOutboxService {
      * Output: Trả về List<ProjectionJob> theo kết quả xử lý.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public List<ProjectionJob> claimReadyJobs(int batchSize, String instanceId) {
-        List<ProjectionJob> jobs = jdbcTemplate.query("""
-                SELECT id, tenant_id, projection_type, projection_key, aggregate_key,
-                       year_value, quarter_value, schedule_level, payload::text,
-                       revision, retry_count
+    public List<ProjectionJob> claimReadyJobs(int batchSize, String instanceId, UUID tenantId, int leaseSeconds) {
+        return jdbcTemplate.query("""
+                WITH ready AS (
+                SELECT id
                 FROM infrastructure.projection_outbox
-                WHERE (
+                WHERE tenant_id = ?
+                AND EXISTS (SELECT 1 FROM core.tenant t
+                            WHERE t.tenant_id = infrastructure.projection_outbox.tenant_id AND t.status = 'ACTIVE')
+                AND status IN ('PENDING', 'RETRY', 'PROCESSING')
+                AND (
                     (status IN ('PENDING', 'RETRY') AND next_attempt_at <= NOW())
-                    OR (status = 'PROCESSING' AND locked_at < NOW() - INTERVAL '60 seconds')
+                    OR (status = 'PROCESSING' AND locked_at < NOW() - make_interval(secs => ?))
                 )
                 AND NOT EXISTS (
                     SELECT 1
@@ -162,6 +174,16 @@ public class ProjectionOutboxService {
                 ORDER BY next_attempt_at, id
                 FOR UPDATE SKIP LOCKED
                 LIMIT ?
+                ), claimed AS (
+                    UPDATE infrastructure.projection_outbox p
+                    SET status = 'PROCESSING', locked_by = ?, locked_at = NOW(), updated_at = NOW()
+                    FROM ready WHERE p.id = ready.id
+                    RETURNING p.*
+                )
+                SELECT id, tenant_id, projection_type, projection_key, aggregate_key,
+                       year_value, quarter_value, schedule_level, payload::text AS payload,
+                       revision, retry_count
+                FROM claimed ORDER BY next_attempt_at, id
                 """, (rs, rowNum) -> new ProjectionJob(
                 rs.getLong("id"),
                 rs.getObject("tenant_id", java.util.UUID.class),
@@ -174,20 +196,7 @@ public class ProjectionOutboxService {
                 rs.getString("payload"),
                 rs.getLong("revision"),
                 rs.getInt("retry_count")
-        ), batchSize);
-
-        List<ProjectionJob> claimed = new ArrayList<>(jobs.size());
-        for (ProjectionJob job : jobs) {
-            int updated = jdbcTemplate.update("""
-                    UPDATE infrastructure.projection_outbox
-                    SET status = 'PROCESSING', locked_by = ?, locked_at = NOW(), updated_at = NOW()
-                    WHERE id = ? AND revision = ?
-                    """, instanceId, job.id(), job.revision());
-            if (updated == 1) {
-                claimed.add(job);
-            }
-        }
-        return claimed;
+        ), tenantId, leaseSeconds, batchSize, instanceId);
     }
 
     /**
@@ -200,6 +209,7 @@ public class ProjectionOutboxService {
         return jdbcTemplate.update("""
                 UPDATE infrastructure.projection_outbox
                 SET processed_revision = ?, status = 'DONE', retry_count = 0,
+                    payload = CASE WHEN projection_type = 'NOTIFICATION_CREATE' THEN '{}'::jsonb ELSE payload END,
                     locked_by = NULL, locked_at = NULL, last_error = NULL,
                     processed_at = NOW(), updated_at = NOW()
                 WHERE id = ? AND revision = ? AND locked_by = ?

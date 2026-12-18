@@ -18,6 +18,7 @@ import java.util.*;
 
 @Service
 @RequiredArgsConstructor
+@lombok.extern.slf4j.Slf4j
 public class NotificationPolicyService {
     private static final Set<String> MANDATORY_KEYS = Set.of(
             NotificationEventCode.NEW_DEVICE_LOGIN.name(),
@@ -31,38 +32,41 @@ public class NotificationPolicyService {
     private final TenantNotificationPolicyRepository tenantPolicyRepository;
     private final UserNotificationPreferenceRepository userPreferenceRepository;
     private final CurrentAccessContextResolver accessContextResolver;
+    private final org.springframework.cache.CacheManager cacheManager;
 
-    @Transactional(readOnly = true)
     public Optional<String> findTenantParamsJson(UUID tenantId, String notificationKey) {
-        return tenantPolicyRepository.findByTenantIdAndNotificationKey(tenantId, notificationKey)
-                .map(TenantNotificationPolicy::getParamsJson);
+        return findPolicy(tenantId, notificationKey).map(TenantNotificationPolicyRepository.PolicySnapshot::paramsJson);
     }
 
-    @Transactional(readOnly = true)
     public boolean isTenantEnabled(UUID tenantId, String notificationKey) {
         if (MANDATORY_KEYS.contains(notificationKey)) {
             return true;
         }
-        return tenantPolicyRepository.findByTenantIdAndNotificationKey(tenantId, notificationKey)
-                .map(TenantNotificationPolicy::isEnabled)
+        return findPolicy(tenantId, notificationKey)
+                .map(TenantNotificationPolicyRepository.PolicySnapshot::enabled)
                 .orElse(true);
     }
 
-    @Transactional(readOnly = true)
+    private Optional<TenantNotificationPolicyRepository.PolicySnapshot> findPolicy(UUID tenantId, String key) {
+        if (!TenantContext.requireTenantId().equals(tenantId)) throw new IllegalArgumentException("Tenant mismatch");
+        return tenantPolicyRepository.findPolicySnapshots(tenantId).stream()
+                .filter(policy -> key.equals(policy.notificationKey())).findFirst();
+    }
+
     public List<EffectiveTenantPolicyView> listEffectiveTenantPolicies() {
         UUID tenantId = TenantContext.requireTenantId();
-        Map<String, TenantNotificationPolicy> overrides = new HashMap<>();
-        tenantPolicyRepository.findAllByTenantId(tenantId)
-                .forEach(p -> overrides.put(p.getNotificationKey(), p));
+        Map<String, TenantNotificationPolicyRepository.PolicySnapshot> overrides = new HashMap<>();
+        tenantPolicyRepository.findPolicySnapshots(tenantId)
+                .forEach(p -> overrides.put(p.notificationKey(), p));
         return Arrays.stream(NotificationEventCode.values())
                 .map(code -> {
-                    TenantNotificationPolicy override = overrides.get(code.name());
+                    TenantNotificationPolicyRepository.PolicySnapshot override = overrides.get(code.name());
                     boolean mandatory = MANDATORY_KEYS.contains(code.name());
                     return new EffectiveTenantPolicyView(
                             code.name(),
                             mandatory,
-                            override == null || mandatory ? true : override.isEnabled(),
-                            override != null ? override.getParamsJson() : "{}",
+                            override == null || mandatory ? true : override.enabled(),
+                            override != null ? override.paramsJson() : "{}",
                             override != null
                     );
                 })
@@ -87,13 +91,27 @@ public class NotificationPolicyService {
         entity.setParamsJson(paramsJson == null || paramsJson.isBlank() ? "{}" : paramsJson);
         entity.setUpdatedByUserId(actorUserId);
         TenantNotificationPolicy saved = tenantPolicyRepository.save(entity);
+        invalidateAfterCommit(tenantId);
         return new EffectiveTenantPolicyView(notificationKey, mandatory, saved.isEnabled(), saved.getParamsJson(), true);
     }
 
     @Transactional
     public void resetTenantPolicy(String notificationKey) {
         validateEventCode(notificationKey);
-        tenantPolicyRepository.deleteByTenantIdAndNotificationKey(TenantContext.requireTenantId(), notificationKey);
+        UUID tenantId = TenantContext.requireTenantId();
+        tenantPolicyRepository.deleteByTenantIdAndNotificationKey(tenantId, notificationKey);
+        invalidateAfterCommit(tenantId);
+    }
+
+    private void invalidateAfterCommit(UUID tenantId) {
+        TransactionAfterCommitExecutor.afterSuccessfulCommit(() -> {
+            try {
+                var cache = cacheManager.getCache(TenantNotificationPolicyRepository.CACHE_NAME);
+                if (cache != null) cache.evict(tenantId.toString());
+            } catch (RuntimeException ex) {
+                log.warn("Policy cache eviction failed for tenant {}", tenantId, ex);
+            }
+        });
     }
 
     @Transactional(readOnly = true)

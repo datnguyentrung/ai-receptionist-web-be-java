@@ -295,7 +295,7 @@ public class TrainingNotificationScheduler {
                             NotificationRecipients.permissions("COACH_TIMESHEET_UPDATE"),
                             Map.of(
                                     "courseName", session.getCourse().getName(),
-                                    "sessionLabel", NotificationFormatters.formatSession(session)),
+                                    "startTime", startAt.toLocalTime().toString()),
                             Map.of(
                                     "classSessionId", session.getClassSessionId(),
                                     "courseId", session.getCourse().getCourseId()),

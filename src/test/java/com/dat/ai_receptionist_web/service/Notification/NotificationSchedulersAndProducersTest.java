@@ -2,6 +2,7 @@ package com.dat.ai_receptionist_web.service.Notification;
 
 import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Catalog.Course;
+import com.dat.ai_receptionist_web.domain.Catalog.CourseSchedule;
 import com.dat.ai_receptionist_web.domain.Catalog.TrainingPlan;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Crm.Lead;
@@ -43,7 +44,10 @@ import com.dat.ai_receptionist_web.service.Marketing.MarketingAndCoreNotificatio
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationCommand;
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationRegistry;
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationScheduleCoordinator;
+import com.dat.ai_receptionist_web.service.Notification.engine.NotificationTemplateRenderer;
+import com.dat.ai_receptionist_web.service.Notification.engine.YamlNotificationTemplateLoader;
 import com.dat.ai_receptionist_web.service.Training.EnrollmentQuotaService;
 import com.dat.ai_receptionist_web.service.Training.scheduling.TrainingNotificationScheduler;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -94,7 +98,7 @@ class NotificationSchedulersAndProducersTest {
     }
 
     @Test
-    void trainingScheduler_firesSessionStartingSoonAndRenewalReminder() {
+    void trainingScheduler_firesSessionStartingSoonAndRendersMissingCoachReminder() {
         TenantJobRunner runner = mock(TenantJobRunner.class);
         ClassSessionRepository sessionRepo = mock(ClassSessionRepository.class);
         StudentSessionBookingRepository bookingRepo = mock(StudentSessionBookingRepository.class);
@@ -123,7 +127,18 @@ class NotificationSchedulersAndProducersTest {
                 .status(SessionStatus.SCHEDULED)
                 .build();
 
-        when(sessionRepo.findSessionsBetweenDatesAndStatuses(eq(TENANT_ID), any(), any(), any())).thenReturn(List.of(session));
+        ClassSession sessionWithoutCoach = ClassSession.builder()
+                .classSessionId(UUID.randomUUID())
+                .course(course)
+                .courseSchedule(CourseSchedule.builder().courseScheduleId(UUID.randomUUID()).build())
+                .sessionDate(LocalDate.of(2026, 6, 15))
+                .startTime(LocalTime.of(7, 50))
+                .endTime(LocalTime.of(9, 0))
+                .status(SessionStatus.SCHEDULED)
+                .build();
+
+        when(sessionRepo.findSessionsBetweenDatesAndStatuses(eq(TENANT_ID), any(), any(), any()))
+                .thenReturn(List.of(session, sessionWithoutCoach));
         when(bookingRepo.findReservedMakeupBookingsBySessionId(sessionId)).thenReturn(List.of());
         when(bookingRepo.findReservedPersonIdsBySessionId(sessionId)).thenReturn(Set.of(personId));
         when(leaveRepo.findByClassSessionIds(any())).thenReturn(List.of());
@@ -139,6 +154,18 @@ class NotificationSchedulersAndProducersTest {
         verify(notificationEngine, atLeastOnce()).publish(captor.capture());
         assertThat(captor.getAllValues()).extracting(NotificationCommand::eventCode)
                 .contains(NotificationEventCode.CLASS_SESSION_STARTING_SOON);
+        assertThat(captor.getAllValues().stream()
+                .filter(command -> command.eventCode() == NotificationEventCode.CLASS_SESSION_COACH_MISSING)
+                .toList()).singleElement().satisfies(command -> {
+                    NotificationTemplateRenderer renderer = new NotificationTemplateRenderer();
+                    YamlNotificationTemplateLoader loader =
+                            new YamlNotificationTemplateLoader(new NotificationRecipientEligibilityPolicy(), renderer);
+                    NotificationRegistry registry = new NotificationRegistry(loader.loadDefaultTemplates());
+                    assertThat(command.variant()).isEqualTo("NO_ASSIGNMENT");
+                    var template = registry.get(command.eventCode(), command.variant());
+                    assertThat(renderer.render(template, command.variables()).body())
+                            .contains("Taekwondo Căn Bản lúc 07:50");
+                });
     }
 
     @Test

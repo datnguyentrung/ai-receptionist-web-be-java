@@ -1,8 +1,8 @@
 package com.dat.ai_receptionist_web.domain.Training;
 
-import com.dat.ai_receptionist_web.domain.Catalog.ClassSchedule;
 import com.dat.ai_receptionist_web.domain.Catalog.Course;
 import com.dat.ai_receptionist_web.domain.Catalog.CourseSchedule;
+import com.dat.ai_receptionist_web.domain.Core.Branch;
 import com.dat.ai_receptionist_web.enums.Core.BranchLocation;
 import com.dat.ai_receptionist_web.enums.Core.ScheduleLevel;
 import com.dat.ai_receptionist_web.enums.Core.Weekday;
@@ -16,6 +16,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Getter
@@ -24,7 +25,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Embeddable
 public class ClassSessionScheduleSnapshot {
-    @Column(name = "schedule_snapshot_id", nullable = false)
+    @Column(name = "schedule_snapshot_id")
     private UUID scheduleId;
 
     @Column(name = "schedule_branch_id", nullable = false)
@@ -51,25 +52,25 @@ public class ClassSessionScheduleSnapshot {
         return new ClassSessionScheduleSnapshot(scheduleId, branchId, weekday, level, location, type);
     }
 
-    public static ClassSessionScheduleSnapshot from(Course course, ClassSchedule schedule) {
+    public static ClassSessionScheduleSnapshot from(CourseSchedule courseSchedule) {
         return ClassSessionScheduleSnapshot.builder()
-                .scheduleId(schedule.getScheduleId())
-                .branchId(schedule.getBranch().getBranchId())
-                .weekday(schedule.getWeekday())
-                .level(course.getLevel())
-                .location(schedule.getBranch().getBranchLocation())
+                .scheduleId(courseSchedule.getCourseScheduleId())
+                .branchId(courseSchedule.getBranch().getBranchId())
+                .weekday(courseSchedule.getWeekday())
+                .level(courseSchedule.getCourse().getLevel())
+                .location(courseSchedule.getBranch().getBranchLocation())
+                .sessionType(courseSchedule.getSessionType())
                 .build();
     }
 
-    public static ClassSessionScheduleSnapshot from(CourseSchedule courseSchedule) {
-        ClassSessionScheduleSnapshot snapshot = from(courseSchedule.getCourse(), courseSchedule.getClassSchedule());
+    public static ClassSessionScheduleSnapshot forAdHocSession(Course course, Branch branch, LocalDate sessionDate) {
         return ClassSessionScheduleSnapshot.builder()
-                .scheduleId(snapshot.getScheduleId())
-                .branchId(snapshot.getBranchId())
-                .weekday(snapshot.getWeekday())
-                .level(snapshot.getLevel())
-                .location(snapshot.getLocation())
-                .sessionType(courseSchedule.getSessionType())
+                .scheduleId(null)
+                .branchId(branch.getBranchId())
+                .weekday(Weekday.fromJavaDayOfWeek(sessionDate.getDayOfWeek()))
+                .level(course.getLevel())
+                .location(branch.getBranchLocation())
+                .sessionType(SessionType.STANDARD)
                 .build();
     }
 }

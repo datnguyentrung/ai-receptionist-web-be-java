@@ -1,12 +1,14 @@
 package com.dat.ai_receptionist_web.service.Core;
 
 import com.dat.ai_receptionist_web.domain.Core.Branch;
+import com.dat.ai_receptionist_web.dto.Catalog.CourseScheduleDTO;
 import com.dat.ai_receptionist_web.dto.Core.BranchDTO;
 import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.enums.Core.BranchStatus;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.CoreErrorCode;
 import com.dat.ai_receptionist_web.mapper.Core.BranchMapper;
+import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleRepository;
 import com.dat.ai_receptionist_web.repository.Core.BranchRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,6 +26,8 @@ public class BranchService{
     private final BranchRepository branchRepository;
 
     private final BranchMapper branchMapper;
+
+    private final CourseScheduleRepository courseScheduleRepository;
 
     /**
      * Tác dụng: Lấy danh sách bản ghi theo điều kiện phân trang.
@@ -44,7 +48,9 @@ public class BranchService{
      */
     @Transactional(readOnly = true)
     public BranchDTO.Response get(Long id) {
-        return branchMapper.toResponse(find(id));
+        Branch branch = find(id);
+        List<CourseScheduleDTO.ScheduleByBranch> courseSchedules = courseScheduleRepository.findSchedulesByBranchId(id);
+        return branchMapper.toResponse(branch, courseSchedules);
     }
 
     /**

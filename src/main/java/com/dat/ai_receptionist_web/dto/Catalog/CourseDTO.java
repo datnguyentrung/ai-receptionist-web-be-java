@@ -96,7 +96,7 @@ public final class CourseDTO {
      * Internal compatibility type while the session planner is migrated. Not exposed by CourseController.
      */
     public record ScheduleChangeRequest(
-            UUID classScheduleId,
+            UUID courseScheduleId,
             LocalDate effectiveFrom
     ) {
     }

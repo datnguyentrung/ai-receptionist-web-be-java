@@ -222,8 +222,7 @@ public interface CourseStaffAssignmentRepository extends JpaRepository<CourseSta
         left join fetch a.staffPerson staffPerson
         left join fetch a.courseSchedule courseSchedule
         left join fetch courseSchedule.course course
-        left join fetch courseSchedule.classSchedule classSchedule
-        left join fetch classSchedule.branch
+        left join fetch courseSchedule.branch
         where (:courseId is null or course.courseId = :courseId)
           and (:courseScheduleId is null or courseSchedule.courseScheduleId = :courseScheduleId)
           and (:staffPersonId is null or staffPerson.personId = :staffPersonId)
@@ -301,8 +300,7 @@ public interface CourseStaffAssignmentRepository extends JpaRepository<CourseSta
         left join fetch staffPerson.position
         left join fetch a.courseSchedule courseSchedule
         left join fetch courseSchedule.course course
-        left join fetch courseSchedule.classSchedule classSchedule
-        left join fetch classSchedule.branch
+        left join fetch courseSchedule.branch
         where a.courseStaffAssignmentId = :id
           and (
               :unrestricted = true

@@ -230,8 +230,8 @@ public class CourseStaffAssignmentService {
         }
         var cs = assignment.getCourseSchedule();
         String courseName = cs != null && cs.getCourse() != null ? cs.getCourse().getName() : "Khóa học";
-        String scheduleLabel = cs != null && cs.getClassSchedule() != null
-                ? cs.getClassSchedule().getWeekday().name() + " " + cs.getClassSchedule().getStartTime()
+        String scheduleLabel = cs != null && cs.getWeekday() != null
+                ? cs.getWeekday().name() + " " + cs.getStartTime()
                 : NotificationFormatters.formatDate(assignment.getStartDate());
         java.util.Map<String, Object> vars = new java.util.LinkedHashMap<>();
         vars.put("courseName", courseName);

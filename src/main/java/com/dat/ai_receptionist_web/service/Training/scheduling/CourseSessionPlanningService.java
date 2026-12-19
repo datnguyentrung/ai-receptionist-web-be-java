@@ -93,18 +93,19 @@ public class CourseSessionPlanningService {
             if (existing.contains(date)) {
                 continue;
             }
-            if (Weekday.fromJavaDayOfWeek(date.getDayOfWeek()) != courseSchedule.getClassSchedule().getWeekday()) {
+            if (Weekday.fromJavaDayOfWeek(date.getDayOfWeek()) != courseSchedule.getWeekday()) {
                 continue;
             }
             created.add(ClassSession.builder()
                     .course(course)
                     .courseSchedule(courseSchedule)
+                    .branch(courseSchedule.getBranch())
                     .scheduleSnapshot(ClassSessionScheduleSnapshot.from(courseSchedule))
                     .sessionDate(date)
                     .status(SessionStatus.SCHEDULED)
                     .attendanceClosed(false)
-                    .startTime(courseSchedule.getClassSchedule().getStartTime())
-                    .endTime(courseSchedule.getClassSchedule().getEndTime())
+                    .startTime(courseSchedule.getStartTime())
+                    .endTime(courseSchedule.getEndTime())
                     .build());
         }
         classSessionRepository.saveAll(created);

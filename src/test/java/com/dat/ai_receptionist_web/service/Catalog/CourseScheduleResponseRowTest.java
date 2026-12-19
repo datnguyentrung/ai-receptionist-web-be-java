@@ -14,13 +14,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class CourseScheduleResponseRowTest {
-    static final UUID ID = UUID.randomUUID(), COURSE = UUID.randomUUID(), CLASS = UUID.randomUUID(), PERSON = UUID.randomUUID();
+    static final UUID ID = UUID.randomUUID(), COURSE = UUID.randomUUID(), PERSON = UUID.randomUUID();
     static final LocalDate DATE = LocalDate.of(2026, 12, 6);
     static final LocalDateTime CREATED = DATE.atTime(8, 0), UPDATED = DATE.atTime(9, 0);
 
     CourseScheduleResponseRow row(UUID assignment, AssignmentType type, String name, String image) {
         return new CourseScheduleResponseRow(ID, COURSE, DATE, DATE.plusMonths(1), ScheduleStatus.ACTIVE, SessionType.REQUIRED,
-                CREATED, UPDATED, null, CLASS, Weekday.MONDAY, ScheduleStatus.ACTIVE, LocalTime.NOON, LocalTime.of(13, 0),
+                CREATED, UPDATED, null, Weekday.MONDAY, LocalTime.NOON, LocalTime.of(13, 0),
                 1L, "Branch", "Address", "012345", DATE, null, null, CREATED, UPDATED,
                 assignment, type, PERSON, name, "P001", null, null, image);
     }
@@ -34,9 +34,10 @@ class CourseScheduleResponseRowTest {
         assertThat(response.courseId()).isEqualTo(COURSE);
         assertThat(response.createdAt()).isEqualTo(CREATED);
         assertThat(response.updatedAt()).isEqualTo(UPDATED);
-        assertThat(response.classSchedule().scheduleId()).isEqualTo(CLASS);
-        assertThat(response.classSchedule().branch().address()).isEqualTo("Address");
-        assertThat(response.classSchedule().branch().updatedAt()).isEqualTo(UPDATED);
+        assertThat(response.weekday()).isEqualTo(Weekday.MONDAY);
+        assertThat(response.branch().branchId()).isEqualTo(1L);
+        assertThat(response.branch().address()).isEqualTo("Address");
+        assertThat(response.branch().updatedAt()).isEqualTo(UPDATED);
         assertThat(response.staffAssignments()).isEmpty();
         assertThat(count.get()).isZero();
     }

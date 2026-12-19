@@ -40,34 +40,33 @@ class TrainingPolicyRepositoryContractTest {
                 .isAssignableFrom(SessionAttendanceRepository.class);
         assertThat(listGraph).isNotNull();
         assertThat(listGraph.attributePaths()).contains(
-                "classSession.courseSchedule.classSchedule.branch",
+                "classSession.branch",
+                "classSession.courseSchedule.branch",
                 "studentEnrollment.studentPerson",
-                "studentEnrollment.schedules.courseSchedule.classSchedule.branch",
+                "studentEnrollment.schedules.courseSchedule.branch",
                 "studentEnrollment.coursePurchase",
                 "courseStaffAssignment.staffPerson",
-                "courseStaffAssignment.courseSchedule.classSchedule.branch"
+                "courseStaffAssignment.courseSchedule.branch"
         );
         assertScopedAttendanceQuery(detailQuery.value());
         assertThat(detailQuery.value())
                 .contains(
                         "join fetch a.classSession",
+                        "left join fetch cs.branch",
                         "left join fetch cs.courseSchedule sessionCourseSchedule",
-                        "left join fetch sessionCourseSchedule.classSchedule sessionClassSchedule",
-                        "left join fetch sessionClassSchedule.branch",
+                        "left join fetch sessionCourseSchedule.branch",
                         "left join fetch a.studentEnrollment",
                         "left join fetch e.studentPerson",
                         "left join fetch enrollmentStudent.position",
                         "left join fetch e.schedules enrollmentScheduleLink",
                         "left join fetch enrollmentScheduleLink.courseSchedule enrollmentCourseSchedule",
-                        "left join fetch enrollmentCourseSchedule.classSchedule enrollmentSchedule",
-                        "left join fetch enrollmentSchedule.branch",
+                        "left join fetch enrollmentCourseSchedule.branch",
                         "left join fetch e.coursePurchase",
                         "left join fetch a.courseStaffAssignment",
                         "left join fetch participantAssignment.staffPerson",
                         "left join fetch participantStaff.position",
                         "left join fetch participantAssignment.courseSchedule participantCourseSchedule",
-                        "left join fetch participantCourseSchedule.classSchedule participantClassSchedule",
-                        "left join fetch participantClassSchedule.branch"
+                        "left join fetch participantCourseSchedule.branch"
                 );
     }
 
@@ -126,8 +125,7 @@ class TrainingPolicyRepositoryContractTest {
                         "left join fetch enrollmentStudent.position",
                         "left join fetch e.schedules enrollmentScheduleLink",
                         "left join fetch enrollmentScheduleLink.courseSchedule enrollmentCourseSchedule",
-                        "left join fetch enrollmentCourseSchedule.classSchedule enrollmentSchedule",
-                        "left join fetch enrollmentSchedule.branch"
+                        "left join fetch enrollmentCourseSchedule.branch"
                 )
                 .doesNotContain("status != CANCELLED", "stream().filter");
     }
@@ -164,23 +162,25 @@ class TrainingPolicyRepositoryContractTest {
                 .contains(
                         "join fetch t.classSession",
                         "join fetch t.courseStaffAssignment",
+                        "left join fetch cs.branch",
                         "left join fetch cs.courseSchedule sessionCourseSchedule",
-                        "left join fetch sessionCourseSchedule.classSchedule sessionClassSchedule",
+                        "left join fetch sessionCourseSchedule.branch",
                         "left join fetch csa.staffPerson",
                         "left join fetch csa.courseSchedule assignmentCourseSchedule",
-                        "left join fetch assignmentCourseSchedule.classSchedule assignmentClassSchedule"
+                        "left join fetch assignmentCourseSchedule.branch"
                 )
                 .doesNotContain("left join fetch assignmentStaff.position");
         assertThat(detailQuery.value())
                 .contains(
                         "join fetch t.classSession",
                         "join fetch t.courseStaffAssignment",
+                        "left join fetch cs.branch",
                         "left join fetch cs.courseSchedule sessionCourseSchedule",
-                        "left join fetch sessionCourseSchedule.classSchedule sessionClassSchedule",
+                        "left join fetch sessionCourseSchedule.branch",
                         "left join fetch csa.staffPerson",
                         "left join fetch assignmentStaff.position",
                         "left join fetch csa.courseSchedule assignmentCourseSchedule",
-                        "left join fetch assignmentCourseSchedule.classSchedule assignmentClassSchedule"
+                        "left join fetch assignmentCourseSchedule.branch"
                 );
     }
 
@@ -199,9 +199,9 @@ class TrainingPolicyRepositoryContractTest {
                 .contains("CourseStaffAssignmentStatus.ACTIVE", "CourseStaffAssignmentStatus.ENDED")
                 .contains(
                         "left join fetch c.course",
+                        "left join fetch c.branch",
                         "left join fetch c.courseSchedule courseSchedule",
-                        "left join fetch courseSchedule.classSchedule classSchedule",
-                        "left join fetch classSchedule.branch"
+                        "left join fetch courseSchedule.branch"
                 )
                 .doesNotContain("status != CANCELLED", "status <> CANCELLED", "stream().filter");
         assertThat(detailQuery.value())
@@ -210,9 +210,9 @@ class TrainingPolicyRepositoryContractTest {
                 .contains("CourseStaffAssignmentStatus.ACTIVE", "CourseStaffAssignmentStatus.ENDED")
                 .contains(
                         "left join fetch c.course",
+                        "left join fetch c.branch",
                         "left join fetch c.courseSchedule courseSchedule",
-                        "left join fetch courseSchedule.classSchedule classSchedule",
-                        "left join fetch classSchedule.branch"
+                        "left join fetch courseSchedule.branch"
                 )
                 .doesNotContain("status != CANCELLED", "status <> CANCELLED", "stream().filter");
     }
@@ -325,8 +325,7 @@ class TrainingPolicyRepositoryContractTest {
                         "left join fetch a.staffPerson",
                         "left join fetch a.courseSchedule",
                         "left join fetch courseSchedule.course",
-                        "left join fetch courseSchedule.classSchedule",
-                        "left join fetch classSchedule.branch"
+                        "left join fetch courseSchedule.branch"
                 )
                 .doesNotContain(":effectiveOn is null")
                 .doesNotContain("left join fetch staffPerson.position");
@@ -336,8 +335,7 @@ class TrainingPolicyRepositoryContractTest {
                         "left join fetch staffPerson.position",
                         "left join fetch a.courseSchedule",
                         "left join fetch courseSchedule.course",
-                        "left join fetch courseSchedule.classSchedule",
-                        "left join fetch classSchedule.branch"
+                        "left join fetch courseSchedule.branch"
                 );
     }
 

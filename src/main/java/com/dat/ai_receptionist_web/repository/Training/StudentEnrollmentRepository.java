@@ -218,8 +218,7 @@ public interface StudentEnrollmentRepository extends JpaRepository<StudentEnroll
         left join fetch enrollmentStudent.position
         left join fetch e.schedules enrollmentScheduleLink
         left join fetch enrollmentScheduleLink.courseSchedule enrollmentCourseSchedule
-        left join fetch enrollmentCourseSchedule.classSchedule enrollmentSchedule
-        left join fetch enrollmentSchedule.branch
+        left join fetch enrollmentCourseSchedule.branch
         where e.studentEnrollmentId = :id
           and (
               :unrestricted = true

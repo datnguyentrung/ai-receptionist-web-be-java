@@ -91,7 +91,8 @@ public class CourseScheduleTypeChangeService {
 
         CourseSchedule target = old;
         if (versioned) {
-            target = CourseSchedule.builder().course(old.getCourse()).classSchedule(old.getClassSchedule())
+            target = CourseSchedule.builder().course(old.getCourse()).branch(old.getBranch())
+                    .weekday(old.getWeekday()).startTime(old.getStartTime()).endTime(old.getEndTime())
                     .startDate(from).endDate(old.getEndDate()).status(old.getStatus()).sessionType(type).build();
             target = schedules.saveAndFlush(target);
             old.setEndDate(from.minusDays(1));

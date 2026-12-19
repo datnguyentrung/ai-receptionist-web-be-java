@@ -41,7 +41,9 @@ class CourseScheduleTypeChangeServiceTest {
     final LocalDate cut = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY));
     final CourseSchedule old = CourseSchedule.builder().courseScheduleId(UUID.randomUUID())
             .course(Course.builder().courseId(UUID.randomUUID()).build())
-            .classSchedule(ClassSchedule.builder().scheduleId(UUID.randomUUID()).build())
+            .branch(com.dat.ai_receptionist_web.domain.Core.Branch.builder().branchId(1L).build())
+            .weekday(com.dat.ai_receptionist_web.enums.Core.Weekday.MONDAY)
+            .startTime(LocalTime.NOON).endTime(LocalTime.of(13, 0))
             .startDate(LocalDate.now().minusMonths(1)).status(ScheduleStatus.ACTIVE).sessionType(SessionType.STANDARD).build();
 
     ClassSession session(LocalDate date) {

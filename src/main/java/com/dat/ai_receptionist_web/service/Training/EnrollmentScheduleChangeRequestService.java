@@ -202,20 +202,19 @@ public class EnrollmentScheduleChangeRequestService {
         boolean overlaps = active.stream()
                 .filter(link -> !link.getStudentEnrollmentScheduleId().equals(current.getStudentEnrollmentScheduleId()))
                 .map(StudentEnrollmentSchedule::getCourseSchedule)
-                .anyMatch(other -> other.getClassSchedule().getWeekday() == target.getClassSchedule().getWeekday()
-                        && other.getClassSchedule().getStartTime().isBefore(target.getClassSchedule().getEndTime())
-                        && target.getClassSchedule().getStartTime().isBefore(other.getClassSchedule().getEndTime()));
+                .anyMatch(other -> other.getWeekday() == target.getWeekday()
+                        && other.getStartTime().isBefore(target.getEndTime())
+                        && target.getStartTime().isBefore(other.getEndTime()));
         return !overlaps && booked < target.getCourse().getCapacity();
     }
 
     private EnrollmentScheduleChangeRequestDTO.ScheduleOption toOption(CourseSchedule schedule, com.dat.ai_receptionist_web.enums.Catalog.SessionType sessionType, long booked) {
-        var classSchedule = schedule.getClassSchedule();
         int remaining = Math.max(schedule.getCourse().getCapacity()
                 - Math.toIntExact(booked), 0);
         return new EnrollmentScheduleChangeRequestDTO.ScheduleOption(
                 schedule.getCourseScheduleId(), schedule.getCourse().getCourseId(), schedule.getCourse().getName(),
-                classSchedule.getBranch().getName(), classSchedule.getWeekday().name(), classSchedule.getStartTime(),
-                classSchedule.getEndTime(), sessionType, remaining);
+                schedule.getBranch().getName(), schedule.getWeekday().name(), schedule.getStartTime(),
+                schedule.getEndTime(), sessionType, remaining);
     }
 
     private EnrollmentScheduleChangeRequest pending(UUID id) {

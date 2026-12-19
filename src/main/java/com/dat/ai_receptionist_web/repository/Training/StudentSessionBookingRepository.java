@@ -55,6 +55,8 @@ public interface StudentSessionBookingRepository extends JpaRepository<StudentSe
     @Query("select b.classSession.classSessionId as sessionId, count(b) as bookingCount from StudentSessionBooking b where b.classSession.classSessionId in :ids and b.status <> com.dat.ai_receptionist_web.enums.Training.BookingStatus.CANCELLED group by b.classSession.classSessionId")
     List<SessionBookingCount> countBySessionIds(@Param("ids") Collection<UUID> ids);
 
+    boolean existsByClassSession_ClassSessionId(UUID classSessionId);
+
     long countByClassSession_ClassSessionIdAndStatusNot(UUID classSessionId, BookingStatus status);
     @Query("""
         select count(distinct e.studentEnrollmentId) from StudentEnrollmentSchedule link

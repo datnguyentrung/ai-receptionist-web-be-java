@@ -56,6 +56,20 @@ public interface PersonRepository extends JpaRepository<Person, UUID>, JpaSpecif
 
     Page<Person> findByPosition_PositionId(UUID positionId, Pageable pageable);
 
+    @Query("""
+        select p from Person p
+        left join p.position pos
+        where p.tenantId = :tenantId
+          and p.status = com.dat.ai_receptionist_web.enums.Core.PersonStatus.ACTIVE
+          and (pos is null or upper(pos.code) <> 'STUDENT')
+          and (:keyword = '' or lower(p.fullName) like lower(concat('%', :keyword, '%'))
+               or lower(p.personCode) like lower(concat('%', :keyword, '%')))
+    """)
+    Page<Person> findEligibleCoaches(
+            @Param("tenantId") UUID tenantId,
+            @Param("keyword") String keyword,
+            Pageable pageable);
+
     interface NearestFaceMatchProjection {
         UUID getPersonId();
         String getFullName();

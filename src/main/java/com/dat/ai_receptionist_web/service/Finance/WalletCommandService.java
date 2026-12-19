@@ -207,9 +207,9 @@ public class WalletCommandService {
             CourseSchedule first = selected.get(left).getCourseSchedule();
             for (int right = left + 1; right < selected.size(); right++) {
                 CourseSchedule second = selected.get(right).getCourseSchedule();
-                if (first.getClassSchedule().getWeekday() == second.getClassSchedule().getWeekday()
-                        && first.getClassSchedule().getStartTime().isBefore(second.getClassSchedule().getEndTime())
-                        && second.getClassSchedule().getStartTime().isBefore(first.getClassSchedule().getEndTime())) {
+                if (first.getWeekday() == second.getWeekday()
+                        && first.getStartTime().isBefore(second.getEndTime())
+                        && second.getStartTime().isBefore(first.getEndTime())) {
                     throw failure(CatalogErrorCode.TRAINING_PLAN_SCHEDULE_CONFLICT);
                 }
             }

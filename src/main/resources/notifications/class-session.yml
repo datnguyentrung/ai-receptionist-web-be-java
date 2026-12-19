@@ -47,6 +47,21 @@ notifications:
         - courseId
 
   # TR03 | P0 | Event sau commit, HV/PH/nhân sự liên quan. RESTORED và ENDED_EARLY là variant ngữ nghĩa, không phải SessionStatus mới; chỉ phát khi nghiệp vụ hỗ trợ và xác nhận thực tế. Không suy diễn từ TERMINATED. Dedup theo phiên bản thay đổi.
+  CLASS_SESSION_CREATED:
+    type: CLASS_SCHEDULE
+    referenceType: CLASS_SESSION
+    recipientStrategy: PERSON
+    title: "Buổi học mới được tạo"
+    body: "Buổi tập {{courseName}} ({{sessionLabel}}) đã được tạo."
+    requiredVariables:
+      - courseName
+      - sessionLabel
+    payload:
+      required:
+        - classSessionId
+        - courseId
+        - status
+
   CLASS_SESSION_STATUS_CHANGED:
     variants:
       CANCELLED:

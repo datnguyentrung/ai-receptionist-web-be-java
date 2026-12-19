@@ -22,18 +22,102 @@ public final class ClassSessionDTO {
     public record CreateRequest(
             @NotNull
             UUID courseId,
+            UUID courseScheduleId,
+            Long branchId,
             @NotNull
             LocalDate sessionDate,
             @NotNull
             SessionStatus status,
-            @NotNull
             LocalTime startTime,
-            @NotNull
             LocalTime endTime,
             @NotNull
-            String note
+            String note,
+            java.util.List<UUID> studentEnrollmentIds,
+            java.util.List<UUID> coachPersonIds
     ) {
+        public CreateRequest(
+                UUID courseId,
+                UUID courseScheduleId,
+                LocalDate sessionDate,
+                SessionStatus status,
+                LocalTime startTime,
+                LocalTime endTime,
+                String note,
+                java.util.List<UUID> studentEnrollmentIds,
+                java.util.List<UUID> coachPersonIds
+        ) {
+            this(courseId, courseScheduleId, null, sessionDate, status, startTime, endTime, note, studentEnrollmentIds, coachPersonIds);
+        }
+
+        public CreateRequest(
+                UUID courseId,
+                UUID courseScheduleId,
+                LocalDate sessionDate,
+                SessionStatus status,
+                LocalTime startTime,
+                LocalTime endTime,
+                String note,
+                java.util.List<UUID> studentEnrollmentIds
+        ) {
+            this(courseId, courseScheduleId, null, sessionDate, status, startTime, endTime, note, studentEnrollmentIds, null);
+        }
+
+        public CreateRequest(
+                UUID courseId,
+                LocalDate sessionDate,
+                SessionStatus status,
+                LocalTime startTime,
+                LocalTime endTime,
+                String note
+        ) {
+            this(courseId, null, null, sessionDate, status, startTime, endTime, note, null, null);
+        }
     }
+
+    public record SessionScheduleOption(
+            UUID courseScheduleId,
+            Integer weekday,
+            LocalTime startTime,
+            LocalTime endTime,
+            String branchName
+    ) {}
+
+    public record SessionCoachOption(
+            UUID personId,
+            String fullName,
+            String personCode,
+            String assignmentType
+    ) {}
+
+    public record SessionStudentOption(
+            UUID studentEnrollmentId,
+            UUID personId,
+            String fullName,
+            String personCode,
+            String faceImagePath,
+            String enrollmentStatus
+    ) {}
+
+    public record SessionCreationSummary(
+            int coachCount,
+            int activeStudentCount
+    ) {}
+
+    public record SessionCreationPermissions(
+            boolean canCreateSession,
+            boolean canCustomizeCoaches,
+            boolean canCustomizeStudents
+    ) {}
+
+    public record SessionCreationContextResponse(
+            UUID courseId,
+            String courseName,
+            List<SessionScheduleOption> courseSchedules,
+            List<SessionCoachOption> coaches,
+            List<SessionStudentOption> activeStudentEnrollments,
+            SessionCreationSummary summary,
+            SessionCreationPermissions permissions
+    ) {}
 
     public record UpdateRequest(
             @NotNull

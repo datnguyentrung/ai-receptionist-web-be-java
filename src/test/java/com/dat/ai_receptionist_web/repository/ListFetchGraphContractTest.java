@@ -1,6 +1,5 @@
 package com.dat.ai_receptionist_web.repository;
 
-import com.dat.ai_receptionist_web.repository.Catalog.ClassScheduleRepository;
 import com.dat.ai_receptionist_web.repository.Core.UserPersonRepository;
 import com.dat.ai_receptionist_web.repository.Finance.CoursePurchaseRepository;
 import com.dat.ai_receptionist_web.repository.Finance.WalletRepository;
@@ -24,8 +23,6 @@ class ListFetchGraphContractTest {
         assertDetailedListQuery(UserPersonRepository.class,
                 "join fetch up.user",
                 "join fetch up.person");
-        assertDetailedListQuery(ClassScheduleRepository.class,
-                "join fetch cs.branch");
         assertDetailedListQuery(WalletRepository.class,
                 "join fetch w.person");
         assertDetailedListQuery(WalletTransactionRepository.class,

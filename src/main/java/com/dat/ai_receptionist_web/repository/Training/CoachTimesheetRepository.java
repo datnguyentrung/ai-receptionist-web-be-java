@@ -16,6 +16,8 @@ public interface CoachTimesheetRepository extends JpaRepository<CoachTimesheet, 
     Optional<CoachTimesheet> findByClassSession_ClassSessionIdAndCourseStaffAssignment_CourseStaffAssignmentId(
             UUID classSessionId, UUID courseStaffAssignmentId);
 
+    boolean existsByClassSession_ClassSessionId(UUID classSessionId);
+
     List<CoachTimesheet> findByClassSession_ClassSessionIdIn(java.util.Collection<UUID> sessionIds);
 
     @Query("""
@@ -24,13 +26,12 @@ public interface CoachTimesheetRepository extends JpaRepository<CoachTimesheet, 
         join fetch t.classSession cs
         join fetch t.courseStaffAssignment csa
         left join fetch cs.course
+        left join fetch cs.branch
         left join fetch cs.courseSchedule sessionCourseSchedule
-        left join fetch sessionCourseSchedule.classSchedule sessionClassSchedule
-        left join fetch sessionClassSchedule.branch
+        left join fetch sessionCourseSchedule.branch
         left join fetch csa.staffPerson assignmentStaff
         left join fetch csa.courseSchedule assignmentCourseSchedule
-        left join fetch assignmentCourseSchedule.classSchedule assignmentClassSchedule
-        left join fetch assignmentClassSchedule.branch
+        left join fetch assignmentCourseSchedule.branch
         where cs.sessionDate between :fromDate and :toDate
           and (:courseId is null or cs.course.courseId = :courseId)
           and (
@@ -81,14 +82,13 @@ public interface CoachTimesheetRepository extends JpaRepository<CoachTimesheet, 
         join fetch t.classSession cs
         join fetch t.courseStaffAssignment csa
         left join fetch cs.course
+        left join fetch cs.branch
         left join fetch cs.courseSchedule sessionCourseSchedule
-        left join fetch sessionCourseSchedule.classSchedule sessionClassSchedule
-        left join fetch sessionClassSchedule.branch
+        left join fetch sessionCourseSchedule.branch
         left join fetch csa.staffPerson assignmentStaff
         left join fetch assignmentStaff.position
         left join fetch csa.courseSchedule assignmentCourseSchedule
-        left join fetch assignmentCourseSchedule.classSchedule assignmentClassSchedule
-        left join fetch assignmentClassSchedule.branch
+        left join fetch assignmentCourseSchedule.branch
         where t.coachTimesheetId = :id
           and (
               :unrestricted = true

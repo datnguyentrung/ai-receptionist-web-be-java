@@ -1,6 +1,5 @@
 package com.dat.ai_receptionist_web.service.Training;
 
-import com.dat.ai_receptionist_web.domain.Catalog.ClassSchedule;
 import com.dat.ai_receptionist_web.domain.Catalog.Course;
 import com.dat.ai_receptionist_web.domain.Catalog.CourseSchedule;
 import com.dat.ai_receptionist_web.domain.Core.Branch;
@@ -40,7 +39,6 @@ class CourseSessionPlanningServiceTest {
     private LeaveRequestRepository leaveRequestRepository;
     private CourseSessionPlanningService service;
 
-    private ClassSchedule scheduleA;
     private CourseSchedule courseScheduleA;
 
     @BeforeEach
@@ -55,14 +53,12 @@ class CourseSessionPlanningServiceTest {
                 leaveRequestRepository, mock(RecurringBookingMaterializer.class));
 
         Branch branch = Branch.builder().branchId(1L).build();
-        scheduleA = ClassSchedule.builder().scheduleId(UUID.randomUUID())
-                .branch(branch)
-                .weekday(Weekday.MONDAY).startTime(LocalTime.of(18, 0))
-                .endTime(LocalTime.of(19, 30)).status(ScheduleStatus.ACTIVE).build();
-
         courseScheduleA = CourseSchedule.builder()
                 .courseScheduleId(UUID.randomUUID())
-                .classSchedule(scheduleA)
+                .branch(branch)
+                .weekday(Weekday.MONDAY)
+                .startTime(LocalTime.of(18, 0))
+                .endTime(LocalTime.of(19, 30))
                 .startDate(TODAY.minusDays(10))
                 .status(ScheduleStatus.ACTIVE)
                 .build();

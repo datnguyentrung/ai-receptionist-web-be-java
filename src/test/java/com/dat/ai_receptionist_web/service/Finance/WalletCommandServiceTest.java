@@ -12,8 +12,7 @@ class WalletCommandServiceTest {
  @Test void purchasesLoadSchedulesInOneBatchAndRetainCourseIdentity(){
  var repository=mock(CourseScheduleRepository.class);var service=mock(WalletCommandService.class,CALLS_REAL_METHODS);ReflectionTestUtils.setField(service,"courseScheduleRepository",repository);ReflectionTestUtils.setField(service,"schedulePolicy",new TrainingPlanSchedulePolicy());
  var course=Course.builder().courseId(UUID.randomUUID()).build();var plan=TrainingPlan.builder().course(course).standardSessionsPerWeek(1).build();
- var template=ClassSchedule.builder().weekday(com.dat.ai_receptionist_web.enums.Core.Weekday.MONDAY).startTime(LocalTime.NOON).endTime(LocalTime.of(13,0)).build();
- var schedule=CourseSchedule.builder().courseScheduleId(UUID.randomUUID()).course(course).classSchedule(template).sessionType(SessionType.STANDARD).status(ScheduleStatus.ACTIVE).startDate(LocalDate.now()).build();
+ var schedule=CourseSchedule.builder().courseScheduleId(UUID.randomUUID()).course(course).weekday(com.dat.ai_receptionist_web.enums.Core.Weekday.MONDAY).startTime(LocalTime.NOON).endTime(LocalTime.of(13,0)).sessionType(SessionType.STANDARD).status(ScheduleStatus.ACTIVE).startDate(LocalDate.now()).build();
  when(repository.findDetailedForUsage(List.of(schedule.getCourseScheduleId()))).thenReturn(List.of(schedule));
  Set<?> result=ReflectionTestUtils.invokeMethod(service,"resolveTrainingPlanSchedules",plan,List.of(new WalletCommandDTO.RecurringScheduleSelection(schedule.getCourseScheduleId())),LocalDate.now(),LocalDate.now().plusMonths(1));
  assertThat(result).hasSize(1);verify(repository).findDetailedForUsage(List.of(schedule.getCourseScheduleId()));verifyNoMoreInteractions(repository);

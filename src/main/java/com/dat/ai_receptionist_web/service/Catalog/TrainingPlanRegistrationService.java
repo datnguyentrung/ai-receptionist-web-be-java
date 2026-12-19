@@ -28,7 +28,7 @@ public class TrainingPlanRegistrationService {
   var schedules=courseScheduleRepository.findActiveOverlappingByCourseIds(List.of(plan.getCourse().getCourseId()),ScheduleStatus.ACTIVE,start,end)
    .stream().filter(s -> policy.applies(plan,s,start,end)).toList();
   var groups=Arrays.stream(SessionType.values()).filter(t->policy.quota(plan,t)>0).map(type->
-   new TrainingPlanRegistrationDTO.ScheduleGroup(type.name()+" · "+policy.quota(plan,type)+" buổi/tuần",type,policy.quota(plan,type),schedules.stream().filter(s->s.getSessionType()==type).map(s->{var c=s.getClassSchedule();return new TrainingPlanRegistrationDTO.ScheduleOption(s.getCourseScheduleId(),s.getCourse().getCourseId(),s.getCourse().getName(),c.getBranch().getName(),c.getWeekday().name(),c.getStartTime(),c.getEndTime(),type);}).toList())).toList();
+   new TrainingPlanRegistrationDTO.ScheduleGroup(type.name()+" · "+policy.quota(plan,type)+" buổi/tuần",type,policy.quota(plan,type),schedules.stream().filter(s->s.getSessionType()==type).map(s->new TrainingPlanRegistrationDTO.ScheduleOption(s.getCourseScheduleId(),s.getCourse().getCourseId(),s.getCourse().getName(),s.getBranch().getName(),s.getWeekday().name(),s.getStartTime(),s.getEndTime(),type)).toList())).toList();
   return new TrainingPlanRegistrationDTO.RegistrationOptions(id,start,end,groups);
  }
 }

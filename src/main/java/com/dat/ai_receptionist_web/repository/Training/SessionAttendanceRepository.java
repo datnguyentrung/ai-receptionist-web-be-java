@@ -27,6 +27,8 @@ public interface SessionAttendanceRepository extends
         JpaRepository<SessionAttendance, UUID>,
         JpaSpecificationExecutor<SessionAttendance>,
         SessionAttendanceQueryRepository {
+    boolean existsByClassSession_ClassSessionId(UUID classSessionId);
+
     boolean existsByClassSession_ClassSessionIdIn(Collection<UUID> ids);
     boolean existsByClassSession_ClassSessionIdAndPerson_PersonIdAndAttendanceStatusNot(
             UUID sessionId, UUID personId, AttendanceStatus excluded);
@@ -221,13 +223,14 @@ public interface SessionAttendanceRepository extends
     @Override
     @NonNull
     @EntityGraph(attributePaths = {
-            "classSession.courseSchedule.classSchedule.branch",
+            "classSession.branch",
+            "classSession.courseSchedule.branch",
             "person",
             "studentEnrollment.studentPerson",
-            "studentEnrollment.schedules.courseSchedule.classSchedule.branch",
+            "studentEnrollment.schedules.courseSchedule.branch",
             "studentEnrollment.coursePurchase",
             "courseStaffAssignment.staffPerson",
-            "courseStaffAssignment.courseSchedule.classSchedule.branch"
+            "courseStaffAssignment.courseSchedule.branch"
     })
     Page<SessionAttendance> findAll(
             @NonNull Specification<SessionAttendance> specification,
@@ -241,23 +244,21 @@ public interface SessionAttendanceRepository extends
                 join fetch a.classSession cs
                 left join fetch cs.course
                 join fetch a.person participant
+                left join fetch cs.branch
                 left join fetch cs.courseSchedule sessionCourseSchedule
-                left join fetch sessionCourseSchedule.classSchedule sessionClassSchedule
-                left join fetch sessionClassSchedule.branch
+                left join fetch sessionCourseSchedule.branch
                 left join fetch a.studentEnrollment e
                 left join fetch e.studentPerson enrollmentStudent
                 left join fetch enrollmentStudent.position
                 left join fetch e.schedules enrollmentScheduleLink
                 left join fetch enrollmentScheduleLink.courseSchedule enrollmentCourseSchedule
-                left join fetch enrollmentCourseSchedule.classSchedule enrollmentSchedule
-                left join fetch enrollmentSchedule.branch
+                left join fetch enrollmentCourseSchedule.branch
                 left join fetch e.coursePurchase
                 left join fetch a.courseStaffAssignment participantAssignment
                 left join fetch participantAssignment.staffPerson participantStaff
                 left join fetch participantStaff.position
                 left join fetch participantAssignment.courseSchedule participantCourseSchedule
-                left join fetch participantCourseSchedule.classSchedule participantClassSchedule
-                left join fetch participantClassSchedule.branch
+                left join fetch participantCourseSchedule.branch
                 where a.sessionAttendanceId = :id
                   and (
                       :unrestricted = true

@@ -14,7 +14,7 @@ import java.util.*;
 public record CourseScheduleResponseRow(
         UUID courseScheduleId, UUID courseId, LocalDate startDate, LocalDate endDate,
         ScheduleStatus status, SessionType sessionType, LocalDateTime createdAt, LocalDateTime updatedAt, UUID successorScheduleId,
-        UUID classScheduleId, Weekday weekday, ScheduleStatus classScheduleStatus, LocalTime startTime, LocalTime endTime,
+        Weekday weekday, LocalTime startTime, LocalTime endTime,
         Long branchId, String branchName, String address, String hotline, LocalDate openedDate,
         BranchLocation branchLocation, BranchStatus branchStatus, LocalDateTime branchCreatedAt, LocalDateTime branchUpdatedAt,
         UUID assignmentId, AssignmentType assignmentType, UUID personId, String fullName, String personCode,
@@ -32,10 +32,9 @@ public record CourseScheduleResponseRow(
                         .thenComparing(CourseStaffAssignmentDTO.BriefResponse::courseStaffAssignmentId))
                 .toList();
         var branch = new BranchDTO.Response(first.branchId(), first.branchName(), first.address(), first.hotline(),
-                first.openedDate(), first.branchLocation(), first.branchStatus(), first.branchCreatedAt(), first.branchUpdatedAt());
-        var classSchedule = new ClassScheduleDTO.Response(first.classScheduleId(), branch, first.weekday(),
-                first.classScheduleStatus(), first.startTime(), first.endTime());
-        return new CourseScheduleDTO.Response(first.courseScheduleId(), first.courseId(), classSchedule, staff,
-                first.startDate(), first.endDate(), first.status(), first.sessionType(), first.createdAt(), first.updatedAt(), first.successorScheduleId());
+                first.openedDate(), first.branchLocation(), first.branchStatus(), first.branchCreatedAt(), first.branchUpdatedAt(), List.of());
+        return new CourseScheduleDTO.Response(first.courseScheduleId(), first.courseId(), branch, first.weekday(),
+                first.startTime(), first.endTime(), staff, first.startDate(), first.endDate(), first.status(),
+                first.sessionType(), first.createdAt(), first.updatedAt(), first.successorScheduleId());
     }
 }

@@ -5,12 +5,14 @@ import com.dat.ai_receptionist_web.domain.Catalog.Course;
 import com.dat.ai_receptionist_web.dto.Catalog.CourseScheduleDTO;
 import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.enums.Core.ScheduleStatus;
+import com.dat.ai_receptionist_web.enums.Core.Weekday;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.CatalogErrorCode;
+import com.dat.ai_receptionist_web.error.code.CoreErrorCode;
 import com.dat.ai_receptionist_web.mapper.Catalog.CourseScheduleMapper;
-import com.dat.ai_receptionist_web.repository.Catalog.ClassScheduleRepository;
 import com.dat.ai_receptionist_web.repository.Catalog.CourseRepository;
 import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleRepository;
+import com.dat.ai_receptionist_web.repository.Core.BranchRepository;
 import com.dat.ai_receptionist_web.repository.Training.ClassSessionRepository;
 import com.dat.ai_receptionist_web.repository.Training.CourseStaffAssignmentRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentScheduleRepository;
@@ -34,7 +36,7 @@ import java.util.stream.Collectors;
 public class CourseScheduleService {
     private final CourseScheduleRepository repository;
     private final CourseRepository courseRepository;
-    private final ClassScheduleRepository classScheduleRepository;
+    private final BranchRepository branchRepository;
     private final CourseScheduleMapper mapper;
     private final CourseStaffAssignmentService courseStaffAssignmentService;
     private final ClassSessionRepository classSessionRepository;
@@ -65,7 +67,8 @@ public class CourseScheduleService {
         CourseSchedule schedule = new CourseSchedule();
         schedule.setCourse(courseRepository.findById(request.courseId())
                 .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_NOT_FOUND)));
-        apply(schedule, request.classScheduleId(), request.startDate(), request.endDate(), request.status(), request.sessionType());
+        apply(schedule, request.branchId(), request.weekday(), request.startTime(), request.endTime(),
+                request.startDate(), request.endDate(), request.status(), request.sessionType());
         return toResponseWithStaff(repository.save(schedule));
     }
 
@@ -84,7 +87,10 @@ public class CourseScheduleService {
                     "Lịch này đã được thay thế. Hãy sửa phiên bản lịch mới.");
         }
         if (schedule.getSessionType() != request.sessionType()) {
-            if (!java.util.Objects.equals(schedule.getClassSchedule().getScheduleId(), request.classScheduleId())
+            if (!java.util.Objects.equals(schedule.getBranch().getBranchId(), request.branchId())
+                    || !java.util.Objects.equals(schedule.getWeekday(), request.weekday())
+                    || !java.util.Objects.equals(schedule.getStartTime(), request.startTime())
+                    || !java.util.Objects.equals(schedule.getEndTime(), request.endTime())
                     || !java.util.Objects.equals(schedule.getStartDate(), request.startDate())
                     || !java.util.Objects.equals(schedule.getEndDate(), request.endDate())
                     || schedule.getStatus() != request.status()) {
@@ -97,7 +103,8 @@ public class CourseScheduleService {
             throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
                     "Ngày hiệu lực chỉ áp dụng khi đổi loại buổi học.");
         }
-        apply(schedule, request.classScheduleId(), request.startDate(), request.endDate(), request.status(), request.sessionType());
+        apply(schedule, request.branchId(), request.weekday(), request.startTime(), request.endTime(),
+                request.startDate(), request.endDate(), request.status(), request.sessionType());
         return mutationResponse(repository.save(schedule).getCourseScheduleId());
     }
 
@@ -168,7 +175,8 @@ public class CourseScheduleService {
         for (CourseScheduleDTO.UpsertRequest request : requests) {
             CourseSchedule schedule = new CourseSchedule();
             schedule.setCourse(course);
-            apply(schedule, request.classScheduleId(), request.startDate(), request.endDate(), request.status(), request.sessionType());
+            apply(schedule, request.branchId(), request.weekday(), request.startTime(), request.endTime(),
+                request.startDate(), request.endDate(), request.status(), request.sessionType());
             repository.save(schedule);
         }
     }
@@ -200,8 +208,14 @@ public class CourseScheduleService {
                 .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND));
     }
 
-    private void apply(CourseSchedule schedule, UUID classScheduleId,
-                       java.time.LocalDate startDate, java.time.LocalDate endDate, ScheduleStatus status, com.dat.ai_receptionist_web.enums.Catalog.SessionType sessionType) {
+    private void apply(CourseSchedule schedule, Long branchId, Weekday weekday,
+                       java.time.LocalTime startTime, java.time.LocalTime endTime,
+                       java.time.LocalDate startDate, java.time.LocalDate endDate, ScheduleStatus status,
+                       com.dat.ai_receptionist_web.enums.Catalog.SessionType sessionType) {
+        if (startTime != null && endTime != null && !endTime.isAfter(startTime)) {
+            throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
+                    "End time must be after start time");
+        }
         schedule.setSessionType(sessionType);
         LocalDate normalizedEndDate = endDate;
         if (status == ScheduleStatus.INACTIVE && normalizedEndDate == null) {
@@ -215,10 +229,13 @@ public class CourseScheduleService {
             throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
                     "Schedule end date must not precede start date");
         }
-        if (schedule.getClassSchedule() == null || !schedule.getClassSchedule().getScheduleId().equals(classScheduleId)) {
-            schedule.setClassSchedule(classScheduleRepository.findById(classScheduleId)
-                    .orElseThrow(() -> new ApiException(CatalogErrorCode.CLASS_SCHEDULE_NOT_FOUND)));
+        if (schedule.getBranch() == null || !java.util.Objects.equals(schedule.getBranch().getBranchId(), branchId)) {
+            schedule.setBranch(branchRepository.findById(branchId)
+                    .orElseThrow(() -> new ApiException(CoreErrorCode.BRANCH_NOT_FOUND)));
         }
+        schedule.setWeekday(weekday);
+        schedule.setStartTime(startTime);
+        schedule.setEndTime(endTime);
         schedule.setStartDate(startDate);
         schedule.setEndDate(normalizedEndDate);
         schedule.setStatus(status);

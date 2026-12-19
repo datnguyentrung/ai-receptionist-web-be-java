@@ -18,6 +18,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class CourseController {
     private final CourseService service;
+    private final com.dat.ai_receptionist_web.service.Training.session.ClassSessionService classSessionService;
 
     /**
      * Tác dụng: Lấy danh sách bản ghi theo điều kiện phân trang.
@@ -73,6 +74,23 @@ public class CourseController {
      * Input: Nhận UUID id từ caller hoặc request.
      * Output: Không trả về dữ liệu; cập nhật trạng thái hoặc ném lỗi khi xử lý thất bại.
      */
+    @GetMapping("/{id}/session-creation-context")
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).CLASS_SESSION_CREATE.getCode())")
+    public com.dat.ai_receptionist_web.dto.Training.ClassSessionDTO.SessionCreationContextResponse sessionCreationContext(
+            @PathVariable UUID id,
+            @RequestParam(required = false) java.time.LocalDate sessionDate) {
+        return classSessionService.getSessionCreationContext(id, sessionDate);
+    }
+
+    @GetMapping("/{id}/eligible-coaches")
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).CLASS_SESSION_CREATE.getCode())")
+    public PageResponse<com.dat.ai_receptionist_web.dto.Training.ClassSessionDTO.SessionCoachOption> eligibleCoaches(
+            @PathVariable UUID id,
+            @RequestParam(required = false) String search,
+            Pageable pageable) {
+        return classSessionService.getEligibleCoaches(id, search, pageable);
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).COURSE_DELETE.getCode())")

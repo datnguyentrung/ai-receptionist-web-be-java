@@ -205,7 +205,7 @@ public class RedisConfig implements CachingConfigurer {
         // Các detail thường chứa Sĩ số, Phân công... nên cho chết sớm để update
         specificCacheConfigs.put("coachDetail", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
         specificCacheConfigs.put("coachDetailByCode", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
-        specificCacheConfigs.put("classScheduleDetail", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
+        specificCacheConfigs.put("courseScheduleDetail", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
         specificCacheConfigs.put("studentEnrollmentsById", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
         specificCacheConfigs.put("studentEnrollmentsByCode", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
         specificCacheConfigs.put("studentEnrollmentsByClass", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
@@ -218,7 +218,7 @@ public class RedisConfig implements CachingConfigurer {
         // ===== NHÓM 2: DỮ LIỆU ÍT ĐỔI (Thông tin cơ bản) -> TTL: 1 TUẦN =====
         specificCacheConfigs.put("coach", defaultConfig.entryTtl(ttlConfig.randomOneWeek()));
         specificCacheConfigs.put("coachByCode", defaultConfig.entryTtl(ttlConfig.randomOneWeek()));
-        specificCacheConfigs.put("classSchedule", defaultConfig.entryTtl(ttlConfig.randomOneWeek()));
+        specificCacheConfigs.put("courseSchedule", defaultConfig.entryTtl(ttlConfig.randomOneWeek()));
         specificCacheConfigs.put("permissionList", defaultConfig.entryTtl(ttlConfig.randomOneWeek()));
         specificCacheConfigs.put("roleList", defaultConfig.entryTtl(ttlConfig.randomOneWeek()));
 

@@ -77,10 +77,10 @@ public class AnnouncementQueryRepository {
             }
             case COURSE_SCHEDULE -> {
                 for (Object[] r : rows("""
-                        select cs.courseScheduleId, cs.course.name, cs.course.courseId, cs.classSchedule.weekday,
-                               cs.classSchedule.startTime, cs.classSchedule.endTime,
-                               cs.classSchedule.branch.branchId, cs.classSchedule.branch.name, cs.status,
-                               cs.classSchedule.branch.address
+                        select cs.courseScheduleId, cs.course.name, cs.course.courseId, cs.weekday,
+                               cs.startTime, cs.endTime,
+                               cs.branch.branchId, cs.branch.name, cs.status,
+                               cs.branch.address
                         from CourseSchedule cs where cs.courseScheduleId in :ids""", "ids", uuids(ids))) {
                     result.put(r[0].toString(), TargetInfo.builder().type(type).id(r[0].toString())
                             .displayName((String) r[1]).description(slot(r[3], r[4], r[5])).branchId((Long) r[6])
@@ -90,23 +90,15 @@ public class AnnouncementQueryRepository {
                 }
             }
             case CLASS_SCHEDULE -> {
-                for (Object[] r : rows("""
-                        select s.scheduleId, s.weekday, s.startTime, s.endTime, s.branch.branchId, s.branch.name,
-                               s.branch.address
-                        from ClassSchedule s where s.scheduleId in :ids""", "ids", uuids(ids))) {
-                    result.put(r[0].toString(), TargetInfo.builder().type(type).id(r[0].toString())
-                            .displayName(r[5] + " - " + slot(r[1], r[2], r[3])).description(slot(r[1], r[2], r[3]))
-                            .branchId((Long) r[4]).branchName((String) r[5]).weekday(str(r[1]))
-                            .startTime(hhmm(r[2])).endTime(hhmm(r[3])).branchAddress((String) r[6]).build());
-                }
+                // ClassSchedule merged into CourseSchedule; legacy target ids return empty.
             }
             case CLASS_SESSION -> {
                 for (Object[] r : rows("""
                         select s.classSessionId, s.course.name, s.course.courseId, s.sessionDate, s.startTime, s.endTime,
-                               s.courseSchedule.classSchedule.branch.branchId, s.courseSchedule.classSchedule.branch.name,
-                               s.status, s.courseSchedule.courseScheduleId, s.courseSchedule.classSchedule.weekday,
-                               s.courseSchedule.classSchedule.branch.address
-                        from ClassSession s where s.classSessionId in :ids""", "ids", uuids(ids))) {
+                               s.branch.branchId, s.branch.name,
+                               s.status, cs.courseScheduleId, s.scheduleSnapshot.weekday,
+                               s.branch.address
+                        from ClassSession s left join s.courseSchedule cs where s.classSessionId in :ids""", "ids", uuids(ids))) {
                     result.put(r[0].toString(), TargetInfo.builder().type(type).id(r[0].toString())
                             .displayName(r[1] + " - " + r[3]).description(r[4] + "-" + r[5]).branchId((Long) r[6])
                             .branchName((String) r[7]).courseId((UUID) r[2]).courseName((String) r[1])
@@ -194,18 +186,15 @@ public class AnnouncementQueryRepository {
             }
             case COURSE_SCHEDULE -> {
                 entity = "CourseSchedule x"; idExpr = "cast(x.courseScheduleId as string)";
-                order = "x.course.name, x.classSchedule.weekday, x.classSchedule.startTime";
+                order = "x.course.name, x.weekday, x.startTime";
                 where.append(" and x.status = com.dat.ai_receptionist_web.enums.Core.ScheduleStatus.ACTIVE");
                 if (kw != null) where.append(" and lower(x.course.name) like :kw escape '!'");
-                if (branchId != null) { where.append(" and x.classSchedule.branch.branchId = :branchId"); params.put("branchId", branchId); }
+                if (branchId != null) { where.append(" and x.branch.branchId = :branchId"); params.put("branchId", branchId); }
                 if (courseId != null) { where.append(" and x.course.courseId = :courseId"); params.put("courseId", courseId); }
                 if (restricted) { where.append(" and x.courseScheduleId in :restrict"); params.put("restrict", restrictToCourseScheduleIds); }
             }
             case CLASS_SCHEDULE -> {
-                entity = "ClassSchedule x"; idExpr = "cast(x.scheduleId as string)";
-                order = "x.branch.name, x.weekday, x.startTime";
-                if (kw != null) where.append(" and lower(x.branch.name) like :kw escape '!'");
-                if (branchId != null) { where.append(" and x.branch.branchId = :branchId"); params.put("branchId", branchId); }
+                return new TargetPage(List.of(), 0);
             }
             case CLASS_SESSION -> {
                 entity = "ClassSession x"; idExpr = "cast(x.classSessionId as string)"; order = "x.sessionDate desc, x.startTime";
@@ -213,7 +202,7 @@ public class AnnouncementQueryRepository {
                 params.put("from", from == null ? today.minusDays(7) : from);
                 params.put("to", to == null ? today.plusDays(30) : to);
                 if (kw != null) where.append(" and lower(x.course.name) like :kw escape '!'");
-                if (branchId != null) { where.append(" and x.courseSchedule.classSchedule.branch.branchId = :branchId"); params.put("branchId", branchId); }
+                if (branchId != null) { where.append(" and x.branch.branchId = :branchId"); params.put("branchId", branchId); }
                 if (courseId != null) { where.append(" and x.course.courseId = :courseId"); params.put("courseId", courseId); }
                 if (courseScheduleId != null) { where.append(" and x.courseSchedule.courseScheduleId = :csId"); params.put("csId", courseScheduleId); }
                 if (restricted) { where.append(" and x.courseSchedule.courseScheduleId in :restrict"); params.put("restrict", restrictToCourseScheduleIds); }
@@ -278,14 +267,13 @@ public class AnnouncementQueryRepository {
         String enrollmentBase = "select distinct e.studentPerson.personId from StudentEnrollment e where " + VALID_ENROLLMENT_TODAY;
         return switch (type) {
             case TENANT -> ids(em.createQuery(enrollmentBase, UUID.class).setParameter("today", today));
-            case BRANCH -> ids(em.createQuery(scheduleBase + " and ses.courseSchedule.classSchedule.branch.branchId = :id", UUID.class)
+            case BRANCH -> ids(em.createQuery(scheduleBase + " and ses.courseSchedule.branch.branchId = :id", UUID.class)
                     .setParameter("today", today).setParameter("id", Long.parseLong(id)));
             case COURSE -> ids(em.createQuery(enrollmentBase + " and e.coursePurchase.trainingPlan.course.courseId = :id", UUID.class)
                     .setParameter("today", today).setParameter("id", UUID.fromString(id)));
             case COURSE_SCHEDULE -> ids(em.createQuery(scheduleBase + " and ses.courseSchedule.courseScheduleId = :id", UUID.class)
                     .setParameter("today", today).setParameter("id", UUID.fromString(id)));
-            case CLASS_SCHEDULE -> ids(em.createQuery(scheduleBase + " and ses.courseSchedule.classSchedule.scheduleId = :id", UUID.class)
-                    .setParameter("today", today).setParameter("id", UUID.fromString(id)));
+            case CLASS_SCHEDULE -> Set.of();
             case TRAINING_PLAN -> ids(em.createQuery(enrollmentBase + " and e.coursePurchase.trainingPlan.trainingPlanId = :id", UUID.class)
                     .setParameter("today", today).setParameter("id", UUID.fromString(id)));
             default -> throw new IllegalArgumentException("Unsupported student target " + type);
@@ -340,7 +328,7 @@ public class AnnouncementQueryRepository {
                 where a.assignmentStatus = com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ACTIVE
                   and a.startDate <= :date and (a.endDate is null or a.endDate >= :date)""";
         return switch (type) {
-            case BRANCH -> ids(em.createQuery(base + " and a.courseSchedule.classSchedule.branch.branchId = :id", UUID.class)
+            case BRANCH -> ids(em.createQuery(base + " and a.courseSchedule.branch.branchId = :id", UUID.class)
                     .setParameter("date", date).setParameter("id", Long.parseLong(id)));
             case COURSE -> ids(em.createQuery(base + " and a.courseSchedule.course.courseId = :id", UUID.class)
                     .setParameter("date", date).setParameter("id", UUID.fromString(id)));
@@ -349,8 +337,7 @@ public class AnnouncementQueryRepository {
                     .setParameter("date", date).setParameter("id", UUID.fromString(id)));
             case COURSE_SCHEDULE, CLASS_SESSION -> ids(em.createQuery(base + " and a.courseSchedule.courseScheduleId = :id", UUID.class)
                     .setParameter("date", date).setParameter("id", UUID.fromString(id)));
-            case CLASS_SCHEDULE -> ids(em.createQuery(base + " and a.courseSchedule.classSchedule.scheduleId = :id", UUID.class)
-                    .setParameter("date", date).setParameter("id", UUID.fromString(id)));
+            case CLASS_SCHEDULE -> Set.of();
             default -> Set.of();
         };
     }

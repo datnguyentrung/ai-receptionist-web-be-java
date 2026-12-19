@@ -33,6 +33,9 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, UUID
     @Query("select lr from LeaveRequest lr join fetch lr.person join fetch lr.classSession s join fetch s.course left join fetch lr.makeupClassSession m left join fetch m.course where lr.person.personId = :personId and lr.status = com.dat.ai_receptionist_web.enums.Training.LeaveRequestStatus.APPROVED and (s.sessionDate between :fromDate and :toDate or m.sessionDate between :fromDate and :toDate)")
     java.util.List<LeaveRequest> findApprovedTimetable(@Param("personId") UUID personId,
             @Param("fromDate") java.time.LocalDate fromDate, @Param("toDate") java.time.LocalDate toDate);
+    boolean existsByClassSession_ClassSessionIdOrMakeupClassSession_ClassSessionId(
+            UUID classSessionId, UUID makeupClassSessionId);
+
     boolean existsByPerson_PersonIdAndClassSession_ClassSessionIdAndPurposeAndStatusIn(
             UUID personId, UUID classSessionId, LeaveRequestPurpose purpose, Collection<LeaveRequestStatus> statuses);
     boolean existsByPerson_PersonIdAndMakeupClassSession_ClassSessionIdAndStatusIn(

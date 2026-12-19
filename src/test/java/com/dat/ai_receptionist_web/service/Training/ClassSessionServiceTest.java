@@ -24,7 +24,6 @@ import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextR
 import com.dat.ai_receptionist_web.service.Training.access.ClassSessionAccessPolicy;
 import com.dat.ai_receptionist_web.service.Training.access.TrainingAccessScope;
 import com.dat.ai_receptionist_web.service.Training.session.ClassSessionService;
-import com.dat.ai_receptionist_web.service.Training.scheduling.CourseScheduleResolver;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -52,7 +51,6 @@ class ClassSessionServiceTest {
             accessContextResolver,
             accessPolicy,
             courseStaffAssignmentRepository,
-            new CourseScheduleResolver(),
             sessionAttendanceRepository
     );
 
@@ -317,5 +315,126 @@ class ClassSessionServiceTest {
         when(row.getEvaluationStatus()).thenReturn(evaluationStatus);
         when(row.getAttendanceNote()).thenReturn(attendanceId == null ? null : "OK");
         return row;
+    }
+
+    @Test
+    void createAdHocSessionRequiresBranchIdWhenCourseScheduleIdIsNull() {
+        AccessContext context = unrestrictedContext();
+        UUID courseId = UUID.randomUUID();
+        CourseRepository courseRepo = mock(CourseRepository.class);
+        ClassSessionService localService = new ClassSessionService(
+                repository, mapper, courseRepo, accessContextResolver, accessPolicy,
+                courseStaffAssignmentRepository, sessionAttendanceRepository);
+        Course course = Course.builder()
+                .courseId(courseId)
+                .status(com.dat.ai_receptionist_web.enums.Catalog.CourseStatus.ACTIVE)
+                .level(ScheduleLevel.BASIC)
+                .build();
+        when(accessContextResolver.current()).thenReturn(context);
+        when(courseRepo.findById(courseId)).thenReturn(Optional.of(course));
+
+        ClassSessionDTO.CreateRequest request = new ClassSessionDTO.CreateRequest(
+                courseId, null, null, LocalDate.now().plusDays(1),
+                SessionStatus.SCHEDULED, LocalTime.of(18, 0), LocalTime.of(19, 30),
+                "Buổi tập bổ sung", null, null);
+
+        assertThatThrownBy(() -> localService.create(request))
+                .isInstanceOfSatisfying(ApiException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(GeneralErrorCode.INVALID_REQUEST_BODY));
+    }
+
+    @Test
+    void createAdHocSessionUsesBranchAndRequestTimes() {
+        AccessContext context = unrestrictedContext();
+        UUID courseId = UUID.randomUUID();
+        CourseRepository courseRepo = mock(CourseRepository.class);
+        com.dat.ai_receptionist_web.repository.Core.BranchRepository branchRepo =
+                mock(com.dat.ai_receptionist_web.repository.Core.BranchRepository.class);
+        ClassSessionService localService = new ClassSessionService(
+                repository, mapper, courseRepo, accessContextResolver, accessPolicy,
+                courseStaffAssignmentRepository, sessionAttendanceRepository);
+        org.springframework.test.util.ReflectionTestUtils.setField(localService, "branchRepository", branchRepo);
+
+        Course course = Course.builder()
+                .courseId(courseId)
+                .status(com.dat.ai_receptionist_web.enums.Catalog.CourseStatus.ACTIVE)
+                .level(ScheduleLevel.BASIC)
+                .build();
+        com.dat.ai_receptionist_web.domain.Core.Branch branch = com.dat.ai_receptionist_web.domain.Core.Branch.builder()
+                .branchId(5L)
+                .branchLocation(com.dat.ai_receptionist_web.enums.Core.BranchLocation.values()[0])
+                .build();
+        LocalDate sessionDate = LocalDate.now().plusDays(1);
+        LocalTime startTime = LocalTime.of(18, 0);
+        LocalTime endTime = LocalTime.of(19, 30);
+        com.dat.ai_receptionist_web.domain.Training.CourseStaffAssignment staffAssignment =
+                com.dat.ai_receptionist_web.domain.Training.CourseStaffAssignment.builder()
+                        .courseStaffAssignmentId(UUID.randomUUID())
+                        .build();
+
+        when(accessContextResolver.current()).thenReturn(context);
+        when(courseRepo.findById(courseId)).thenReturn(Optional.of(course));
+        when(branchRepo.findById(5L)).thenReturn(Optional.of(branch));
+        when(courseStaffAssignmentRepository.findEffectiveStaffByCourseIdsAndDate(any(), any(), eq(sessionDate)))
+                .thenReturn(List.of(staffAssignment));
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(mapper.toResponse(any())).thenReturn(mock(ClassSessionDTO.Response.class));
+
+        ClassSessionDTO.CreateRequest request = new ClassSessionDTO.CreateRequest(
+                courseId, null, 5L, sessionDate,
+                SessionStatus.SCHEDULED, startTime, endTime,
+                "Buổi tập bổ sung", null, null);
+
+        localService.create(request);
+
+        verify(repository).save(argThat(saved ->
+                saved.getBranch().equals(branch)
+                        && saved.getCourseSchedule() == null
+                        && saved.getStartTime().equals(startTime)
+                        && saved.getEndTime().equals(endTime)
+                        && saved.getScheduleSnapshot().getScheduleId() == null
+                        && Long.valueOf(5L).equals(saved.getScheduleSnapshot().getBranchId())));
+    }
+
+    @Test
+    void createRejectsOverlappingSessionAtSameBranchAndDate() {
+        AccessContext context = unrestrictedContext();
+        UUID courseId = UUID.randomUUID();
+        CourseRepository courseRepo = mock(CourseRepository.class);
+        com.dat.ai_receptionist_web.repository.Core.BranchRepository branchRepo =
+                mock(com.dat.ai_receptionist_web.repository.Core.BranchRepository.class);
+        ClassSessionService localService = new ClassSessionService(
+                repository, mapper, courseRepo, accessContextResolver, accessPolicy,
+                courseStaffAssignmentRepository, sessionAttendanceRepository);
+        org.springframework.test.util.ReflectionTestUtils.setField(localService, "branchRepository", branchRepo);
+
+        Course course = Course.builder()
+                .courseId(courseId)
+                .status(com.dat.ai_receptionist_web.enums.Catalog.CourseStatus.ACTIVE)
+                .level(ScheduleLevel.BASIC)
+                .build();
+        com.dat.ai_receptionist_web.domain.Core.Branch branch = com.dat.ai_receptionist_web.domain.Core.Branch.builder()
+                .branchId(5L)
+                .branchLocation(com.dat.ai_receptionist_web.enums.Core.BranchLocation.values()[0])
+                .build();
+        LocalDate sessionDate = LocalDate.now().plusDays(1);
+        LocalTime startTime = LocalTime.of(18, 0);
+        LocalTime endTime = LocalTime.of(19, 30);
+
+        when(accessContextResolver.current()).thenReturn(context);
+        when(courseRepo.findById(courseId)).thenReturn(Optional.of(course));
+        when(branchRepo.findById(5L)).thenReturn(Optional.of(branch));
+        when(repository.existsOverlappingSessionAtBranch(5L, sessionDate, startTime, endTime, null))
+                .thenReturn(true);
+
+        ClassSessionDTO.CreateRequest request = new ClassSessionDTO.CreateRequest(
+                courseId, null, 5L, sessionDate,
+                SessionStatus.SCHEDULED, startTime, endTime,
+                "Buổi tập trùng giờ", null, null);
+
+        assertThatThrownBy(() -> localService.create(request))
+                .isInstanceOfSatisfying(ApiException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(GeneralErrorCode.INVALID_REQUEST_BODY));
+        verify(repository, never()).save(any());
     }
 }

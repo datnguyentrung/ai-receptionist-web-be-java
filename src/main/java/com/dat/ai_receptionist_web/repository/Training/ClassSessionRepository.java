@@ -36,7 +36,7 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
 
     @Query("""
         select (count(link) > 0) from StudentEnrollmentSchedule link
-        join link.studentEnrollment e join link.courseSchedule cs join cs.classSchedule slot
+        join link.studentEnrollment e join link.courseSchedule cs
         where e.studentPerson.personId = :personId
           and e.status = com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus.ACTIVE
           and :date between e.startDate and e.endDate
@@ -44,7 +44,7 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
           and (link.effectiveTo is null or link.effectiveTo >= :date)
           and (link.status = com.dat.ai_receptionist_web.enums.Training.EnrollmentScheduleStatus.ACTIVE or link.effectiveTo is not null)
           and (cs.startDate is null or cs.startDate <= :date) and (cs.endDate is null or cs.endDate >= :date)
-          and slot.weekday = :weekday and slot.startTime < :endTime and slot.endTime > :startTime
+          and cs.weekday = :weekday and cs.startTime < :endTime and cs.endTime > :startTime
           and cs.courseScheduleId <> :excludedScheduleId
         """)
     boolean existsPersonalScheduleOverlap(@Param("personId") UUID personId, @Param("date") LocalDate date,
@@ -280,9 +280,9 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
         select c
         from ClassSession c
         left join fetch c.course
+        left join fetch c.branch
         left join fetch c.courseSchedule courseSchedule
-        left join fetch courseSchedule.classSchedule classSchedule
-        left join fetch classSchedule.branch
+        left join fetch courseSchedule.branch
         where :unrestricted = true
            or exists (
                select 1
@@ -307,9 +307,9 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
         select c
         from ClassSession c
         left join fetch c.course
+        left join fetch c.branch
         left join fetch c.courseSchedule courseSchedule
-        left join fetch courseSchedule.classSchedule classSchedule
-        left join fetch classSchedule.branch
+        left join fetch courseSchedule.branch
         where c.classSessionId = :id
           and (
               :unrestricted = true
@@ -336,9 +336,9 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
     @Query("""
         select c from ClassSession c
         join fetch c.course
+        join fetch c.branch
         join fetch c.courseSchedule schedule
-        join fetch schedule.classSchedule classSchedule
-        join fetch classSchedule.branch
+        join fetch schedule.branch
         where c.sessionDate between :fromDate and :toDate
           and c.status in (com.dat.ai_receptionist_web.enums.Training.SessionStatus.SCHEDULED,
                            com.dat.ai_receptionist_web.enums.Training.SessionStatus.ACTIVE)
@@ -363,4 +363,23 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
             @Param("toDate") LocalDate toDate,
             @Param("statuses") List<com.dat.ai_receptionist_web.enums.Training.SessionStatus> statuses
     );
+
+    @Query("""
+        select (count(c) > 0) from ClassSession c
+        where c.branch.branchId = :branchId
+          and c.sessionDate = :sessionDate
+          and c.startTime < :endTime
+          and c.endTime > :startTime
+          and c.status not in (
+              com.dat.ai_receptionist_web.enums.Training.SessionStatus.CANCELLED,
+              com.dat.ai_receptionist_web.enums.Training.SessionStatus.TERMINATED
+          )
+          and (:excludedSessionId is null or c.classSessionId <> :excludedSessionId)
+    """)
+    boolean existsOverlappingSessionAtBranch(
+            @Param("branchId") Long branchId,
+            @Param("sessionDate") LocalDate sessionDate,
+            @Param("startTime") LocalTime startTime,
+            @Param("endTime") LocalTime endTime,
+            @Param("excludedSessionId") UUID excludedSessionId);
 }

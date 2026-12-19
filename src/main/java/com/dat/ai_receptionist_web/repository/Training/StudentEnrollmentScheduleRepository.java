@@ -28,8 +28,7 @@ public interface StudentEnrollmentScheduleRepository extends JpaRepository<Stude
         select link from StudentEnrollmentSchedule link
         join fetch link.studentEnrollment enrollment
         join fetch link.courseSchedule courseSchedule
-        join fetch courseSchedule.classSchedule classSchedule
-        join fetch classSchedule.branch
+        join fetch courseSchedule.branch
         where link.studentEnrollmentScheduleId = :id
     """)
     Optional<StudentEnrollmentSchedule> findDetailedById(@Param("id") UUID id);
@@ -39,8 +38,7 @@ public interface StudentEnrollmentScheduleRepository extends JpaRepository<Stude
         join fetch link.studentEnrollment enrollment
         join fetch link.courseSchedule courseSchedule
         join fetch courseSchedule.course
-        join fetch courseSchedule.classSchedule classSchedule
-        join fetch classSchedule.branch
+        join fetch courseSchedule.branch
         where enrollment.studentEnrollmentId in :enrollmentIds
         order by enrollment.studentEnrollmentId, link.studentEnrollmentScheduleId
     """)
@@ -51,8 +49,7 @@ public interface StudentEnrollmentScheduleRepository extends JpaRepository<Stude
         select link from StudentEnrollmentSchedule link
         join fetch link.studentEnrollment enrollment
         join fetch link.courseSchedule courseSchedule
-        join fetch courseSchedule.classSchedule classSchedule
-        join fetch classSchedule.branch
+        join fetch courseSchedule.branch
         where enrollment.studentEnrollmentId = :enrollmentId
         order by link.studentEnrollmentScheduleId
     """)
@@ -63,8 +60,7 @@ public interface StudentEnrollmentScheduleRepository extends JpaRepository<Stude
         select link from StudentEnrollmentSchedule link
         join fetch link.studentEnrollment enrollment
         join fetch link.courseSchedule courseSchedule
-        join fetch courseSchedule.classSchedule classSchedule
-        join fetch classSchedule.branch
+        join fetch courseSchedule.branch
         where enrollment.studentEnrollmentId = :enrollmentId
           and link.studentEnrollmentScheduleId = :id
     """)
@@ -107,7 +103,7 @@ public interface StudentEnrollmentScheduleRepository extends JpaRepository<Stude
     @Query("""
         select link from StudentEnrollmentSchedule link
         join fetch link.courseSchedule courseSchedule
-        join fetch courseSchedule.classSchedule
+        join fetch courseSchedule.branch
         where link.studentEnrollment.studentEnrollmentId = :enrollmentId
           and link.status = com.dat.ai_receptionist_web.enums.Training.EnrollmentScheduleStatus.ACTIVE
           and (link.effectiveFrom is null or link.effectiveFrom <= :date)

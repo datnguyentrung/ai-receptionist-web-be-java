@@ -40,6 +40,9 @@ public class RolePermission {
         this.permission = permission;
     }
 
+    /**
+     * Khóa chính tổng hợp cho liên kết vai trò - quyền.
+     */
     @Getter
     @Setter
     @NoArgsConstructor
@@ -47,12 +50,21 @@ public class RolePermission {
     @EqualsAndHashCode
     @Embeddable
     public static class Key implements Serializable {
+        /**
+         * Mã định danh tenant.
+         */
         @Column(name = "tenant_id", nullable = false)
         private UUID tenantId;
 
+        /**
+         * Mã vai trò.
+         */
         @Column(name = "role_id", length = 50, nullable = false)
         private String roleId;
 
+        /**
+         * Mã định danh quyền.
+         */
         @Column(name = "permission_id", nullable = false)
         private Integer permissionId;
     }

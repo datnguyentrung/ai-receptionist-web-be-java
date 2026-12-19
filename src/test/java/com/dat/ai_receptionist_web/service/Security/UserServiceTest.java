@@ -154,6 +154,32 @@ class UserServiceTest {
         verify(userPersonRepository).findAllActiveByUserIds(Set.of(userId, otherUserId));
     }
 
+    @Test
+    void listFiltersByStatusAndSearch() {
+        var pageable = PageRequest.of(0, 20);
+        UUID userId = UUID.randomUUID();
+        User pendingUser = User.builder()
+                .userId(userId)
+                .phoneNumber("0909999999")
+                .status(UserStatus.PENDING)
+                .build();
+
+        when(userRepository.findAllByStatus(UserStatus.PENDING, pageable))
+                .thenReturn(new PageImpl<>(List.of(pendingUser), pageable, 1));
+        when(userPersonRepository.findAllActiveByUserIds(Set.of(userId))).thenReturn(List.of());
+
+        var statusOnly = service.list(null, UserStatus.PENDING, pageable);
+        assertThat(statusOnly.getContent()).hasSize(1);
+        assertThat(statusOnly.getContent().get(0).status()).isEqualTo(UserStatus.PENDING);
+
+        when(userRepository.searchByPhoneNumberOrPersonFullNameAndStatus("minh", "", UserStatus.DISABLED, pageable))
+                .thenReturn(new PageImpl<>(List.of(), pageable, 0));
+
+        var searchAndStatus = service.list("Minh", UserStatus.DISABLED, pageable);
+        assertThat(searchAndStatus.getContent()).isEmpty();
+        verify(userRepository).searchByPhoneNumberOrPersonFullNameAndStatus("minh", "", UserStatus.DISABLED, pageable);
+    }
+
     private User user(UUID userId, String phoneNumber) {
         return User.builder()
                 .userId(userId)

@@ -3,6 +3,9 @@ package com.dat.ai_receptionist_web.enums;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
+/**
+ * Mã lỗi chuẩn hóa và thông điệp tiếng Việt trả về cho API.
+ */
 @Getter
 @AllArgsConstructor
 public enum ErrorCode {
@@ -84,6 +87,13 @@ public enum ErrorCode {
     SUPABASE_STORAGE_DELETE_FAILED(502, "Không thể xóa ảnh khuôn mặt khỏi kho lưu trữ"),
     SUPABASE_STORAGE_UNAVAILABLE(503, "Kho lưu trữ ảnh khuôn mặt hiện không khả dụng");
 
+    /**
+     * Mã trạng thái HTTP tương ứng với lỗi.
+     */
     private final int statusCode;
+
+    /**
+     * Thông điệp mô tả lỗi trả về cho client.
+     */
     private final String message;
 }

@@ -1193,7 +1193,8 @@ public class SessionAttendanceService {
                         session.getClassSessionId(),
                         new CourseDTO.BriefResponse(
                                 course.getCourseId(),
-                                course.getName()
+                                course.getName(),
+                                null, 0, 0, null, null, null, null
                         ),
                         session.getSessionDate(),
                         session.getStartTime(),

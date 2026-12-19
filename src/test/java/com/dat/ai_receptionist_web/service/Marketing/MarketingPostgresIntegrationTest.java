@@ -140,7 +140,7 @@ class MarketingPostgresIntegrationTest {
         jdbc.update("INSERT INTO training.student_enrollment VALUES(?,?,?,'ACTIVE')",UUID.randomUUID(),tenant,purchase);
         jdbc.update("INSERT INTO finance.wallet_transaction VALUES(?,?,'TOP_UP','APPROVED','CREDIT',100,'2026-11-06',null)",
         UUID.randomUUID(),tenant);
-        var f=new Filter(LocalDate.of(2026,11,1),LocalDate.of(2026,12,1),null,null,null,null,null,null,false);
+        var f=new Filter(LocalDate.of(2026,11,1),LocalDate.of(2026,12,1),null,null,null,null,null,null,false,null,null);
         var params=analytics.params(tenant,f.fromDate(),f.toDate(),f);
         var result=analytics.recruitment(params);
         assertThat(result.leadCount()).isEqualTo(1);
@@ -178,7 +178,7 @@ class MarketingPostgresIntegrationTest {
         jdbc.update("INSERT INTO finance.wallet_transaction VALUES(?,?,'TRAINING_PLAN_PURCHASE','APPROVED','DEBIT',100,'2026-11-05',null)",tx,tenant);
         jdbc.update("INSERT INTO finance.course_purchase VALUES(?,?,?,?)",purchase,tenant,person,tx);
         jdbc.update("INSERT INTO training.student_enrollment VALUES(?,?,?,'ACTIVE')",UUID.randomUUID(),tenant,purchase);
-        var f=new Filter(LocalDate.of(2026,11,1),LocalDate.of(2026,12,1),null,null,null,null,null,null,false);
+        var f=new Filter(LocalDate.of(2026,11,1),LocalDate.of(2026,12,1),null,null,null,null,null,null,false,null,null);
         var params=analytics.params(tenant,f.fromDate(),f.toDate(),f);
         var groups=analytics.recruitmentBuckets(params,"intake");
         assertThat(groups).extracting(b->b.key()).containsExactlyInAnyOrder("TBOT","STAFF_APP","UNKNOWN");

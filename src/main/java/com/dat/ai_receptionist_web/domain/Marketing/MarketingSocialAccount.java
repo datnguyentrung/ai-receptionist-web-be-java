@@ -57,6 +57,9 @@ public class MarketingSocialAccount extends TenantScopedEntity {
     @Column(name = "display_name", nullable = false, length = 150)
     private String displayName;
 
+    /**
+     * Tập mã định danh các nhóm marketing được phép sử dụng tài khoản này.
+     */
     @ElementCollection(fetch = FetchType.EAGER)
     // Join by the globally unique PK only. Mixing the generated PK with an inherited
     // tenant property creates a synthetic Hibernate property that can overwrite the ID.
@@ -67,6 +70,9 @@ public class MarketingSocialAccount extends TenantScopedEntity {
     @Builder.Default
     private Set<UUID> marketingTeamIds = new HashSet<>();
 
+    /**
+     * Access token đã mã hóa dùng để gọi API của nền tảng.
+     */
     @JsonIgnore
     @Column(name = "access_token_encrypted", columnDefinition = "text")
     private String accessTokenEncrypted;
@@ -78,13 +84,22 @@ public class MarketingSocialAccount extends TenantScopedEntity {
     @Builder.Default
     private boolean active = true;
 
+    /**
+     * Thời điểm hết hạn của access token.
+     */
     @Column(name = "token_expires_at")
     private LocalDateTime tokenExpiresAt;
 
+    /**
+     * Số lần đồng bộ thất bại liên tiếp của tài khoản.
+     */
     @Column(name = "consecutive_sync_failures", nullable = false)
     @Builder.Default
     private int consecutiveSyncFailures = 0;
 
+    /**
+     * Mã lỗi đồng bộ gần nhất của tài khoản.
+     */
     @Column(name = "last_sync_error_code", length = 80)
     private String lastSyncErrorCode;
 

@@ -62,9 +62,8 @@ public final class CourseDTO {
 
     public record SimpleResponse(
             UUID courseId,
-            List<CourseScheduleDTO.SimpleResponse> courseSchedules,
             String name,
-//            ScheduleLevel level,
+            ScheduleLevel level,
             int capacity,
             int currentStudentCount,
             CourseStatus status
@@ -87,9 +86,6 @@ public final class CourseDTO {
             LocalDateTime createdAt,
             LocalDateTime updatedAt
     ) {
-        public BriefResponse(UUID courseId, String name) {
-            this(courseId, name, null, 0, 0, null, null, null, null);
-        }
     }
 
     /**

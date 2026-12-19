@@ -34,18 +34,23 @@ import java.util.UUID;
         @Index(name = "idx_crm_lead_status_follow_up", columnList = "status,next_follow_up_at"),
         @Index(name = "idx_crm_lead_assigned_status_follow_up",
                 columnList = "assigned_user_id,status,next_follow_up_at"),
+        @Index(name = "idx_crm_lead_assigned_person_status_follow_up",
+                columnList = "assigned_person_id,status,next_follow_up_at"),
         @Index(name = "idx_crm_lead_converted_person", columnList = "converted_person_id"),
         @Index(name = "idx_crm_lead_mkt_referrer_created", columnList = "tenant_id,referred_by_user_id,created_at"),
         @Index(name = "idx_crm_lead_mkt_source_created", columnList = "tenant_id,acquisition_source,created_at"),
         @Index(name = "idx_crm_lead_mkt_content_created", columnList = "tenant_id,marketing_content_id,created_at")
 })
 public class Lead extends TenantScopedEntity {
+    /**
+     * Kênh tiếp nhận tạo hồ sơ khách hàng tiềm năng.
+     */
     @Enumerated(EnumType.STRING)
     @Column(name = "intake_channel", length = 30, updatable = false)
     private LeadIntakeChannel intakeChannel;
 
     /**
-     * Reserved only; intentionally not mapped as a conversation relation or exposed for writes.
+     * Mã cuộc hội thoại Tbot dự phòng (chỉ đọc, không ánh xạ quan hệ hoặc cho phép ghi).
      */
     @Column(name = "tbot_conversation_id", insertable = false, updatable = false)
     private UUID tbotConversationId;
@@ -91,11 +96,18 @@ public class Lead extends TenantScopedEntity {
     private LeadStatus status = LeadStatus.NEW;
 
     /**
-     * Nhân viên đang phụ trách tư vấn và chăm sóc khách hàng.
+     * Người dùng nội bộ đang phụ trách tư vấn và chăm sóc khách hàng.
      */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "assigned_user_id")
     private User assignedUser;
+
+    /**
+     * Hồ sơ nhân sự đang phụ trách tư vấn và chăm sóc khách hàng.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_person_id")
+    private Person assignedPerson;
 
     /**
      * Thời điểm dự kiến liên hệ hoặc chăm sóc khách hàng tiếp theo.
@@ -142,18 +154,30 @@ public class Lead extends TenantScopedEntity {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    /**
+     * Người dùng nội bộ đã giới thiệu khách hàng tiềm năng.
+     */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "referred_by_user_id", updatable = false)
     private User referredByUser;
 
+    /**
+     * Học viên hoặc cá nhân đã giới thiệu khách hàng tiềm năng.
+     */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "referred_by_person_id")
     private Person referredByPerson;
 
+    /**
+     * Nguồn thu thập hoặc kênh tiếp thị mang lại khách hàng tiềm năng.
+     */
     @Enumerated(EnumType.STRING)
     @Column(name = "acquisition_source", length = 30)
     private LeadAcquisitionSource acquisitionSource;
 
+    /**
+     * Nội dung tiếp thị liên kết với khách hàng tiềm năng.
+     */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "marketing_content_id")
     private MarketingContent marketingContent;

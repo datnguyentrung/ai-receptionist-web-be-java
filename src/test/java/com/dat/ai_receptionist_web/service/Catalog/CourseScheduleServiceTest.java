@@ -172,7 +172,7 @@ class CourseScheduleServiceTest {
         when(assignmentService.getEffectiveBriefByCourseScheduleIds(any(), any())).thenReturn(Map.of());
 
         LocalDate futureStart = LocalDate.now().plusDays(3);
-        service.update(id, new CourseScheduleDTO.UpdateRequest(1L, Weekday.MONDAY, java.time.LocalTime.of(18, 0), java.time.LocalTime.of(19, 30), futureStart, null, ScheduleStatus.INACTIVE, com.dat.ai_receptionist_web.enums.Catalog.SessionType.STANDARD));
+        service.update(id, new CourseScheduleDTO.UpdateRequest(1L, Weekday.MONDAY, java.time.LocalTime.of(18, 0), java.time.LocalTime.of(19, 30), futureStart, null, ScheduleStatus.INACTIVE, com.dat.ai_receptionist_web.enums.Catalog.SessionType.STANDARD, null));
 
         assertThat(schedule.getEndDate()).isEqualTo(futureStart);
         assertThat(schedule.getStatus()).isEqualTo(ScheduleStatus.INACTIVE);
@@ -209,7 +209,7 @@ class CourseScheduleServiceTest {
         when(assignmentService.getEffectiveBriefByCourseScheduleIds(any(), any())).thenReturn(Map.of());
 
         service.update(id, new CourseScheduleDTO.UpdateRequest(
-                1L, Weekday.MONDAY, java.time.LocalTime.of(18, 0), java.time.LocalTime.of(19, 30), LocalDate.now().minusDays(1), LocalDate.now(), ScheduleStatus.ACTIVE, com.dat.ai_receptionist_web.enums.Catalog.SessionType.STANDARD));
+                1L, Weekday.MONDAY, java.time.LocalTime.of(18, 0), java.time.LocalTime.of(19, 30), LocalDate.now().minusDays(1), LocalDate.now(), ScheduleStatus.ACTIVE, com.dat.ai_receptionist_web.enums.Catalog.SessionType.STANDARD, null));
 
         assertThat(schedule.getEndDate()).isNull();
         assertThat(schedule.getStatus()).isEqualTo(ScheduleStatus.ACTIVE);
@@ -240,7 +240,7 @@ class CourseScheduleServiceTest {
     ) {
         return new CourseScheduleDTO.Response(
                 schedule.getCourseScheduleId(), schedule.getCourse().getCourseId(), null, null, null, null, staff,
-                schedule.getStartDate(), schedule.getEndDate(), schedule.getStatus(), schedule.getSessionType(), null, null
+                schedule.getStartDate(), schedule.getEndDate(), schedule.getStatus(), schedule.getSessionType(), null, null, null
         );
     }
 }

@@ -21,7 +21,7 @@ class CoursePurchaseHistoryTest {
   var row=mock(CoursePurchaseRepository.HistoryRow.class);
   when(row.getCourseId()).thenReturn(course);when(row.getCoursePurchaseId()).thenReturn(purchase);
   when(repo.findHistoryByPersonId(person,tenant)).thenReturn(List.of(row,row));
-  when(mapper.toCourseBrief(row)).thenReturn(new CourseDTO.BriefResponse(course,"Course"));
+  when(mapper.toCourseBrief(row)).thenReturn(new CourseDTO.BriefResponse(course,"Course",null,0,0,null,null,null,null));
   when(mapper.toBriefResponse(row)).thenReturn(new CoursePurchaseDTO.BriefResponse(purchase,null,null,"Plan",null,null,null,null,null));
   try(MockedStatic<TenantContext> tc=mockStatic(TenantContext.class)) {
    tc.when(TenantContext::requireTenantId).thenReturn(tenant);

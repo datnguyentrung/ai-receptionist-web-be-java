@@ -50,8 +50,8 @@ class LeadServiceTest {
         LeadDTO.Response response = mock(LeadDTO.Response.class);
         LeadDTO.CreateRequest request = new LeadDTO.CreateRequest(
                 "Nguyen Van A", "0901234567", "a@example.com", LocalDate.of(2000, 1, 1),
-                LeadStatus.NEW, userId, LocalDateTime.now().plusDays(1), null,
-                "Can goi lai", personId, null);
+                LeadStatus.NEW, userId, null, LocalDateTime.now().plusDays(1), null,
+                "Can goi lai", personId, null, null, null, null, null, null);
 
         var membership=new com.dat.ai_receptionist_web.domain.Core.TenantMembership();membership.setUser(user);membership.setStatus(com.dat.ai_receptionist_web.enums.Core.TenantMembershipStatus.ACTIVE);
         when(users.findByTenantIdAndUser_UserId(tenantId,userId)).thenReturn(Optional.of(membership));
@@ -91,7 +91,7 @@ class LeadServiceTest {
     @Test void staffCannotCreateDuplicateOfTbotLead() {
         Lead lead=existing("Nguyen Van A","0901234567");
         lead.setIntakeChannel(com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel.TBOT);
-        var request=new LeadDTO.CreateRequest("Nguyen Van A","0901234567",null,dob,LeadStatus.NEW,null,null,null,null,null,null);
+        var request=new LeadDTO.CreateRequest("Nguyen Van A","0901234567",null,dob,LeadStatus.NEW,null,null,null,null,null,null,null,null,null,null,null,null);
         assertThatThrownBy(()->service.create(request)).isInstanceOf(ApiException.class)
             .satisfies(e->assertThat(((ApiException)e).getErrorCode()).isEqualTo(CrmErrorCode.LEAD_DUPLICATE));
         verify(repository,never()).save(any());
@@ -111,7 +111,7 @@ class LeadServiceTest {
     @Test void convertingOrTakingOverLeadRetainsInitialChannel() {
         Lead lead=Lead.builder().leadId(UUID.randomUUID()).intakeChannel(com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel.TBOT).build();
         when(repository.findByTenantIdAndLeadId(tenantId,lead.getLeadId())).thenReturn(Optional.of(lead));
-        service.update(lead.getLeadId(),new LeadDTO.UpdateRequest("Nguyen Van A","0901234567",null,dob,LeadStatus.CONVERTED,null,null,null,null,null,null));
+        service.update(lead.getLeadId(),new LeadDTO.UpdateRequest("Nguyen Van A","0901234567",null,dob,LeadStatus.CONVERTED,null,null,null,null,null,null,null,null,null,null));
         assertThat(lead.getIntakeChannel()).isEqualTo(com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel.TBOT);
         verify(repository).save(lead);
     }
@@ -123,7 +123,7 @@ class LeadServiceTest {
             com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel.STAFF_APP)) {
             var lead=Lead.builder().intakeChannel(channel).referredByUser(referrer)
                 .acquisitionSource(com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource.FACEBOOK).build();
-            actual.updateEntity(new LeadDTO.UpdateRequest("A","0901234567",null,dob,LeadStatus.CONVERTED,null,null,null,null,null,null),lead);
+            actual.updateEntity(new LeadDTO.UpdateRequest("A","0901234567",null,dob,LeadStatus.CONVERTED,null,null,null,null,null,null,null,null,null,null),lead);
             assertThat(lead.getStatus()).isEqualTo(LeadStatus.CONVERTED);
             assertThat(lead.getIntakeChannel()).isEqualTo(channel);
             assertThat(lead.getReferredByUser()).isSameAs(referrer);
@@ -145,5 +145,36 @@ class LeadServiceTest {
                 .satisfies(error -> assertThat(((ApiException) error).getErrorCode())
                         .isEqualTo(CrmErrorCode.LEAD_IN_USE));
         verify(repository, never()).delete(any(Lead.class));
+    }
+
+    @Test
+    void assignsAndUnassignsLeadAssignee() {
+        UUID leadId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        UUID personId = UUID.randomUUID();
+        Lead lead = Lead.builder().leadId(leadId).build();
+        User user = User.builder()
+                .userId(userId)
+                .status(com.dat.ai_receptionist_web.enums.Security.UserStatus.ACTIVE)
+                .build();
+        Person person = Person.builder().personId(personId).fullName("Coach Minh").build();
+        var membership = new com.dat.ai_receptionist_web.domain.Core.TenantMembership();
+        membership.setUser(user);
+        membership.setStatus(com.dat.ai_receptionist_web.enums.Core.TenantMembershipStatus.ACTIVE);
+        LeadDTO.Response response = mock(LeadDTO.Response.class);
+
+        when(repository.findByTenantIdAndLeadId(tenantId, leadId)).thenReturn(Optional.of(lead));
+        when(users.findByTenantIdAndUser_UserId(tenantId, userId)).thenReturn(Optional.of(membership));
+        when(people.findByTenantIdAndPersonId(tenantId, personId)).thenReturn(Optional.of(person));
+        when(repository.save(lead)).thenReturn(lead);
+        when(mapper.toResponse(lead)).thenReturn(response);
+
+        assertThat(service.assign(leadId, userId, personId)).isSameAs(response);
+        assertThat(lead.getAssignedUser()).isSameAs(user);
+        assertThat(lead.getAssignedPerson()).isSameAs(person);
+
+        assertThat(service.assign(leadId, null, null)).isSameAs(response);
+        assertThat(lead.getAssignedUser()).isNull();
+        assertThat(lead.getAssignedPerson()).isNull();
     }
 }

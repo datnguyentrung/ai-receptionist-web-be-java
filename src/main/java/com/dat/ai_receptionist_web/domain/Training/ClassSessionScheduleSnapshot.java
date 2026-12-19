@@ -19,30 +19,51 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/**
+ * Bản chụp thông tin lịch học tại thời điểm tạo buổi học.
+ */
 @Getter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @Embeddable
 public class ClassSessionScheduleSnapshot {
+    /**
+     * Mã định danh lịch học gốc (có thể null nếu là buổi học phát sinh ngoài lịch).
+     */
     @Column(name = "schedule_snapshot_id")
     private UUID scheduleId;
 
+    /**
+     * Mã định danh chi nhánh tổ chức buổi học.
+     */
     @Column(name = "schedule_branch_id", nullable = false)
     private Long branchId;
 
+    /**
+     * Thứ trong tuần của buổi học theo lịch.
+     */
     @Enumerated(EnumType.STRING)
     @Column(name = "schedule_weekday", nullable = false, length = 20)
     private Weekday weekday;
 
+    /**
+     * Cấp độ lớp học của buổi học.
+     */
     @Enumerated(EnumType.STRING)
     @Column(name = "schedule_level", nullable = false, length = 20)
     private ScheduleLevel level;
 
+    /**
+     * Địa điểm chi nhánh nơi diễn ra buổi học.
+     */
     @Enumerated(EnumType.STRING)
     @Column(name = "schedule_location", nullable = false, length = 50)
     private BranchLocation location;
 
+    /**
+     * Loại buổi học (thường hoặc đặc thù).
+     */
     @Enumerated(EnumType.STRING)
     @Column(name = "schedule_session_type", nullable = false, length = 20)
     @Builder.Default

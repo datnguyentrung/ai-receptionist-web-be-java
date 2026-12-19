@@ -66,19 +66,36 @@ public class UserService {
      */
     @Transactional(readOnly = true)
     public PageResponse<UserDTO.SimpleResponse> list(Pageable pageable) {
-        return list(null, pageable);
+        return list(null, null, pageable);
     }
 
     @Transactional(readOnly = true)
     public PageResponse<UserDTO.SimpleResponse> list(String search, Pageable pageable) {
+        return list(search, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<UserDTO.SimpleResponse> list(String search, UserStatus status, Pageable pageable) {
         String normalizedSearch = normalizeSearch(search);
-        var users = normalizedSearch.isBlank()
-                ? userRepository.findAll(pageable)
-                : userRepository.searchByPhoneNumberOrPersonFullName(
-                normalizedSearch,
-                normalizePhoneSearch(normalizedSearch),
-                pageable
-        );
+        org.springframework.data.domain.Page<User> users;
+        if (normalizedSearch.isBlank()) {
+            users = status == null
+                    ? userRepository.findAll(pageable)
+                    : userRepository.findAllByStatus(status, pageable);
+        } else {
+            users = status == null
+                    ? userRepository.searchByPhoneNumberOrPersonFullName(
+                    normalizedSearch,
+                    normalizePhoneSearch(normalizedSearch),
+                    pageable
+            )
+                    : userRepository.searchByPhoneNumberOrPersonFullNameAndStatus(
+                    normalizedSearch,
+                    normalizePhoneSearch(normalizedSearch),
+                    status,
+                    pageable
+            );
+        }
         Set<UUID> userIds = users.getContent().stream()
                 .map(User::getUserId)
                 .collect(Collectors.toSet());

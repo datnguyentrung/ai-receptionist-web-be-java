@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.dto.Crm;
 
+import com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource;
+import com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel;
 import com.dat.ai_receptionist_web.enums.Crm.LeadStatus;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -16,63 +18,104 @@ public final class LeadDTO {
     }
 
     public record CreateRequest(
-            @NotBlank @Size(max = 100) String fullName,
-            @NotBlank @Size(max = 20) String phoneNumber,
-            @Email @Size(max = 100) String email,
-            @NotNull @PastOrPresent LocalDate birthDate,
-            @NotNull LeadStatus status,
+            @NotBlank
+            @Size(max = 100)
+            String fullName,
+            @NotBlank
+            @Size(max = 20)
+            String phoneNumber,
+            @Email
+            @Size(max = 100)
+            String email,
+            @NotNull
+            @PastOrPresent
+            LocalDate birthDate,
+            @NotNull
+            LeadStatus status,
             UUID assignedUserId,
+            UUID assignedPersonId,
             LocalDateTime nextFollowUpAt,
             LocalDateTime lastContactedAt,
-            @Size(max = 1000) String note,
+            @Size(max = 1000)
+            String note,
             UUID convertedPersonId,
             LocalDateTime convertedAt,
             UUID referredByUserId,
             UUID referredByPersonId,
-            com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource,
+            LeadAcquisitionSource acquisitionSource,
             UUID marketingContentId,
-            @Size(max=2048) String referralJourneyToken
+            @Size(max = 2048)
+            String referralJourneyToken
     ) {
-        public CreateRequest(String fullName,String phoneNumber,String email,LocalDate birthDate,LeadStatus status,UUID assignedUserId,LocalDateTime nextFollowUpAt,LocalDateTime lastContactedAt,String note,UUID convertedPersonId,LocalDateTime convertedAt,UUID referredByUserId,com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource,UUID marketingContentId,String referralJourneyToken) {
-            this(fullName,phoneNumber,email,birthDate,status,assignedUserId,nextFollowUpAt,lastContactedAt,note,convertedPersonId,convertedAt,referredByUserId,null,acquisitionSource,marketingContentId,referralJourneyToken);
-        }
-        public CreateRequest(String fullName,String phoneNumber,String email,LocalDate birthDate,LeadStatus status,UUID assignedUserId,LocalDateTime nextFollowUpAt,LocalDateTime lastContactedAt,String note,UUID convertedPersonId,LocalDateTime convertedAt) {
-            this(fullName,phoneNumber,email,birthDate,status,assignedUserId,nextFollowUpAt,lastContactedAt,note,convertedPersonId,convertedAt,null,null,null,null);
-        }
     }
 
-    /** TBot may register an inquiry, never assign staff or mark itself converted/paid. */
+    /**
+     * TBot may register an inquiry, never assign staff or mark itself converted/paid.
+     */
     public record TbotCreateRequest(
-        @NotBlank @Size(max=100) String fullName, @NotBlank @Size(max=20) String phoneNumber,
-        @Email @Size(max=100) String email, @NotNull @PastOrPresent LocalDate birthDate,
-        @Size(max=1000) String note,
-        com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource,
-        UUID marketingContentId, @Size(max=2048) String referralJourneyToken
-    ) {}
-    public record TbotReceipt(UUID leadId, com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel intakeChannel,
-        String status, String message, String code) {
-        public TbotReceipt(UUID leadId, com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel intakeChannel) {
-            this(leadId, intakeChannel, "REGISTERED", "Thông tin ghi danh đã được ghi nhận.", "LEAD_REGISTERED");
-        }
+            @NotBlank
+            @Size(max = 100)
+            String fullName,
+            @NotBlank
+            @Size(max = 20)
+            String phoneNumber,
+            @Email
+            @Size(max = 100)
+            String email,
+            @NotNull
+            @PastOrPresent
+            LocalDate birthDate,
+            @Size(max = 1000)
+            String note,
+            LeadAcquisitionSource acquisitionSource,
+            UUID marketingContentId,
+            @Size(max = 2048)
+            String referralJourneyToken
+    ) {
+    }
+
+    public record TbotReceipt(
+            UUID leadId,
+            LeadIntakeChannel intakeChannel,
+            String status,
+            String message,
+            String code
+    ) {
     }
 
     public record UpdateRequest(
-            @NotBlank @Size(max = 100) String fullName,
-            @NotBlank @Size(max = 20) String phoneNumber,
-            @Email @Size(max = 100) String email,
-            @NotNull @PastOrPresent LocalDate birthDate,
-            @NotNull LeadStatus status,
+            @NotBlank
+            @Size(max = 100)
+            String fullName,
+            @NotBlank
+            @Size(max = 20)
+            String phoneNumber,
+            @Email
+            @Size(max = 100)
+            String email,
+            @NotNull
+            @PastOrPresent
+            LocalDate birthDate,
+            @NotNull
+            LeadStatus status,
             UUID assignedUserId,
+            UUID assignedPersonId,
             LocalDateTime nextFollowUpAt,
             LocalDateTime lastContactedAt,
-            @Size(max = 1000) String note,
+            @Size(max = 1000)
+            String note,
             UUID convertedPersonId,
             LocalDateTime convertedAt,
             UUID referredByPersonId,
-            com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource,
+            LeadAcquisitionSource acquisitionSource,
             UUID marketingContentId
     ) {
-        public UpdateRequest(String fullName,String phoneNumber,String email,LocalDate birthDate,LeadStatus status,UUID assignedUserId,LocalDateTime nextFollowUpAt,LocalDateTime lastContactedAt,String note,UUID convertedPersonId,LocalDateTime convertedAt){this(fullName,phoneNumber,email,birthDate,status,assignedUserId,nextFollowUpAt,lastContactedAt,note,convertedPersonId,convertedAt,null,null,null);}
+    }
+
+    public record AssignRequest(
+            UUID assignedUserId,
+            UUID assignedPersonId
+    ) {
     }
 
     public record SimpleResponse(
@@ -81,14 +124,16 @@ public final class LeadDTO {
             String phoneNumber,
             LeadStatus status,
             UUID assignedUserId,
+            UUID assignedPersonId,
             LocalDateTime nextFollowUpAt,
             LocalDateTime createdAt,
             LocalDate birthDate,
-            com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource,
+            LeadAcquisitionSource acquisitionSource,
             UUID referredByUserId,
             String referredByUserName,
             String assignedUserName,
-            com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel intakeChannel,
+            String assignedPersonName,
+            LeadIntakeChannel intakeChannel,
             UUID tbotConversationId
     ) {
     }
@@ -96,13 +141,10 @@ public final class LeadDTO {
     public record ListFilter(
             String search,
             LeadStatus status,
-            com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource,
-            com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel intakeChannel,
+            LeadAcquisitionSource acquisitionSource,
+            LeadIntakeChannel intakeChannel,
             Boolean tbotAssisted
     ) {
-        public ListFilter(String search, LeadStatus status, com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource) {
-            this(search,status,acquisitionSource,null,null);
-        }
     }
 
     public record ReferrerOption(
@@ -120,6 +162,8 @@ public final class LeadDTO {
             LocalDate birthDate,
             LeadStatus status,
             UUID assignedUserId,
+            UUID assignedPersonId,
+            String assignedPersonName,
             LocalDateTime nextFollowUpAt,
             LocalDateTime lastContactedAt,
             String note,
@@ -130,9 +174,9 @@ public final class LeadDTO {
             UUID referredByUserId,
             UUID referredByPersonId,
             String referredByPersonName,
-            com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource acquisitionSource,
+            LeadAcquisitionSource acquisitionSource,
             UUID marketingContentId,
-            com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel intakeChannel,
+            LeadIntakeChannel intakeChannel,
             UUID tbotConversationId
     ) {
     }

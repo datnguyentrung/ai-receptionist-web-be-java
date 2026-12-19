@@ -299,7 +299,7 @@ class ScheduledAnnouncementServiceTest {
         // người tạo bị khóa
         clearInvocations(repository, announcementService);
         when(repository.find(any(), eq(id))).thenReturn(Optional.of(s));
-        givenCreatorStillAllowed(s, Set.of(PermissionDefinition.ANNOUNCEMENT_SEND_TENANT.getCode()), UserStatus.LOCKED);
+        givenCreatorStillAllowed(s, Set.of(PermissionDefinition.ANNOUNCEMENT_SEND_TENANT.getCode()), UserStatus.DISABLED);
         service.executeOne(tenant, id, token);
         verify(repository).markFailed(eq(id), eq(token), eq("ANNOUNCEMENT_ACCESS_DENIED"), any());
         verifyNoInteractions(announcementService);

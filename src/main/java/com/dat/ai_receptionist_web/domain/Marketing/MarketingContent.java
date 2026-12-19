@@ -46,7 +46,9 @@ import java.util.UUID;
 @Check(constraints = "((view_count IS NULL OR view_count >= 0) AND (like_count IS NULL OR like_count >= 0) AND (comment_count IS NULL OR comment_count >= 0) AND (share_count IS NULL OR share_count >= 0) AND (reach_count IS NULL OR reach_count >= 0))" +
         " AND (sync_failure_count >= 0)")
 public class MarketingContent extends TenantScopedEntity {
-    /** Persist manual cooldown across application instances and restarts. */
+    /**
+     * Thời điểm yêu cầu đồng bộ thủ công gần nhất để duy trì thời gian chờ giữa các lần đồng bộ.
+     */
     @Column(name = "last_manual_sync_requested_at")
     private LocalDateTime lastManualSyncRequestedAt;
     /**
@@ -79,6 +81,9 @@ public class MarketingContent extends TenantScopedEntity {
     @JoinColumn(name = "primary_person_id", nullable = false)
     private Person primaryPerson;
 
+    /**
+     * Tài khoản người dùng chịu trách nhiệm chính của bài đăng.
+     */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "primary_user_id", nullable = false)
     private User primaryUser;

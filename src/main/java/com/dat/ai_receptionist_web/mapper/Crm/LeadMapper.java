@@ -10,6 +10,8 @@ import org.mapstruct.MappingTarget;
 @Mapper(componentModel = "spring")
 public interface LeadMapper {
     @Mapping(target = "assignedUserId", source = "assignedUser.userId")
+    @Mapping(target = "assignedPersonId", source = "assignedPerson.personId")
+    @Mapping(target = "assignedPersonName", source = "assignedPerson.fullName")
     @Mapping(target = "convertedPersonId", source = "convertedPerson.personId")
     @Mapping(target="referredByUserId",source="referredByUser.userId")
     @Mapping(target="referredByPersonId",source="referredByPerson.personId")
@@ -20,9 +22,11 @@ public interface LeadMapper {
     LeadDTO.Response toResponse(Lead entity);
 
     @Mapping(target = "assignedUserId", source = "assignedUser.userId")
+    @Mapping(target = "assignedPersonId", source = "assignedPerson.personId")
     @Mapping(target = "referredByUserId", source = "referredByUser.userId")
     @Mapping(target = "referredByUserName", ignore = true)
     @Mapping(target = "assignedUserName", ignore = true)
+    @Mapping(target = "assignedPersonName", source = "assignedPerson.fullName")
     @Mapping(target="intakeChannel",source="intakeChannel")
     @Mapping(target="tbotConversationId",source="tbotConversationId")
     LeadDTO.SimpleResponse toSimpleResponse(Lead entity);

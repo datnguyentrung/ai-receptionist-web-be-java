@@ -17,7 +17,7 @@ public final class AuthenticatedUserPrincipal extends org.springframework.securi
      */
     public AuthenticatedUserPrincipal(User user) {
         super(user.getPhoneNumber(), user.getPasswordHash(), user.getStatus() == UserStatus.ACTIVE,
-                true, true, user.getStatus() != UserStatus.LOCKED && user.getStatus() != UserStatus.BANNED,
+                true, true, true,
                 List.of());
         this.userId = user.getUserId();
         this.status = user.getStatus();

@@ -3,6 +3,9 @@ package com.dat.ai_receptionist_web.enums.Security;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Định nghĩa các quyền hạn chuẩn trong hệ thống phân quyền.
+ */
 @Getter
 @RequiredArgsConstructor
 public enum PermissionDefinition {
@@ -176,12 +179,27 @@ public enum PermissionDefinition {
     MARKETING_TARGET_UPDATE("MARKETING_TARGET_UPDATE", "MARKETING_TARGET", PermissionAction.UPDATE, "Marketing Target Update"),
     MARKETING_TARGET_DELETE("MARKETING_TARGET_DELETE", "MARKETING_TARGET", PermissionAction.DELETE, "Marketing Target Delete");
 
+    /**
+     * Tập mã quyền dành cho quản trị viên tenant.
+     */
     public static final java.util.Set<String> TENANT_ADMIN_CODES = java.util.Set.of(
             TENANT_READ.code, TENANT_CREATE.code, TENANT_UPDATE.code
     );
 
+    /**
+     * Mã định danh duy nhất của quyền.
+     */
     private final String code;
+    /**
+     * Tên tài nguyên hoặc phân hệ áp dụng quyền.
+     */
     private final String model;
+    /**
+     * Hành động được phép thực hiện trên tài nguyên.
+     */
     private final PermissionAction action;
+    /**
+     * Mô tả chi tiết của quyền.
+     */
     private final String description;
 }

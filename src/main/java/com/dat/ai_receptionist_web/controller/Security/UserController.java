@@ -2,6 +2,7 @@ package com.dat.ai_receptionist_web.controller.Security;
 
 import com.dat.ai_receptionist_web.dto.Security.UserDTO;
 import com.dat.ai_receptionist_web.dto.PageResponse;
+import com.dat.ai_receptionist_web.enums.Security.UserStatus;
 import com.dat.ai_receptionist_web.service.Security.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -26,8 +27,9 @@ public class UserController {
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).USER_READ.getCode())")
     public PageResponse<UserDTO.SimpleResponse> list(
             @RequestParam(required = false) String search,
+            @RequestParam(required = false) UserStatus status,
             Pageable pageable
-    ) { return service.list(search, pageable); }
+    ) { return service.list(search, status, pageable); }
 
     /**
      * Tác dụng: Lấy chi tiết một bản ghi theo khóa định danh.

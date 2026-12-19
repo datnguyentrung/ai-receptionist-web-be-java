@@ -78,8 +78,8 @@ public class LeadService {
     @Transactional
     public LeadDTO.Response createFromTbot(LeadDTO.TbotCreateRequest request) {
         return create(new LeadDTO.CreateRequest(request.fullName(),request.phoneNumber(),request.email(),request.birthDate(),
-            com.dat.ai_receptionist_web.enums.Crm.LeadStatus.NEW,null,null,null,request.note(),null,null,
-            null,request.acquisitionSource(),request.marketingContentId(),request.referralJourneyToken()),
+            com.dat.ai_receptionist_web.enums.Crm.LeadStatus.NEW,null,null,null,null,request.note(),null,null,
+            null,null,request.acquisitionSource(),request.marketingContentId(),request.referralJourneyToken()),
             com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel.TBOT);
     }
 
@@ -87,7 +87,7 @@ public class LeadService {
         Lead entity = new Lead();
         mapper.updateEntity(request, entity);
         entity.setIntakeChannel(channel);
-        applyRelations(entity, request.assignedUserId(), request.convertedPersonId(), request.referredByPersonId());
+        applyRelations(entity, request.assignedUserId(), request.assignedPersonId(), request.convertedPersonId(), request.referredByPersonId());
         if(request.referralJourneyToken()!=null||request.referredByUserId()!=null||request.marketingContentId()!=null)
             referrals.prepareLead(entity,request.referralJourneyToken(),request.referredByUserId(),request.marketingContentId());
         // Serialize staff/TBot retries for the same contact + DOB. Never merge siblings by phone alone.
@@ -133,10 +133,33 @@ public class LeadService {
         if(sameIdentity(tenant,request.fullName(),request.phoneNumber(),request.birthDate(),id).isPresent())
             throw new ApiException(CrmErrorCode.LEAD_DUPLICATE);
         mapper.updateEntity(request, entity);
-        applyRelations(entity, request.assignedUserId(), request.convertedPersonId(), request.referredByPersonId());
+        applyRelations(entity, request.assignedUserId(), request.assignedPersonId(), request.convertedPersonId(), request.referredByPersonId());
         if(request.marketingContentId()!=null)referrals.prepareLead(entity,null,null,request.marketingContentId());
         Lead saved = repository.save(entity);
         Lead effective = saved != null ? saved : entity;
+        publishLeadAssignedIfChanged(effective, oldAssigneeId);
+        if (scheduleCoordinator != null && (effective.getLastContactedAt() != null
+                || effective.getStatus() == com.dat.ai_receptionist_web.enums.Crm.LeadStatus.CONVERTED
+                || effective.getStatus() == com.dat.ai_receptionist_web.enums.Crm.LeadStatus.LOST)) {
+            scheduleCoordinator.stopReminder(NotificationEventCode.LEAD_FIRST_CONTACT_OVERDUE, effective.getLeadId());
+            scheduleCoordinator.stopReminder(NotificationEventCode.LEAD_FOLLOW_UP_OVERDUE, effective.getLeadId());
+        }
+        return mapper.toResponse(effective);
+    }
+
+    @Transactional
+    public LeadDTO.Response assign(UUID id, UUID assignedUserId, UUID assignedPersonId) {
+        Lead entity = find(id);
+        UUID oldAssigneeId = entity.getAssignedUser() != null ? entity.getAssignedUser().getUserId() : null;
+        entity.setAssignedUser(user(assignedUserId));
+        entity.setAssignedPerson(person(assignedPersonId));
+        Lead saved = repository.save(entity);
+        Lead effective = saved != null ? saved : entity;
+        publishLeadAssignedIfChanged(effective, oldAssigneeId);
+        return mapper.toResponse(effective);
+    }
+
+    private void publishLeadAssignedIfChanged(Lead effective, UUID oldAssigneeId) {
         UUID newAssigneeId = effective.getAssignedUser() != null ? effective.getAssignedUser().getUserId() : null;
         if (notificationEngine != null && newAssigneeId != null && !newAssigneeId.equals(oldAssigneeId)) {
             notificationEngine.publish(new GenericNotificationCommand(
@@ -149,13 +172,6 @@ public class LeadService {
                     java.util.Map.of("leadId", effective.getLeadId()),
                     null));
         }
-        if (scheduleCoordinator != null && (effective.getLastContactedAt() != null
-                || effective.getStatus() == com.dat.ai_receptionist_web.enums.Crm.LeadStatus.CONVERTED
-                || effective.getStatus() == com.dat.ai_receptionist_web.enums.Crm.LeadStatus.LOST)) {
-            scheduleCoordinator.stopReminder(NotificationEventCode.LEAD_FIRST_CONTACT_OVERDUE, effective.getLeadId());
-            scheduleCoordinator.stopReminder(NotificationEventCode.LEAD_FOLLOW_UP_OVERDUE, effective.getLeadId());
-        }
-        return mapper.toResponse(effective);
     }
 
     private java.util.Optional<Lead> sameIdentity(UUID tenant,String name,String phone,java.time.LocalDate birthDate,UUID excluded) {
@@ -182,8 +198,9 @@ public class LeadService {
                 .orElseThrow(() -> new ApiException(CrmErrorCode.LEAD_NOT_FOUND));
     }
 
-    private void applyRelations(Lead entity, UUID assignedUserId, UUID convertedPersonId, UUID referredByPersonId) {
+    private void applyRelations(Lead entity, UUID assignedUserId, UUID assignedPersonId, UUID convertedPersonId, UUID referredByPersonId) {
         entity.setAssignedUser(user(assignedUserId));
+        entity.setAssignedPerson(person(assignedPersonId));
         entity.setConvertedPerson(person(convertedPersonId));
         entity.setReferredByPerson(person(referredByPersonId));
     }

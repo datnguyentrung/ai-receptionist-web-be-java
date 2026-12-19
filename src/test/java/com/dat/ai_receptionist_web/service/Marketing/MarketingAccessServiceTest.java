@@ -49,7 +49,7 @@ class MarketingAccessServiceTest {
     {
         var m=new TenantMembership();
         m.setStatus(TenantMembershipStatus.ACTIVE);
-        m.setUser(User.builder().userId(actor).status(UserStatus.LOCKED).build());
+        m.setUser(User.builder().userId(actor).status(UserStatus.DISABLED).build());
         when(memberships.findByTenantIdAndUser_UserId(tenant,actor)).thenReturn(Optional.of(m));
         assertThatThrownBy(()->service.user(actor)).isInstanceOf(com.dat.ai_receptionist_web.error.ApiException.class);
     }

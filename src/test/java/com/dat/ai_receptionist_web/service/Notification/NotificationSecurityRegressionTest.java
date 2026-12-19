@@ -67,13 +67,13 @@ class NotificationSecurityRegressionTest {
         TenantContext.runWithTenant(tenantA, () -> {
             assertThatThrownBy(() -> service.create(new NotificationDTO.CreateRequest(
                     "t", "b", NotificationType.SYSTEM, "SYSTEM", "1", "{}",
-                    Set.of(userOnlyInB), null, null)))
+                    Set.of(userOnlyInB), null, null, null, null, null)))
                     .isInstanceOfSatisfying(ApiException.class, ex ->
                             assertThat(ex.getErrorCode()).isEqualTo(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_ELIGIBLE));
 
             assertThatThrownBy(() -> service.create(new NotificationDTO.CreateRequest(
                     "t", "b", NotificationType.SYSTEM, "SYSTEM", "1", "{}",
-                    Set.of(userInA, userOnlyInB), null, null)))
+                    Set.of(userInA, userOnlyInB), null, null, null, null, null)))
                     .isInstanceOfSatisfying(ApiException.class, ex ->
                             assertThat(ex.getErrorCode()).isEqualTo(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_ELIGIBLE));
         });
@@ -115,14 +115,14 @@ class NotificationSecurityRegressionTest {
         NotificationDTO.Response respA = TenantContext.runWithTenant(tenantA, () ->
                 service.create(new NotificationDTO.CreateRequest(
                         "t", "b", NotificationType.ATTENDANCE, "SESSION_ATTENDANCE", "1", "{}",
-                        null, Set.of(personInAId), null)));
+                        null, Set.of(personInAId), null, null, null, null)));
         assertThat(respA.recipientCount()).isEqualTo(1);
 
         // Tenant B cannot resolve personInA
         Optional<NotificationDTO.Response> respB = TenantContext.runWithTenant(tenantB, () ->
                 service.createIfHasRecipients(new NotificationDTO.CreateRequest(
                         "t", "b", NotificationType.ATTENDANCE, "SESSION_ATTENDANCE", "1", "{}",
-                        null, Set.of(personInAId), null)));
+                        null, Set.of(personInAId), null, null, null, null)));
         assertThat(respB).isEmpty();
     }
 

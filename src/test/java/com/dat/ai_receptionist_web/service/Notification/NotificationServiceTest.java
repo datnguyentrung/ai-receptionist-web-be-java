@@ -70,7 +70,7 @@ class NotificationServiceTest {
 
         NotificationDTO.Response response = service.create(new NotificationDTO.CreateRequest(
                 "title", "body", NotificationType.CLASS_SCHEDULE, "COURSE_SCHEDULE_CHANGE",
-                UUID.randomUUID().toString(), "{}", Set.of(userId), null, null));
+                UUID.randomUUID().toString(), "{}", Set.of(userId), null, null, null, null, null));
 
         assertThat(response.recipientCount()).isEqualTo(1);
         @SuppressWarnings("unchecked")
@@ -121,7 +121,7 @@ class NotificationServiceTest {
 
         NotificationDTO.Response response = service.create(new NotificationDTO.CreateRequest(
                 "schedule changed", "body", NotificationType.CLASS_SCHEDULE, "COURSE_SCHEDULE_CHANGE",
-                UUID.randomUUID().toString(), "{}", null, null, Set.of("system_admin")));
+                UUID.randomUUID().toString(), "{}", null, null, Set.of("system_admin"), null, null, null));
 
         assertThat(response.recipientCount()).isEqualTo(1);
         verify(recipientService).createRecipient(any(), eq(user), isNull(), any(), isNull(), eq(ALLOW));
@@ -157,7 +157,7 @@ class NotificationServiceTest {
 
         assertThatThrownBy(() -> service.create(new NotificationDTO.CreateRequest(
                 "title", "body", NotificationType.ATTENDANCE, "STUDENT_CHECK_IN",
-                UUID.randomUUID().toString(), "{}", null, Set.of(personId), null)))
+                UUID.randomUUID().toString(), "{}", null, Set.of(personId), null, null, null, null)))
                 .isInstanceOfSatisfying(ApiException.class, exception ->
                         assertThat(exception.getErrorCode())
                                 .isEqualTo(NotificationErrorCode.NOTIFICATION_RECIPIENT_NOT_ELIGIBLE))
@@ -197,7 +197,7 @@ class NotificationServiceTest {
 
         assertThatThrownBy(() -> service.create(new NotificationDTO.CreateRequest(
                 "title", "body", NotificationType.SYSTEM, "SYSTEM", "1", "{}",
-                Set.of(directUserId), Set.of(UUID.randomUUID()), null)))
+                Set.of(directUserId), Set.of(UUID.randomUUID()), null, null, null, null)))
                 .isInstanceOf(ApiException.class);
 
         verify(notificationRepository, never()).save(any());
@@ -255,7 +255,7 @@ class NotificationServiceTest {
 
         NotificationDTO.Response response = service.create(new NotificationDTO.CreateRequest(
                 "title", "body", NotificationType.ATTENDANCE, "SESSION_ATTENDANCE",
-                UUID.randomUUID().toString(), "{}", null, Set.of(personId), null));
+                UUID.randomUUID().toString(), "{}", null, Set.of(personId), null, null, null, null));
 
         assertThat(response.recipientCount()).isEqualTo(1);
         verify(recipientService).createRecipient(any(), eq(guardianUser), eq(person), eq(TargetSource.PERSON), eq(guardianCandidate), eq(ALLOW));
@@ -284,7 +284,7 @@ class NotificationServiceTest {
 
         Optional<NotificationDTO.Response> response = service.createIfHasRecipients(new NotificationDTO.CreateRequest(
                 "title", "body", NotificationType.ATTENDANCE, "SESSION_ATTENDANCE",
-                UUID.randomUUID().toString(), "{}", null, Set.of(personId), null));
+                UUID.randomUUID().toString(), "{}", null, Set.of(personId), null, null, null, null));
 
         assertThat(response).isEmpty();
         verify(notificationRepository, never()).save(any());

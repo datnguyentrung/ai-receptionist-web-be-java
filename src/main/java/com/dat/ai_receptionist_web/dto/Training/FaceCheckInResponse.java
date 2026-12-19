@@ -24,13 +24,6 @@ public record FaceCheckInResponse(
         Decision decision,
         List<AttendanceContextItem> contexts
 ) {
-    public FaceCheckInResponse(Status status, Action action, PersonSummary person, SessionSummary session,
-                               UUID recordId, LocalDateTime checkInTime, LocalTime checkOutTime, UUID requestId,
-                               float confidence, AttendanceStatus attendanceStatus, String message, ErrorSummary error) {
-        this(status, action, person, session, recordId, checkInTime, checkOutTime, requestId, confidence,
-                attendanceStatus, message, error,
-                status == Status.SUCCESS ? Decision.AUTO_CHECKED_IN : Decision.REJECTED, List.of());
-    }
     public enum Status {
         SUCCESS,
         REJECTED

@@ -8,6 +8,7 @@ public enum MarketingPlatform {
     FACEBOOK,
     /** TikTok. */
     TIKTOK,
+    /** Instagram. */
     INSTAGRAM,
     /** YouTube. */
     YOUTUBE,

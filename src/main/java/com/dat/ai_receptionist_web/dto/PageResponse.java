@@ -47,7 +47,6 @@ public class PageResponse<T> {
      * @param mapper Hàm chuyển đổi từ Entity (E) sang DTO (T)
      */
     public static <E, T> PageResponse<T> of(Page<E> page, Function<E, T> mapper) {
-        // Tự động duyệt qua list Entity và map sang list DTO
         List<T> dtoList = page.getContent().stream()
                 .map(mapper)
                 .toList();

@@ -30,6 +30,6 @@ public class TbotLeadController {
             !MessageDigest.isEqual(internalToken.trim().getBytes(StandardCharsets.UTF_8),provided.trim().getBytes(StandardCharsets.UTF_8))||
             !tenant.equals(TenantContext.requireTenantId()))throw new AccessDeniedException("Trusted TBot context is required");
         var lead=service.createFromTbot(request);
-        return new LeadDTO.TbotReceipt(lead.leadId(),lead.intakeChannel());
+        return new LeadDTO.TbotReceipt(lead.leadId(), lead.intakeChannel(), "REGISTERED", "Thông tin ghi danh đã được ghi nhận.", "LEAD_REGISTERED");
     }
 }

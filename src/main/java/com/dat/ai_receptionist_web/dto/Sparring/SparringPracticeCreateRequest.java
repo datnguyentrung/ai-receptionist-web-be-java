@@ -12,11 +12,9 @@ public record SparringPracticeCreateRequest(
         @Min(1)
         @Max(6)
         Integer maximumJudges,
-        // Số trọng tài tối đa
         @NotNull
         @Min(1)
         @Max(6)
         Integer consensusJudges
-        // Số đồng thuận
 ) {
 }

@@ -20,6 +20,9 @@ import java.util.UUID;
 @MappedSuperclass
 public abstract class TenantScopedEntity {
 
+    /**
+     * Mã định danh của tenant sở hữu bản ghi.
+     */
     @Column(name = "tenant_id", nullable = false, updatable = false)
     private UUID tenantId;
 

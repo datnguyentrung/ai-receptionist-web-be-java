@@ -40,6 +40,9 @@ public class UserRole {
         this.user = user;
     }
 
+    /**
+     * Khóa chính tổng hợp cho liên kết người dùng - vai trò.
+     */
     @Getter
     @Setter
     @NoArgsConstructor
@@ -47,12 +50,21 @@ public class UserRole {
     @EqualsAndHashCode
     @Embeddable
     public static class Key implements Serializable {
+        /**
+         * Mã định danh tenant.
+         */
         @Column(name = "tenant_id", nullable = false)
         private UUID tenantId;
 
+        /**
+         * Mã định danh tài khoản người dùng.
+         */
         @Column(name = "user_id", nullable = false)
         private UUID userId;
 
+        /**
+         * Mã vai trò.
+         */
         @Column(name = "role_id", length = 50, nullable = false)
         private String roleId;
     }

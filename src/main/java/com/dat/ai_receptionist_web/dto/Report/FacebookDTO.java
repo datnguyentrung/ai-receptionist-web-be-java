@@ -25,7 +25,6 @@ public class FacebookDTO {
         VideoInsightsWrapper video_insights;
     }
 
-    // Wrapper cho { "data": [...] }
     @Data
     @Builder
     @NoArgsConstructor
@@ -35,7 +34,6 @@ public class FacebookDTO {
         List<VideoInsightItem> data;
     }
 
-    // Mỗi phần tử trong video_insights.data[]
     @Data
     @Builder
     @NoArgsConstructor
@@ -50,7 +48,6 @@ public class FacebookDTO {
         String id;
     }
 
-    // Mỗi phần tử trong values[] — value có thể là Long, Map, hoặc Object
     @Data
     @Builder
     @NoArgsConstructor
@@ -100,14 +97,12 @@ public class FacebookDTO {
         int biggestDropOffSecond;
     }
 
-    // DTO đã được parse/flatten để dùng trong service/response
     @Data
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
     @FieldDefaults(level = AccessLevel.PRIVATE)
     public static class VideoInsightsParsed {
-        // Metadata từ Videos object
         String videoId;
         String description;
         Double lengthSeconds;
@@ -145,7 +140,6 @@ public class FacebookDTO {
         Long newFollowers;
     }
 
-    // Response wrapper cho toàn bộ danh sách video
     @Data
     @Builder
     @NoArgsConstructor
@@ -201,7 +195,6 @@ public class FacebookDTO {
         AttachmentsWrapper attachments; // có thể null nếu post không có đính kèm
     }
 
-    // { "count": 3 }
     @Data
     @Builder
     @NoArgsConstructor
@@ -211,7 +204,6 @@ public class FacebookDTO {
         Long count;
     }
 
-    // { "data": [], "summary": { "total_count": 5 } }
     @Data
     @Builder
     @NoArgsConstructor
@@ -222,7 +214,6 @@ public class FacebookDTO {
         CommentsSummary summary;
     }
 
-    // { "total_count": 5 }
     @Data
     @Builder
     @NoArgsConstructor
@@ -233,7 +224,6 @@ public class FacebookDTO {
     }
 
     // insights của Post có thêm "paging" (previous/next) so với insights của Video
-    // { "data": [...], "paging": { "previous": "...", "next": "..." } }
     @Data
     @Builder
     @NoArgsConstructor
@@ -244,7 +234,6 @@ public class FacebookDTO {
         InsightsPaging paging;
     }
 
-    // Mỗi phần tử trong insights.data[]
     @Data
     @Builder
     @NoArgsConstructor
@@ -270,7 +259,6 @@ public class FacebookDTO {
         String next;
     }
 
-    // { "data": [ { "media_type": "video" } ] }
     @Data
     @Builder
     @NoArgsConstructor
@@ -289,7 +277,6 @@ public class FacebookDTO {
         String media_type;   // "video" | "album" | "photo" | ...
     }
 
-    // Response wrapper cho toàn bộ danh sách post (top-level "data" + "paging")
     @Data
     @Builder
     @NoArgsConstructor
@@ -297,17 +284,15 @@ public class FacebookDTO {
     @FieldDefaults(level = AccessLevel.PRIVATE)
     public static class PostsResponse {
         List<Posts> data;
-        Paging paging;   // tái sử dụng Paging (cursors + next) đã định nghĩa ở phần Video
+        Paging paging;
     }
 
-    // DTO đã được parse/flatten để dùng trong service/response
     @Data
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
     @FieldDefaults(level = AccessLevel.PRIVATE)
     public static class PostInsightsParsed {
-        // Metadata từ Posts object
         String postId;
         String message;
 
@@ -324,7 +309,6 @@ public class FacebookDTO {
         List<String> mediaTypes;
     }
 
-    // Tóm tắt Post dễ dùng cho report/UI
     @Data
     @Builder
     @NoArgsConstructor
@@ -343,7 +327,6 @@ public class FacebookDTO {
         Map<String, Long> clickBreakdown;
     }
 
-    // Tổng hợp metrics của nhiều post (dùng cho dashboard overview)
     @Data
     @Builder
     @NoArgsConstructor

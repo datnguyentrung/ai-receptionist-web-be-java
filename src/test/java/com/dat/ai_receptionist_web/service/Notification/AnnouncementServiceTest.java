@@ -90,7 +90,7 @@ class AnnouncementServiceTest {
 
     private Request request(String title, String body, boolean urgent) {
         return new Request(title, body, urgent, List.of(new TargetRef(AnnouncementTargetType.COURSE, course.toString())),
-                EnumSet.of(AnnouncementAudienceType.STUDENT, AnnouncementAudienceType.GUARDIAN), clientRequestId.toString(), null, null);
+                EnumSet.of(AnnouncementAudienceType.STUDENT, AnnouncementAudienceType.GUARDIAN), clientRequestId.toString(), null, null, null);
     }
 
     private Resolution resolution(Map<RecipientKey, EnumSet<AnnouncementAudienceType>> recipients) {
@@ -289,7 +289,7 @@ class AnnouncementServiceTest {
     @Test
     void legacyFieldsAndTargetsCannotBeCombined() {
         Request mixed = new Request("A", "B", false, List.of(new TargetRef(AnnouncementTargetType.TENANT, null)),
-                EnumSet.of(AnnouncementAudienceType.STAFF), clientRequestId.toString(), Set.of(UUID.randomUUID()), null);
+                EnumSet.of(AnnouncementAudienceType.STAFF), clientRequestId.toString(), Set.of(UUID.randomUUID()), null, null);
         assertThatThrownBy(() -> service.preview(mixed)).isInstanceOfSatisfying(ApiException.class,
                 e -> assertThat(e.getErrorCode()).isEqualTo(AnnouncementErrorCode.ANNOUNCEMENT_INVALID_TARGET));
     }
@@ -297,7 +297,7 @@ class AnnouncementServiceTest {
     @Test
     void s16_legacyUserIdsAreNormalizedIntoUserTargetsAndPassThroughTheSamePolicy() {
         UUID legacyUser = UUID.randomUUID();
-        Request legacy = new Request("A", "B", false, null, null, "legacy-key", Set.of(legacyUser), Set.of("COACH"));
+        Request legacy = new Request("A", "B", false, null, null, "legacy-key", Set.of(legacyUser), Set.of("COACH"), null);
         when(resolver.normalize(any(), any())).thenReturn(List.of(new TargetKey(AnnouncementTargetType.USER, legacyUser.toString()),
                 new TargetKey(AnnouncementTargetType.ROLE, "COACH")));
         when(resolver.resolve(any(), any(), any(), any(), any())).thenReturn(resolution(new LinkedHashMap<>()));
@@ -315,7 +315,7 @@ class AnnouncementServiceTest {
     void newContractRequiresAUuidClientRequestId() {
         givenRecipients();
         Request missing = new Request("A", "B", false, List.of(new TargetRef(AnnouncementTargetType.COURSE, course.toString())),
-                EnumSet.of(AnnouncementAudienceType.STUDENT), null, null, null);
+                EnumSet.of(AnnouncementAudienceType.STUDENT), null, null, null, null);
         assertThatThrownBy(() -> service.send(missing)).isInstanceOfSatisfying(ApiException.class,
                 e -> assertThat(e.getErrorCode()).isEqualTo(AnnouncementErrorCode.ANNOUNCEMENT_INVALID_CONTENT));
     }

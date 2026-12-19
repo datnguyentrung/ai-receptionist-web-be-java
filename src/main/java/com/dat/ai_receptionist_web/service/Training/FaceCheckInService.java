@@ -327,7 +327,11 @@ public class FaceCheckInService {
                 // Trạng thái điểm danh học viên; không phải trạng thái thành công của yêu cầu quét.
                 attendance.getAttendanceStatus(),
                 error == null ? "Face check-in completed" : error.detail(),
-                error
+                error,
+                status == FaceCheckInResponse.Status.SUCCESS
+                        ? FaceCheckInResponse.Decision.AUTO_CHECKED_IN
+                        : FaceCheckInResponse.Decision.REJECTED,
+                java.util.List.of()
         );
     }
 
@@ -370,7 +374,11 @@ public class FaceCheckInService {
                 confidence,
                 null,
                 error == null ? "Coach timesheet updated" : error.detail(),
-                error
+                error,
+                status == FaceCheckInResponse.Status.SUCCESS
+                        ? FaceCheckInResponse.Decision.AUTO_CHECKED_IN
+                        : FaceCheckInResponse.Decision.REJECTED,
+                java.util.List.of()
         );
     }
 
@@ -404,7 +412,9 @@ public class FaceCheckInService {
                 identifiedPerson.confidence(),
                 null,
                 exception.responseDetail(),
-                error
+                error,
+                FaceCheckInResponse.Decision.REJECTED,
+                java.util.List.of()
         );
     }
 

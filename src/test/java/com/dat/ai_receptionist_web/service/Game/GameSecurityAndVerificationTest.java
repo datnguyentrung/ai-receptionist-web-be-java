@@ -167,7 +167,7 @@ class GameSecurityAndVerificationTest {
 
         ApiException ex = assertThrows(ApiException.class,
                 () -> service.startBossAttempt(STUDENT_1, run.runId(),
-                        new StartBossAttemptRequest(gate.revision(), "chan_khong_pha")));
+                        new StartBossAttemptRequest(gate.revision(), "chan_khong_pha", null)));
         assertEquals(GameErrorCode.ULTIMATE_NOT_OWNED, ex.getErrorCode());
     }
 
@@ -176,23 +176,23 @@ class GameSecurityAndVerificationTest {
         RunResponse run = service.startRun(STUDENT_1, new StartRunRequest("ch1_dojo", "adventure.1"));
         RunResponse gate = service.enterBossGate(STUDENT_1, run.runId(), new BossGateRequest(1));
         BossAttemptResponse attempt1 = service.startBossAttempt(STUDENT_1, run.runId(),
-                new StartBossAttemptRequest(gate.revision(), "cuon360"));
+                new StartBossAttemptRequest(gate.revision(), "cuon360", null));
 
         // Speedhack: 1.0s clear time
         ApiException speedhack = assertThrows(ApiException.class,
                 () -> service.finishBossAttempt(STUDENT_1, run.runId(), attempt1.attemptId(),
                         new FinishBossAttemptRequest(
-                                attempt1.runRevision(), "victory", 1.0, 560.0, List.of(), List.of(), List.of())));
+                                attempt1.runRevision(), "victory", 1.0, 560.0, List.of(), List.of(), List.of(), null, null, null, null)));
         assertEquals(GameErrorCode.VERIFICATION_REJECTED, speedhack.getErrorCode());
         verify(economyService, never()).applyLedgerMutation(any(), any(), anyInt(), any(), any());
 
         // Impossible damage: 999999 damage in 10 seconds
         BossAttemptResponse attempt2 = service.startBossAttempt(STUDENT_1, run.runId(),
-                new StartBossAttemptRequest(attempt1.runRevision(), "cuon360"));
+                new StartBossAttemptRequest(attempt1.runRevision(), "cuon360", null));
         ApiException impossibleDmg = assertThrows(ApiException.class,
                 () -> service.finishBossAttempt(STUDENT_1, run.runId(), attempt2.attemptId(),
                         new FinishBossAttemptRequest(
-                                attempt2.runRevision(), "victory", 10.0, 999999.0, List.of(), List.of(), List.of())));
+                                attempt2.runRevision(), "victory", 10.0, 999999.0, List.of(), List.of(), List.of(), null, null, null, null)));
         assertEquals(GameErrorCode.VERIFICATION_REJECTED, impossibleDmg.getErrorCode());
         verify(economyService, never()).grantAccountXp(any(), anyInt());
     }

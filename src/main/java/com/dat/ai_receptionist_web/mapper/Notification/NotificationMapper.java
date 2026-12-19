@@ -18,7 +18,7 @@ public interface NotificationMapper {
     NotificationDTO.SimpleResponse toSimpleResponse(Notification entity);
 
     default NotificationDTO.Response toResponse(java.util.UUID notificationId, int recipientCount) {
-        return new NotificationDTO.Response(notificationId, recipientCount);
+        return new NotificationDTO.Response(notificationId, null, null, null, null, null, null, null, recipientCount);
     }
 
     @BeanMapping(ignoreByDefault = true)

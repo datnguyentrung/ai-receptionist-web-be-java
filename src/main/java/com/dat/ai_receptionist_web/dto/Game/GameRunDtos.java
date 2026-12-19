@@ -250,59 +250,7 @@ public final class GameRunDtos {
             int revision,
             List<String> equippedLoadout,
             int unlockedLoadoutSlots
-    ) {
-        public ProgressResponse(
-                UUID playerId,
-                UUID tenantId,
-                String catalogVersion,
-                int coins,
-                int exp,
-                int level,
-                List<String> unlockedChapterIds,
-                List<String> completedChapterIds,
-                List<String> ownedUltimateIds,
-                String equippedUltimateId,
-                List<String> ownedSkinIds,
-                String activeSkinId,
-                Map<String, Boolean> tutorialFlags,
-                PhysicalSnapshotDto physicalSnapshot,
-                CombatStatsDto combatStats,
-                RunResponse activeRun,
-                int revision,
-                List<String> equippedLoadout,
-                int unlockedLoadoutSlots
-        ) {
-            this(playerId, tenantId, catalogVersion, coins, 0, exp, level,
-                    unlockedChapterIds, completedChapterIds, List.of("tolo", "bande"),
-                    ownedUltimateIds, equippedUltimateId, ownedSkinIds, activeSkinId,
-                    tutorialFlags, physicalSnapshot, combatStats, activeRun, revision,
-                    equippedLoadout, unlockedLoadoutSlots);
-        }
-
-        public ProgressResponse(
-                UUID playerId,
-                UUID tenantId,
-                String catalogVersion,
-                int coins,
-                int exp,
-                int level,
-                List<String> unlockedChapterIds,
-                List<String> completedChapterIds,
-                List<String> ownedUltimateIds,
-                String equippedUltimateId,
-                List<String> ownedSkinIds,
-                String activeSkinId,
-                Map<String, Boolean> tutorialFlags,
-                PhysicalSnapshotDto physicalSnapshot,
-                CombatStatsDto combatStats,
-                RunResponse activeRun,
-                int revision
-        ) {
-            this(playerId, tenantId, catalogVersion, coins, exp, level, unlockedChapterIds, completedChapterIds,
-                    ownedUltimateIds, equippedUltimateId, ownedSkinIds, activeSkinId, tutorialFlags,
-                    physicalSnapshot, combatStats, activeRun, revision, List.of("tolo"), 1);
-        }
-    }
+    ) {}
 
     public record CheckpointResponse(
             RunResponse run,
@@ -319,19 +267,7 @@ public final class GameRunDtos {
             int runRevision,
             Instant startedAt,
             List<String> equippedLoadout
-    ) {
-        public BossAttemptResponse(
-                UUID attemptId,
-                UUID runId,
-                String chapterId,
-                String equippedUltimateId,
-                String status,
-                int runRevision,
-                Instant startedAt
-        ) {
-            this(attemptId, runId, chapterId, equippedUltimateId, status, runRevision, startedAt, List.of("tolo"));
-        }
-    }
+    ) {}
 
     public record BossFinishResponse(
             boolean verified,
@@ -380,11 +316,7 @@ public final class GameRunDtos {
             Integer expectedRevision,
             String equippedUltimateId,
             List<String> loadout
-    ) {
-        public StartBossAttemptRequest(Integer expectedRevision, String equippedUltimateId) {
-            this(expectedRevision, equippedUltimateId, null);
-        }
-    }
+    ) {}
 
     public record EquipLoadoutRequest(List<String> techniqueIds) {}
 
@@ -413,34 +345,7 @@ public final class GameRunDtos {
             List<String> collectedSealIds,
             Map<String, Boolean> tutorialFlags,
             List<String> platformIds
-    ) {
-        public FinishBossAttemptRequest(
-                Integer expectedRevision,
-                String outcome,
-                Double clockSec,
-                Double damageDone,
-                List<UltimateCastInput> ultimateCasts,
-                List<Double> bossLootClaimedThresholds,
-                List<RunEventInput> events
-        ) {
-            this(expectedRevision, outcome, clockSec, damageDone, ultimateCasts, bossLootClaimedThresholds, events, null, null, null, null);
-        }
-
-        public FinishBossAttemptRequest(
-                Integer expectedRevision,
-                String outcome,
-                Double clockSec,
-                Double damageDone,
-                List<UltimateCastInput> ultimateCasts,
-                List<Double> bossLootClaimedThresholds,
-                List<RunEventInput> events,
-                List<OfferSelectionInput> offerSelections,
-                List<String> collectedSealIds,
-                Map<String, Boolean> tutorialFlags
-        ) {
-            this(expectedRevision, outcome, clockSec, damageDone, ultimateCasts, bossLootClaimedThresholds, events, offerSelections, collectedSealIds, tutorialFlags, null);
-        }
-    }
+    ) {}
 
     public record EquipUltimateRequest(String ultimateId) {}
 

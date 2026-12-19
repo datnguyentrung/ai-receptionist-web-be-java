@@ -35,43 +35,6 @@ public final class ClassSessionDTO {
             java.util.List<UUID> studentEnrollmentIds,
             java.util.List<UUID> coachPersonIds
     ) {
-        public CreateRequest(
-                UUID courseId,
-                UUID courseScheduleId,
-                LocalDate sessionDate,
-                SessionStatus status,
-                LocalTime startTime,
-                LocalTime endTime,
-                String note,
-                java.util.List<UUID> studentEnrollmentIds,
-                java.util.List<UUID> coachPersonIds
-        ) {
-            this(courseId, courseScheduleId, null, sessionDate, status, startTime, endTime, note, studentEnrollmentIds, coachPersonIds);
-        }
-
-        public CreateRequest(
-                UUID courseId,
-                UUID courseScheduleId,
-                LocalDate sessionDate,
-                SessionStatus status,
-                LocalTime startTime,
-                LocalTime endTime,
-                String note,
-                java.util.List<UUID> studentEnrollmentIds
-        ) {
-            this(courseId, courseScheduleId, null, sessionDate, status, startTime, endTime, note, studentEnrollmentIds, null);
-        }
-
-        public CreateRequest(
-                UUID courseId,
-                LocalDate sessionDate,
-                SessionStatus status,
-                LocalTime startTime,
-                LocalTime endTime,
-                String note
-        ) {
-            this(courseId, null, null, sessionDate, status, startTime, endTime, note, null, null);
-        }
     }
 
     public record SessionScheduleOption(

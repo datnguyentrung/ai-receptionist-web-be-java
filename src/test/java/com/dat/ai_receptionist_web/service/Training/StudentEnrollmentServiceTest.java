@@ -55,8 +55,9 @@ class StudentEnrollmentServiceTest {
                 enrollmentId, null, null, List.of(), from, to, null);
         var simpleSchedule = new CourseScheduleDTO.SimpleResponse(
                 link.getCourseSchedule().getCourseScheduleId(),
-                new CourseDTO.BriefResponse(UUID.randomUUID(), "Course A"),
-                null, null, null, null, from, null, null);
+                new CourseDTO.BriefResponse(UUID.randomUUID(), "Course A", null, 0, 0, null, null, null, null),
+                null, null, null, null, from, null, null,
+                com.dat.ai_receptionist_web.enums.Catalog.SessionType.STANDARD, null, null);
         CourseScheduleLearningProgressService learningProgressService = mock(CourseScheduleLearningProgressService.class);
         var learningProgress = new com.dat.ai_receptionist_web.dto.Training.ClassSessionDTO.LearningProgress(
                 5, 0, 0, 0, 0, 0, 5);

@@ -56,28 +56,6 @@ public final class CourseScheduleDTO {
             SessionType sessionType,
             LocalDate effectiveFrom
     ) {
-        public UpdateRequest(
-                Long branchId,
-                Weekday weekday,
-                LocalTime startTime,
-                LocalTime endTime,
-                LocalDate startDate,
-                LocalDate endDate,
-                ScheduleStatus status,
-                com.dat.ai_receptionist_web.enums.Catalog.SessionType sessionType
-        ) {
-            this(
-                    branchId,
-                    weekday,
-                    startTime,
-                    endTime,
-                    startDate,
-                    endDate,
-                    status,
-                    sessionType,
-                    null
-            );
-        }
     }
 
     public record TypeChangePolicy(
@@ -123,38 +101,6 @@ public final class CourseScheduleDTO {
             LocalDateTime updatedAt,
             UUID successorScheduleId
     ) {
-        public Response(
-                UUID courseScheduleId,
-                UUID courseId,
-                BranchDTO.Response branch,
-                Weekday weekday,
-                LocalTime startTime,
-                LocalTime endTime,
-                java.util.List<CourseStaffAssignmentDTO.BriefResponse> staffAssignments,
-                LocalDate startDate,
-                LocalDate endDate,
-                ScheduleStatus status,
-                com.dat.ai_receptionist_web.enums.Catalog.SessionType sessionType,
-                LocalDateTime createdAt,
-                LocalDateTime updatedAt
-        ) {
-            this(
-                    courseScheduleId,
-                    courseId,
-                    branch,
-                    weekday,
-                    startTime,
-                    endTime,
-                    staffAssignments,
-                    startDate,
-                    endDate,
-                    status,
-                    sessionType,
-                    createdAt,
-                    updatedAt,
-                    null
-            );
-        }
     }
 
     public record SimpleResponse(
@@ -167,64 +113,10 @@ public final class CourseScheduleDTO {
             LocalDate startDate,
             LocalDate endDate,
             ScheduleStatus status,
-            com.dat.ai_receptionist_web.enums.Catalog.SessionType sessionType,
+            SessionType sessionType,
             ClassSessionDTO.LearningProgress learningProgress,
             UUID successorScheduleId
     ) {
-        public SimpleResponse(
-                UUID courseScheduleId,
-                CourseDTO.BriefResponse course,
-                BranchDTO.SimpleResponse branch,
-                Weekday weekday,
-                LocalTime startTime,
-                LocalTime endTime,
-                LocalDate startDate,
-                LocalDate endDate,
-                ScheduleStatus status,
-                com.dat.ai_receptionist_web.enums.Catalog.SessionType sessionType,
-                ClassSessionDTO.LearningProgress learningProgress
-        ) {
-            this(
-                    courseScheduleId,
-                    course,
-                    branch,
-                    weekday,
-                    startTime,
-                    endTime,
-                    startDate,
-                    endDate,
-                    status,
-                    sessionType,
-                    learningProgress,
-                    null
-            );
-        }
-
-        public SimpleResponse(
-                UUID courseScheduleId,
-                CourseDTO.BriefResponse course,
-                BranchDTO.SimpleResponse branch,
-                Weekday weekday,
-                LocalTime startTime,
-                LocalTime endTime,
-                LocalDate startDate,
-                LocalDate endDate,
-                ScheduleStatus status
-        ) {
-            this(
-                    courseScheduleId,
-                    course,
-                    branch,
-                    weekday,
-                    startTime,
-                    endTime,
-                    startDate,
-                    endDate,
-                    status,
-                    com.dat.ai_receptionist_web.enums.Catalog.SessionType.STANDARD,
-                    null
-            );
-        }
     }
 
     public record ScheduleByBranch(

@@ -81,8 +81,8 @@ class CourseServiceTest {
                 .build();
         CourseDTO.SimpleResponse response = new CourseDTO.SimpleResponse(
                 course.getCourseId(),
-                List.of(),
                 course.getName(),
+                course.getLevel(),
                 0,
                 3,
                 CourseStatus.ACTIVE);
@@ -92,8 +92,6 @@ class CourseServiceTest {
                 anyList(),
                 eq(LocalDate.now()))).thenReturn(List.of(new CourseStudentCountRow(course.getCourseId(), 3)));
         when(mapper.toSimpleResponse(course, 3)).thenReturn(response);
-        when(mapper.withSchedules(eq(response), anyList())).thenReturn(response);
-        when(courseScheduleService.findSimpleResponsesByCourseIds(anyList())).thenReturn(Map.of());
 
         CourseService service = new CourseService(mock(com.dat.ai_receptionist_web.repository.Catalog.TrainingPlanRepository.class),
                 repository,
@@ -110,8 +108,7 @@ class CourseServiceTest {
                 argThat(ids -> ids.contains(course.getCourseId()) && ids.size() == 1),
                 eq(LocalDate.now()));
         verify(mapper).toSimpleResponse(course, 3);
-        verify(mapper).withSchedules(eq(response), anyList());
-        verify(courseScheduleService).findSimpleResponsesByCourseIds(List.of(course.getCourseId()));
+        verifyNoInteractions(courseScheduleService);
     }
 
     private record CourseStudentCountRow(UUID courseId, long studentCount)

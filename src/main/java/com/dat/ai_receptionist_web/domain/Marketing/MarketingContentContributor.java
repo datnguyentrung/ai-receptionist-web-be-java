@@ -51,6 +51,9 @@ public class MarketingContentContributor extends TenantScopedEntity {
     @JoinColumn(name = "person_id", nullable = false, updatable = false)
     private Person person;
 
+    /**
+     * Tài khoản người dùng của nhân sự tham gia.
+     */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false, updatable = false)
     private User user;

@@ -13,13 +13,6 @@ public final class MarketingContentDTO {
     @Size(max=TITLE_MAX_LENGTH, message="Tiêu đề tối đa 200 ký tự") String title, @PastOrPresent LocalDateTime publishedAt, UUID marketingTeamId, UUID marketingSocialAccountId,
     @NotNull UUID primaryUserId, @Size(max=100) Set<UUID> contributorUserIds, @Size(max=1000) String note, @Size(max=255) String externalPostId, @NotNull UUID primaryPersonId, @Valid @Size(max=100) List<Contributor> contributors)
     {
-        public CreateRequest(String canonicalUrl, MarketingContentType contentType, String title, LocalDateTime publishedAt, UUID marketingTeamId, UUID marketingSocialAccountId, UUID primaryUserId, Set<UUID> contributorUserIds, String note, String externalPostId) {
-            this(canonicalUrl,contentType,title,publishedAt,marketingTeamId,marketingSocialAccountId,primaryUserId,contributorUserIds,note,externalPostId,null,List.of());
-        }
-        public CreateRequest(String canonicalUrl, MarketingContentType contentType, String title, LocalDateTime publishedAt,
-            UUID marketingTeamId, UUID marketingSocialAccountId, UUID primaryUserId, Set<UUID> contributorUserIds, String note) {
-            this(canonicalUrl,contentType,title,publishedAt,marketingTeamId,marketingSocialAccountId,primaryUserId,contributorUserIds,note,null);
-        }
     }
     public record Contributor(@NotNull UUID userId, @NotNull UUID personId) {}
     public record Response(UUID marketingContentId, UUID marketingTeamId, UUID marketingSocialAccountId, UUID primaryUserId,

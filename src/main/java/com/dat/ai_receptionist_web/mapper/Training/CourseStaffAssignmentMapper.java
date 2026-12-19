@@ -26,7 +26,8 @@ public interface CourseStaffAssignmentMapper {
         var enrichedSchedule = new com.dat.ai_receptionist_web.dto.Catalog.CourseScheduleDTO.SimpleResponse(
                 schedule.courseScheduleId(), schedule.course(), schedule.branch(), schedule.weekday(),
                 schedule.startTime(), schedule.endTime(), schedule.startDate(),
-                schedule.endDate(), schedule.status(), schedule.sessionType(), learningProgress);
+                schedule.endDate(), schedule.status(), schedule.sessionType(), learningProgress,
+                schedule.successorScheduleId());
         return new CourseStaffAssignmentDTO.SimpleResponse(base.courseStaffAssignmentId(), base.staffPerson(),
                 enrichedSchedule, base.assignmentType(), base.startDate(), base.endDate(), base.assignmentStatus());
     }

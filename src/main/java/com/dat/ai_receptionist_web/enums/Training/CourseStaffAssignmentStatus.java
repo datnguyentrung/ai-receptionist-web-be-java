@@ -1,10 +1,28 @@
 package com.dat.ai_receptionist_web.enums.Training;
 
+/**
+ * Trạng thái phân công nhân sự giảng dạy cho khóa học.
+ */
 public enum CourseStaffAssignmentStatus {
+    /**
+     * Chờ bắt đầu hiệu lực.
+     */
     PENDING,
+    /**
+     * Đang hoạt động.
+     */
     ACTIVE,
+    /**
+     * Tạm ngưng phân công.
+     */
     SUSPENDED,
+    /**
+     * Đã kết thúc phân công.
+     */
     ENDED,
+    /**
+     * Đã hủy phân công.
+     */
     CANCELLED;
 
     public boolean isActiveLike() {

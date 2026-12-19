@@ -19,6 +19,9 @@ import java.util.UUID;
 @IdClass(Role.Key.class)
 @Table(name = "role", schema = "security")
 public class Role {
+    /**
+     * Mã định danh tenant sở hữu vai trò.
+     */
     @Id
     @Column(name = "tenant_id", nullable = false, updatable = false)
     private UUID tenantId;
@@ -48,13 +51,22 @@ public class Role {
         }
     }
 
+    /**
+     * Khóa chính tổng hợp của vai trò gồm mã tenant và mã vai trò.
+     */
     @Getter
     @Setter
     @NoArgsConstructor
     @AllArgsConstructor
     @EqualsAndHashCode
     public static class Key implements Serializable {
+        /**
+         * Mã định danh tenant.
+         */
         private UUID tenantId;
+        /**
+         * Mã vai trò.
+         */
         private String code;
     }
 }

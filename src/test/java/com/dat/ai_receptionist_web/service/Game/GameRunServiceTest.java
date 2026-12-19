@@ -227,7 +227,7 @@ class GameRunServiceTest {
 
         // Start boss attempt
         BossAttemptResponse attempt = service.startBossAttempt(STUDENT_ID, run.runId(),
-                new StartBossAttemptRequest(gateRun.revision(), "cuon360"));
+                new StartBossAttemptRequest(gateRun.revision(), "cuon360", null));
         assertEquals("IN_PROGRESS", attempt.status());
 
         // Finish boss attempt with valid victory
@@ -239,7 +239,8 @@ class GameRunServiceTest {
                         560.0,
                         List.of(new UltimateCastInput("cast-1", "cuon360", 156.0, 18.0)),
                         List.of(0.72, 0.36),
-                        List.of()
+                        List.of(),
+                        null, null, null, null
                 ));
 
         assertTrue(finish.verified());
@@ -325,7 +326,8 @@ class GameRunServiceTest {
                         List.of(),
                         List.of(new OfferSelectionInput("climb_seal", firstSealOffer.sourceId(), chosenOptionId)),
                         List.of(firstSealOffer.sourceId()),
-                        Map.of("boss_cleared", true)
+                        Map.of("boss_cleared", true),
+                        null
                 )
         );
 

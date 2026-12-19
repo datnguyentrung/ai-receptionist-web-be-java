@@ -67,6 +67,9 @@ public class Notification extends TenantScopedEntity {
     @Column(name = "created_by_user_id")
     private UUID createdByUserId;
 
+    /**
+     * Mã định danh hồ sơ cá nhân của người tạo thông báo (nếu có).
+     */
     @Column(name = "created_by_person_id")
     private UUID createdByPersonId;
 
@@ -83,13 +86,22 @@ public class Notification extends TenantScopedEntity {
     @Column(name = "request_fingerprint", length = 64)
     private String requestFingerprint;
 
+    /**
+     * Thời điểm thông báo được phát hành.
+     */
     @Column(name = "published_at")
     private LocalDateTime publishedAt;
 
+    /**
+     * Trạng thái phát hành push của announcement.
+     */
     @Enumerated(EnumType.STRING)
     @Column(name = "publish_status", length = 20)
     private com.dat.ai_receptionist_web.enums.Notification.AnnouncementPublishStatus publishStatus;
 
+    /**
+     * Thời điểm quá trình phát hành push hoàn tất.
+     */
     @Column(name = "publish_completed_at")
     private LocalDateTime publishCompletedAt;
 
@@ -97,9 +109,15 @@ public class Notification extends TenantScopedEntity {
     @Column(name = "revoked_at")
     private LocalDateTime revokedAt;
 
+    /**
+     * Mã định danh tài khoản người dùng đã thu hồi thông báo.
+     */
     @Column(name = "revoked_by_user_id")
     private UUID revokedByUserId;
 
+    /**
+     * Lý do thu hồi thông báo.
+     */
     @Column(name = "revoke_reason", length = 500)
     private String revokeReason;
 

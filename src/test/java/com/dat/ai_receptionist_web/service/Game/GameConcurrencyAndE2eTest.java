@@ -306,9 +306,9 @@ class GameConcurrencyAndE2eTest {
 
         // 7a. Defeat attempt -> retry preserves climbingBuild
         BossAttemptResponse defeatAttempt = service.startBossAttempt(STUDENT_1, run.runId(),
-                new StartBossAttemptRequest(gate.revision(), "cuon360"));
+                new StartBossAttemptRequest(gate.revision(), "cuon360", null));
         BossFinishResponse defeatRes = service.finishBossAttempt(STUDENT_1, run.runId(), defeatAttempt.attemptId(),
-                new FinishBossAttemptRequest(defeatAttempt.runRevision(), "defeat", 12.0, 180.0, List.of(), List.of(), List.of()));
+                new FinishBossAttemptRequest(defeatAttempt.runRevision(), "defeat", 12.0, 180.0, List.of(), List.of(), List.of(), null, null, null, null));
         assertTrue(defeatRes.verified());
         assertEquals("defeat", defeatRes.outcome());
         assertEquals(0, defeatRes.rewardCoins());
@@ -321,7 +321,7 @@ class GameConcurrencyAndE2eTest {
 
         // 7b. Retry & Victory
         BossAttemptResponse victoryAttempt = service.startBossAttempt(STUDENT_1, run.runId(),
-                new StartBossAttemptRequest(afterDefeat.revision(), "cuon360"));
+                new StartBossAttemptRequest(afterDefeat.revision(), "cuon360", null));
         BossFinishResponse victoryRes = service.finishBossAttempt(STUDENT_1, run.runId(), victoryAttempt.attemptId(),
                 new FinishBossAttemptRequest(
                         victoryAttempt.runRevision(),
@@ -330,7 +330,8 @@ class GameConcurrencyAndE2eTest {
                         600.0,
                         List.of(new UltimateCastInput("cast-1", "cuon360", 156.0, 15.0)),
                         List.of(0.72, 0.36),
-                        List.of(new RunEventInput(2, "BOSS_DEFEATED", Map.of("bossId", "boss_dojo_master")))
+                        List.of(new RunEventInput(2, "BOSS_DEFEATED", Map.of("bossId", "boss_dojo_master"))),
+                        null, null, null, null
                 ));
         assertTrue(victoryRes.verified());
         assertEquals("victory", victoryRes.outcome());
@@ -376,44 +377,44 @@ class GameConcurrencyAndE2eTest {
         // Unowned ultimate
         assertEquals(GameErrorCode.ULTIMATE_NOT_OWNED, assertThrows(ApiException.class,
                 () -> service.startBossAttempt(STUDENT_1, run.runId(),
-                        new StartBossAttemptRequest(gate.revision(), "chan_khong_pha"))).getErrorCode());
+                        new StartBossAttemptRequest(gate.revision(), "chan_khong_pha", null))).getErrorCode());
 
         // Speedhack clockSec
         BossAttemptResponse a1 = service.startBossAttempt(STUDENT_1, run.runId(),
-                new StartBossAttemptRequest(gate.revision(), "cuon360"));
+                new StartBossAttemptRequest(gate.revision(), "cuon360", null));
         assertEquals(GameErrorCode.VERIFICATION_REJECTED, assertThrows(ApiException.class,
                 () -> service.finishBossAttempt(STUDENT_1, run.runId(), a1.attemptId(),
-                        new FinishBossAttemptRequest(a1.runRevision(), "victory", 1.5, 600.0, List.of(), List.of(), List.of()))).getErrorCode());
+                        new FinishBossAttemptRequest(a1.runRevision(), "victory", 1.5, 600.0, List.of(), List.of(), List.of(), null, null, null, null))).getErrorCode());
 
         // Impossible DPS / damage
         BossAttemptResponse a2 = service.startBossAttempt(STUDENT_1, run.runId(),
-                new StartBossAttemptRequest(a1.runRevision(), "cuon360"));
+                new StartBossAttemptRequest(a1.runRevision(), "cuon360", null));
         assertEquals(GameErrorCode.VERIFICATION_REJECTED, assertThrows(ApiException.class,
                 () -> service.finishBossAttempt(STUDENT_1, run.runId(), a2.attemptId(),
-                        new FinishBossAttemptRequest(a2.runRevision(), "victory", 10.0, 500000.0, List.of(), List.of(), List.of()))).getErrorCode());
+                        new FinishBossAttemptRequest(a2.runRevision(), "victory", 10.0, 500000.0, List.of(), List.of(), List.of(), null, null, null, null))).getErrorCode());
 
         // Duplicate ultimateCasts (same castId)
         BossAttemptResponse a3 = service.startBossAttempt(STUDENT_1, run.runId(),
-                new StartBossAttemptRequest(a2.runRevision(), "cuon360"));
+                new StartBossAttemptRequest(a2.runRevision(), "cuon360", null));
         ApiException dupCastId = assertThrows(ApiException.class,
                 () -> service.finishBossAttempt(STUDENT_1, run.runId(), a3.attemptId(),
                         new FinishBossAttemptRequest(a3.runRevision(), "victory", 25.0, 600.0,
                                 List.of(
                                         new UltimateCastInput("cast-dup", "cuon360", 100.0, 5.0),
                                         new UltimateCastInput("cast-dup", "cuon360", 100.0, 15.0)
-                                ), List.of(), List.of())));
+                                ), List.of(), List.of(), null, null, null, null)));
         assertEquals(GameErrorCode.VERIFICATION_REJECTED, dupCastId.getErrorCode());
 
         // Duplicate ultimateCasts (overlapping timestamps < 1.0s)
         BossAttemptResponse a4 = service.startBossAttempt(STUDENT_1, run.runId(),
-                new StartBossAttemptRequest(a3.runRevision(), "cuon360"));
+                new StartBossAttemptRequest(a3.runRevision(), "cuon360", null));
         ApiException dupClock = assertThrows(ApiException.class,
                 () -> service.finishBossAttempt(STUDENT_1, run.runId(), a4.attemptId(),
                         new FinishBossAttemptRequest(a4.runRevision(), "victory", 25.0, 600.0,
                                 List.of(
                                         new UltimateCastInput("c1", "cuon360", 100.0, 10.0),
                                         new UltimateCastInput("c2", "cuon360", 100.0, 10.2)
-                                ), List.of(), List.of())));
+                                ), List.of(), List.of(), null, null, null, null)));
         assertEquals(GameErrorCode.VERIFICATION_REJECTED, dupClock.getErrorCode());
 
         verify(economyService, never()).applyLedgerMutation(any(), any(), anyInt(), any(), any());

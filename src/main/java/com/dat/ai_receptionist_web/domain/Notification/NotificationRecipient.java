@@ -97,29 +97,53 @@ public class NotificationRecipient extends TenantScopedEntity {
     @Column(name = "push_status", length = 20)
     private com.dat.ai_receptionist_web.enums.Notification.AnnouncementPushStatus pushStatus;
 
+    /**
+     * Số lần đã thử gửi push cho người nhận.
+     */
     @Builder.Default
     @Column(name = "push_attempt_count", nullable = false)
     private int pushAttemptCount = 0;
 
+    /**
+     * Số lần thử gửi push tối đa cho phép.
+     */
     @Builder.Default
     @Column(name = "push_attempt_limit", nullable = false)
     private int pushAttemptLimit = 5;
 
+    /**
+     * Thời điểm dự kiến thử lại việc gửi push tiếp theo.
+     */
     @Column(name = "push_next_attempt_at")
     private LocalDateTime pushNextAttemptAt;
 
+    /**
+     * Thời điểm thử gửi push gần nhất.
+     */
     @Column(name = "push_last_attempt_at")
     private LocalDateTime pushLastAttemptAt;
 
+    /**
+     * Mã lỗi của lần thử gửi push gần nhất (nếu thất bại).
+     */
     @Column(name = "push_last_error_code", length = 40)
     private String pushLastErrorCode;
 
+    /**
+     * Thời điểm hết hạn khóa xử lý (lease) của worker gửi push.
+     */
     @Column(name = "push_lease_until")
     private LocalDateTime pushLeaseUntil;
 
+    /**
+     * Mã token định danh phiên khóa xử lý (lease) của worker gửi push.
+     */
     @Column(name = "push_lease_token")
     private UUID pushLeaseToken;
 
+    /**
+     * Thời điểm cổng gửi push (FCM) tiếp nhận thông báo thành công.
+     */
     @Column(name = "push_accepted_at")
     private LocalDateTime pushAcceptedAt;
 

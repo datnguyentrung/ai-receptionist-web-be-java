@@ -40,12 +40,6 @@ public final class AnnouncementDTO {
             @Deprecated Set<String> roleCodes,
             @Size(max = 2048) String previewToken
     ) {
-        /** Tương thích contract cũ (không có previewToken). */
-        public Request(String title, String body, boolean urgent, List<TargetRef> targets,
-                       Set<AnnouncementAudienceType> audiences, String clientRequestId, Set<UUID> userIds,
-                       Set<String> roleCodes) {
-            this(title, body, urgent, targets, audiences, clientRequestId, userIds, roleCodes, null);
-        }
     }
 
     public record TargetView(AnnouncementTargetType type, String id, String displayName) {

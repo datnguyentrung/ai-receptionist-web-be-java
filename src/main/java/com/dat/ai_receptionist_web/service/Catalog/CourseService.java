@@ -51,12 +51,9 @@ public class CourseService {
         LocalDate currentDate = LocalDate.now();
         Map<UUID, Integer> currentStudentCountByCourseId =
                 getCurrentStudentCountByCourseIds(courseIds, currentDate);
-        Map<UUID, List<CourseScheduleDTO.SimpleResponse>> schedulesByCourseId =
-                courseScheduleService.findSimpleResponsesByCourseIds(courseIds);
-        return PageResponse.of(courses, course -> mapper.withSchedules(mapper.toSimpleResponse(
-                                course,
-                                currentStudentCountByCourseId.getOrDefault(course.getCourseId(), 0)),
-                        schedulesByCourseId.getOrDefault(course.getCourseId(), List.of())));
+        return PageResponse.of(courses, course -> mapper.toSimpleResponse(
+                course,
+                currentStudentCountByCourseId.getOrDefault(course.getCourseId(), 0)));
     }
 
     @Transactional(readOnly = true)

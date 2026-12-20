@@ -14,6 +14,9 @@ import org.mapstruct.MappingTarget;
 public interface ClassSessionMapper {
     @Mapping(target = "primaryCoach", source = "entity", qualifiedByName = "classSessionPrimaryCoach")
     @Mapping(target = "learningProgress", ignore = true)
+    @Mapping(target = "hasOperationalRecords", ignore = true)
+    @Mapping(target = "hasDependentData", ignore = true)
+    @Mapping(target = "capabilities", ignore = true)
     @Mapping(target = "scheduleLevel", source = "scheduleSnapshot.level")
     ClassSessionDTO.Response toResponse(ClassSession entity);
 
@@ -56,11 +59,13 @@ public interface ClassSessionMapper {
     @Mapping(target = "courseId", source = "course.courseId")
     @Mapping(target = "courseName", source = "course.name")
     @Mapping(target = "primaryCoach", ignore = true)
+    @Mapping(target = "capabilities", ignore = true)
     ClassSessionDTO.CalendarResponse toCalendarResponse(ClassSession entity);
 
     @Mapping(target = "courseId", source = "entity.course.courseId")
     @Mapping(target = "courseName", source = "entity.course.name")
     @Mapping(target = "primaryCoach", source = "primaryCoach")
+    @Mapping(target = "capabilities", ignore = true)
     @Mapping(target = "classSessionId", source = "entity.classSessionId")
     @Mapping(target = "sessionDate", source = "entity.sessionDate")
     @Mapping(target = "startTime", source = "entity.startTime")

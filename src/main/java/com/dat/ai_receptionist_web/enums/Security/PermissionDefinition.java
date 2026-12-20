@@ -177,7 +177,8 @@ public enum PermissionDefinition {
     MARKETING_TARGET_READ("MARKETING_TARGET_READ", "MARKETING_TARGET", PermissionAction.READ, "Marketing Target Read"),
     MARKETING_TARGET_CREATE("MARKETING_TARGET_CREATE", "MARKETING_TARGET", PermissionAction.CREATE, "Marketing Target Create"),
     MARKETING_TARGET_UPDATE("MARKETING_TARGET_UPDATE", "MARKETING_TARGET", PermissionAction.UPDATE, "Marketing Target Update"),
-    MARKETING_TARGET_DELETE("MARKETING_TARGET_DELETE", "MARKETING_TARGET", PermissionAction.DELETE, "Marketing Target Delete");
+    MARKETING_TARGET_DELETE("MARKETING_TARGET_DELETE", "MARKETING_TARGET", PermissionAction.DELETE, "Marketing Target Delete"),
+    ANALYTICS_READ("ANALYTICS_READ", "ANALYTICS", PermissionAction.READ, "Analytics Read");
 
     /**
      * Tập mã quyền dành cho quản trị viên tenant.

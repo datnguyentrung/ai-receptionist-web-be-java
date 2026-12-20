@@ -20,11 +20,154 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, UUID
             countQuery = "select count(lr) from LeaveRequest lr where (:status is null or lr.status = :status)"
     )
     Page<LeaveRequest> findAllDetailedByStatus(@Param("status") LeaveRequestStatus status, Pageable pageable);
+
+    @Query(
+            value = """
+                    select lr from LeaveRequest lr
+                    join fetch lr.person
+                    join fetch lr.classSession cs
+                    join fetch cs.course
+                    left join fetch lr.makeupClassSession mcs
+                    left join fetch mcs.course
+                    left join fetch lr.studentEnrollment
+                    join fetch lr.createdByUser
+                    left join fetch lr.reviewedByUser
+                    where (:status is null or lr.status = :status)
+                      and (
+                        (:activePersonId is not null and lr.person.personId = :activePersonId)
+                        or (:includeDependents = true and :userId is not null and exists (
+                            select 1 from UserPerson up
+                            where up.user.userId = :userId
+                              and up.person.personId = lr.person.personId
+                              and up.relationshipType = com.dat.ai_receptionist_web.enums.Security.RelationshipType.GUARDIAN
+                              and up.active = true
+                        ))
+                        or (:activePersonId is not null and exists (
+                            select 1 from CourseStaffAssignment csa
+                            where csa.staffPerson.personId = :activePersonId
+                              and csa.courseSchedule.course.courseId = cs.course.courseId
+                              and csa.startDate <= cs.sessionDate
+                              and (csa.endDate is null or csa.endDate >= cs.sessionDate)
+                              and csa.assignmentStatus in (
+                                  com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ACTIVE,
+                                  com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ENDED
+                              )
+                        ))
+                      )
+                    """,
+            countQuery = """
+                    select count(lr) from LeaveRequest lr
+                    join lr.classSession cs
+                    where (:status is null or lr.status = :status)
+                      and (
+                        (:activePersonId is not null and lr.person.personId = :activePersonId)
+                        or (:includeDependents = true and :userId is not null and exists (
+                            select 1 from UserPerson up
+                            where up.user.userId = :userId
+                              and up.person.personId = lr.person.personId
+                              and up.relationshipType = com.dat.ai_receptionist_web.enums.Security.RelationshipType.GUARDIAN
+                              and up.active = true
+                        ))
+                        or (:activePersonId is not null and exists (
+                            select 1 from CourseStaffAssignment csa
+                            where csa.staffPerson.personId = :activePersonId
+                              and csa.courseSchedule.course.courseId = cs.course.courseId
+                              and csa.startDate <= cs.sessionDate
+                              and (csa.endDate is null or csa.endDate >= cs.sessionDate)
+                              and csa.assignmentStatus in (
+                                  com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ACTIVE,
+                                  com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ENDED
+                              )
+                        ))
+                      )
+                    """
+    )
+    Page<LeaveRequest> findAllDetailedByStatusAndScope(
+            @Param("status") LeaveRequestStatus status,
+            @Param("userId") UUID userId,
+            @Param("activePersonId") UUID activePersonId,
+            @Param("includeDependents") boolean includeDependents,
+            Pageable pageable);
+
     long countByStatus(LeaveRequestStatus status);
+
+    @Query("""
+            select count(lr) from LeaveRequest lr
+            join lr.classSession cs
+            where lr.status = :status
+              and (
+                (:activePersonId is not null and lr.person.personId = :activePersonId)
+                or (:includeDependents = true and :userId is not null and exists (
+                    select 1 from UserPerson up
+                    where up.user.userId = :userId
+                      and up.person.personId = lr.person.personId
+                      and up.relationshipType = com.dat.ai_receptionist_web.enums.Security.RelationshipType.GUARDIAN
+                      and up.active = true
+                ))
+                or (:activePersonId is not null and exists (
+                    select 1 from CourseStaffAssignment csa
+                    where csa.staffPerson.personId = :activePersonId
+                      and csa.courseSchedule.course.courseId = cs.course.courseId
+                      and csa.startDate <= cs.sessionDate
+                      and (csa.endDate is null or csa.endDate >= cs.sessionDate)
+                      and csa.assignmentStatus in (
+                          com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ACTIVE,
+                          com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ENDED
+                      )
+                ))
+              )
+            """)
+    long countByStatusAndScope(
+            @Param("status") LeaveRequestStatus status,
+            @Param("userId") UUID userId,
+            @Param("activePersonId") UUID activePersonId,
+            @Param("includeDependents") boolean includeDependents);
+
     @Query(value = "select lr from LeaveRequest lr join fetch lr.person join fetch lr.classSession left join fetch lr.makeupClassSession left join fetch lr.studentEnrollment join fetch lr.createdByUser left join fetch lr.reviewedByUser", countQuery = "select count(lr) from LeaveRequest lr")
     Page<LeaveRequest> findAllDetailed(Pageable pageable);
     @Query("select lr from LeaveRequest lr join fetch lr.person join fetch lr.classSession left join fetch lr.makeupClassSession left join fetch lr.studentEnrollment se left join fetch se.coursePurchase cp left join fetch cp.trainingPlan tp left join fetch tp.course join fetch lr.createdByUser left join fetch lr.reviewedByUser where lr.leaveRequestId=:id")
     Optional<LeaveRequest> findDetailedById(@Param("id") UUID id);
+
+    @Query("""
+            select lr from LeaveRequest lr
+            join fetch lr.person
+            join fetch lr.classSession cs
+            join fetch cs.course
+            left join fetch lr.makeupClassSession
+            left join fetch lr.studentEnrollment se
+            left join fetch se.coursePurchase cp
+            left join fetch cp.trainingPlan tp
+            left join fetch tp.course
+            join fetch lr.createdByUser
+            left join fetch lr.reviewedByUser
+            where lr.leaveRequestId = :id
+              and (
+                (:activePersonId is not null and lr.person.personId = :activePersonId)
+                or (:includeDependents = true and :userId is not null and exists (
+                    select 1 from UserPerson up
+                    where up.user.userId = :userId
+                      and up.person.personId = lr.person.personId
+                      and up.relationshipType = com.dat.ai_receptionist_web.enums.Security.RelationshipType.GUARDIAN
+                      and up.active = true
+                ))
+                or (:activePersonId is not null and exists (
+                    select 1 from CourseStaffAssignment csa
+                    where csa.staffPerson.personId = :activePersonId
+                      and csa.courseSchedule.course.courseId = cs.course.courseId
+                      and csa.startDate <= cs.sessionDate
+                      and (csa.endDate is null or csa.endDate >= cs.sessionDate)
+                      and csa.assignmentStatus in (
+                          com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ACTIVE,
+                          com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ENDED
+                      )
+                ))
+              )
+            """)
+    Optional<LeaveRequest> findAccessibleDetailedById(
+            @Param("id") UUID id,
+            @Param("userId") UUID userId,
+            @Param("activePersonId") UUID activePersonId,
+            @Param("includeDependents") boolean includeDependents);
     @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select lr from LeaveRequest lr where lr.leaveRequestId=:id")
     Optional<LeaveRequest> findByIdForUpdate(@Param("id") UUID id);
     @Query("select lr.leaveRequestId from LeaveRequest lr where lr.status = com.dat.ai_receptionist_web.enums.Training.LeaveRequestStatus.APPROVED and lr.classSession.sessionDate between :fromDate and :toDate order by lr.classSession.sessionDate, lr.leaveRequestId")

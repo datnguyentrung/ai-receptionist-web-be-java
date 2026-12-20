@@ -60,7 +60,9 @@ public class MarketingContentService {
         "shareCount","reachCount","createdAt"))),mapper::toResponse);
     }
     public MarketingContentDTO.Response get(UUID id) {
-        return mapper.toResponse(access.content(id));
+        MarketingContent entity = access.content(id);
+        MarketingContentDTO.Response response = mapper.toResponse(entity);
+        return response == null ? null : response.withCapabilities(access.contentCapabilities(entity));
     }
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public MarketingContentDTO.Response create(MarketingContentDTO.CreateRequest request) {

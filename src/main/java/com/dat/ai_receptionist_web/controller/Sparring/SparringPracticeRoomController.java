@@ -1,5 +1,6 @@
 package com.dat.ai_receptionist_web.controller.Sparring;
 
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.dto.Sparring.SparringPracticeCreateRequest;
 import com.dat.ai_receptionist_web.dto.Sparring.SparringPracticeRoomResponse;
 import com.dat.ai_receptionist_web.dto.Sparring.SparringSocketTicketResponse;
@@ -49,12 +50,12 @@ public class SparringPracticeRoomController {
     @PostMapping
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).SPARRING_OPERATE.getCode())")
     public SparringPracticeRoomResponse create(@Valid @RequestBody SparringPracticeCreateRequest request) {
-        return rooms.create(request);
+        return rooms.create(request, TenantContext.requireTenantId());
     }
 
     @GetMapping("/{roomCode}")
     public SparringPracticeRoomResponse get(@PathVariable String roomCode) {
-        return rooms.get(roomCode);
+        return rooms.get(roomCode, TenantContext.requireTenantId());
     }
 
     @PostMapping("/{roomCode}/socket-ticket")
@@ -62,7 +63,7 @@ public class SparringPracticeRoomController {
             @PathVariable String roomCode,
             @RequestParam(defaultValue = "judge") String role
     ) {
-        rooms.get(roomCode);
+        rooms.get(roomCode, TenantContext.requireTenantId());
         UUID userId = SecurityUtil.getCurrentUserId().orElseThrow();
         boolean hasOperatorPermission = SecurityUtil.getJwt().map(jwt -> jwt.getClaimAsStringList("permissions"))
                 .map(values -> values.contains(PermissionDefinition.SPARRING_OPERATE.getCode())).orElse(false);
@@ -88,6 +89,7 @@ public class SparringPracticeRoomController {
             @PathVariable String roomCode,
             HttpServletRequest request
     ) throws IOException {
+        rooms.requireTenant(roomCode, TenantContext.requireTenantId());
         rooms.expectedVideoPath(roomCode);
         long contentLength = request.getContentLengthLong();
         if (contentLength > LocalPracticeVideoStorageService.MAX_VIDEO_BYTES) {
@@ -178,7 +180,7 @@ public class SparringPracticeRoomController {
     @PostMapping("/{roomCode}/close")
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).SPARRING_OPERATE.getCode())")
     public void close(@PathVariable String roomCode) {
-        String objectPath = rooms.close(roomCode);
+        String objectPath = rooms.close(roomCode, TenantContext.requireTenantId());
         if (objectPath != null) localVideoStorage.deleteByObjectPath(objectPath);
     }
 }

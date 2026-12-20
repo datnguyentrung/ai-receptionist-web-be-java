@@ -3,12 +3,13 @@ import com.dat.ai_receptionist_web.domain.Catalog.*;import com.dat.ai_receptioni
 import com.dat.ai_receptionist_web.enums.Catalog.*;import com.dat.ai_receptionist_web.enums.Core.*;
 import com.dat.ai_receptionist_web.repository.Training.*;import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleRepository;import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
+import com.dat.ai_receptionist_web.service.Training.access.StudentEnrollmentAccessPolicy;
 import com.dat.ai_receptionist_web.dto.Training.StudentSessionBookingDTO;
 import org.junit.jupiter.api.Test;import org.springframework.test.util.ReflectionTestUtils;import java.time.*;import java.util.*;
 import static org.assertj.core.api.Assertions.*;import static org.mockito.Mockito.*;
 class CourseOwnedBookingTest {
  @Test void makeupPreservesHistoricalTypeAndRejectsOtherCourse(){
- var service=new StudentSessionBookingService(mock(StudentEnrollmentRepository.class),mock(ClassSessionRepository.class),mock(StudentSessionBookingRepository.class),mock(EnrollmentQuotaService.class));
+ var service=new StudentSessionBookingService(mock(StudentEnrollmentRepository.class),mock(ClassSessionRepository.class),mock(StudentSessionBookingRepository.class),mock(EnrollmentQuotaService.class),mock(CurrentAccessContextResolver.class),mock(StudentEnrollmentAccessPolicy.class));
  var course=Course.builder().courseId(UUID.randomUUID()).capacity(10).build();
  var enrollment=StudentEnrollment.builder().coursePurchase(CoursePurchase.builder().trainingPlan(TrainingPlan.builder().course(course).build()).build()).build();
  var source=StudentSessionBooking.builder().classSession(ClassSession.builder().sessionDate(LocalDate.now()).startTime(LocalTime.NOON).scheduleSnapshot(ClassSessionScheduleSnapshot.builder().sessionType(SessionType.REQUIRED).build()).build()).build();

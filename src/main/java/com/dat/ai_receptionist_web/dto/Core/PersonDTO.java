@@ -54,6 +54,14 @@ public final class PersonDTO {
     ) {
     }
 
+    public record Capabilities(
+            boolean canUpdate,
+            boolean canDelete,
+            boolean canManageFaceEmbedding,
+            boolean canViewWallet
+    ) {
+    }
+
     public record Response(
             UUID personId,
             String fullName,
@@ -68,8 +76,63 @@ public final class PersonDTO {
             PositionDTO.SimpleResponse position,
             String faceImagePath,
             LocalDateTime createdAt,
-            LocalDateTime updatedAt
+            LocalDateTime updatedAt,
+            Capabilities capabilities
     ) {
+        public Response(
+                UUID personId,
+                String fullName,
+                Boolean gender,
+                LocalDate birthDate,
+                String email,
+                String nationalCode,
+                String personCode,
+                Belt currentBelt,
+                PersonStatus status,
+                LocalDate startDate,
+                PositionDTO.SimpleResponse position,
+                String faceImagePath,
+                LocalDateTime createdAt,
+                LocalDateTime updatedAt
+        ) {
+            this(
+                    personId,
+                    fullName,
+                    gender,
+                    birthDate,
+                    email,
+                    nationalCode,
+                    personCode,
+                    currentBelt,
+                    status,
+                    startDate,
+                    position,
+                    faceImagePath,
+                    createdAt,
+                    updatedAt,
+                    null
+            );
+        }
+
+        public Response withCapabilities(Capabilities capabilities) {
+            return new Response(
+                    personId,
+                    fullName,
+                    gender,
+                    birthDate,
+                    email,
+                    nationalCode,
+                    personCode,
+                    currentBelt,
+                    status,
+                    startDate,
+                    position,
+                    faceImagePath,
+                    createdAt,
+                    updatedAt,
+                    capabilities
+            );
+        }
     }
 
     public record BriefResponse(

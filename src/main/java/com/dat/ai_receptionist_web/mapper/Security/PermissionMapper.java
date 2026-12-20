@@ -9,11 +9,30 @@ import org.mapstruct.MappingTarget;
 
 @Mapper(componentModel = "spring")
 public interface PermissionMapper {
-    @Mapping(target = "permissionId", source = "permissionId")
-    PermissionDTO.Response toResponse(Permission entity);
+    default PermissionDTO.Response toResponse(Permission entity) {
+        if (entity == null) {
+            return null;
+        }
+        return new PermissionDTO.Response(
+                entity.getPermissionId(),
+                entity.getCode(),
+                entity.getModel(),
+                entity.getAction(),
+                entity.getDescription()
+        );
+    }
 
-    @Mapping(target = "permissionId", source = "permissionId")
-    PermissionDTO.SimpleResponse toSimpleResponse(Permission entity);
+    default PermissionDTO.SimpleResponse toSimpleResponse(Permission entity) {
+        if (entity == null) {
+            return null;
+        }
+        return new PermissionDTO.SimpleResponse(
+                entity.getPermissionId(),
+                entity.getCode(),
+                entity.getModel(),
+                entity.getAction()
+        );
+    }
 
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "code", source = "code")

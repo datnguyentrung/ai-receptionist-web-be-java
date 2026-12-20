@@ -14,5 +14,6 @@ public abstract class MarketingContentMapper {
     @Mapping(target="primaryPersonName",source="primaryPerson.fullName")
     @Mapping(target="nextManualSyncAt",expression="java(manualSync.nextAllowedAt(entity))")
     @Mapping(target="serverTime",expression="java(manualSync.now())")
+    @Mapping(target="capabilities",ignore=true)
     public abstract MarketingContentDTO.Response toResponse(MarketingContent entity);
 }

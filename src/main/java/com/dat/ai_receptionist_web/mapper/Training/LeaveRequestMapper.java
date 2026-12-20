@@ -17,8 +17,10 @@ public interface LeaveRequestMapper {
     @Mapping(target = "leaveSessionType", expression = "java(resolveSessionType(entity.getClassSession()))")
     @Mapping(target = "makeupLocationName", expression = "java(resolveLocationName(entity.getMakeupClassSession()))")
     @Mapping(target = "makeupSessionType", expression = "java(resolveSessionType(entity.getMakeupClassSession()))")
+    @Mapping(target = "capabilities", ignore = true)
     LeaveRequestDTO.Response toResponse(LeaveRequest entity);
 
+    @Mapping(target = "capabilities", ignore = true)
     LeaveRequestDTO.SimpleResponse toSimpleResponse(LeaveRequest entity);
 
     default String resolveLocationName(ClassSession session) {

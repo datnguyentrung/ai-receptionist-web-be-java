@@ -88,18 +88,30 @@ public interface RoleMapper {
                 .toList();
     }
 
-    @Mapping(target = "permissionId", source = "permissionId")
-    @Mapping(target = "code", source = "permissionCode")
-    @Mapping(target = "model", source = "permissionModel")
-    @Mapping(target = "action", source = "permissionAction")
-    @Mapping(target = "description", source = "permissionDescription")
-    PermissionDTO.Response toPermissionResponse(RoleRepository.RolePermissionRow row);
+    default PermissionDTO.Response toPermissionResponse(RoleRepository.RolePermissionRow row) {
+        if (row == null) {
+            return null;
+        }
+        return new PermissionDTO.Response(
+                row.getPermissionId(),
+                row.getPermissionCode(),
+                row.getPermissionModel(),
+                row.getPermissionAction(),
+                row.getPermissionDescription()
+        );
+    }
 
-    @Mapping(target = "permissionId", source = "permissionId")
-    @Mapping(target = "code", source = "permissionCode")
-    @Mapping(target = "model", source = "permissionModel")
-    @Mapping(target = "action", source = "permissionAction")
-    PermissionDTO.SimpleResponse toSimplePermissionResponse(RoleRepository.RolePermissionRow row);
+    default PermissionDTO.SimpleResponse toSimplePermissionResponse(RoleRepository.RolePermissionRow row) {
+        if (row == null) {
+            return null;
+        }
+        return new PermissionDTO.SimpleResponse(
+                row.getPermissionId(),
+                row.getPermissionCode(),
+                row.getPermissionModel(),
+                row.getPermissionAction()
+        );
+    }
 
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "code", ignore = true)

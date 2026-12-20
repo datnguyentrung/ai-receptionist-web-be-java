@@ -13,6 +13,7 @@ import com.dat.ai_receptionist_web.dto.Core.BranchDTO;
 import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.dto.Training.ClassSessionDTO;
 import com.dat.ai_receptionist_web.enums.Catalog.CourseStatus;
+import com.dat.ai_receptionist_web.enums.Security.PermissionDefinition;
 import com.dat.ai_receptionist_web.enums.Training.BookingStatus;
 import com.dat.ai_receptionist_web.enums.Training.SessionStatus;
 import com.dat.ai_receptionist_web.error.ApiException;
@@ -121,7 +122,14 @@ public class ClassSessionService {
         ClassSessionRepository.LearningProgressRow progress =
                 repository.findLearningProgressByCourseScheduleId(
                         session.getCourseSchedule().getCourseScheduleId());
-        return mapper.toResponse(session, toLearningProgress(progress));
+        ClassSessionDTO.Response base = mapper.toResponse(session, toLearningProgress(progress));
+        if (base == null) {
+            return null;
+        }
+        boolean operationalRecords = hasOperationalRecords(id);
+        boolean dependentData = operationalRecords || hasNonOperationalDependentData(id);
+        ClassSessionDTO.Capabilities capabilities = evaluateCapabilities(context, session, dependentData);
+        return base.withDetails(operationalRecords, dependentData, capabilities);
     }
 
     @Transactional(readOnly = true)
@@ -401,6 +409,15 @@ public class ClassSessionService {
         return hasAttendance || hasTimesheet;
     }
 
+    private boolean hasNonOperationalDependentData(UUID sessionId) {
+        return (bookingRepository != null && bookingRepository.existsByClassSession_ClassSessionId(sessionId))
+                || (leaveRequestRepository != null
+                && leaveRequestRepository.existsByClassSession_ClassSessionIdOrMakeupClassSession_ClassSessionId(
+                sessionId, sessionId))
+                || (trialRegistrationRepository != null
+                && trialRegistrationRepository.existsByClassSession_ClassSessionId(sessionId));
+    }
+
     @Transactional
     public void delete(UUID id) {
         AccessContext context = currentAccessContextResolver.current();
@@ -618,14 +635,242 @@ public class ClassSessionService {
                         fromDate,
                         toDate
                 );
+        Map<UUID, List<CourseStaffAssignment>> staffAssignmentsByCourse =
+                preloadStaffAssignmentsForCalendar(context, sessions, fromDate, toDate);
+        Map<UUID, List<StudentEnrollment>> enrollmentsByCourse =
+                preloadEnrollmentsForCalendar(context, sessions, fromDate, toDate);
         return sessions.stream()
                 .sorted(Comparator.comparing(ClassSession::getSessionDate)
                                 .thenComparing(ClassSession::getStartTime))
-                .map(session -> mapper.toCalendarResponse(
-                        session,
-                        primaryCoachBySessionKey.get(SessionPrimaryCoachKey.of(session))
-                ))
+                .map(session -> {
+                    ClassSessionDTO.CalendarResponse item = mapper.toCalendarResponse(
+                            session,
+                            primaryCoachBySessionKey.get(SessionPrimaryCoachKey.of(session))
+                    );
+                    if (item == null) {
+                        return null;
+                    }
+                    return item.withCapabilities(evaluateCalendarCapabilities(
+                            context, session, staffAssignmentsByCourse, enrollmentsByCourse));
+                })
                 .toList();
+    }
+
+    private ClassSessionDTO.Capabilities evaluateCapabilities(
+            AccessContext context,
+            ClassSession session,
+            boolean hasDependentData
+    ) {
+        UUID courseId = session.getCourse() != null ? session.getCourse().getCourseId() : null;
+        boolean canManage = accessPolicy.canManage(context, courseId, session.getSessionDate());
+        boolean canTakeAttendance = canTakeAttendance(context, session, canManage);
+        boolean mutable = isMutable(session);
+        boolean canEdit = canManage
+                && context.hasPermission(PermissionDefinition.CLASS_SESSION_UPDATE.getCode())
+                && mutable;
+        boolean canCancel = canEdit;
+        boolean canDelete = canManage
+                && context.hasPermission(PermissionDefinition.CLASS_SESSION_DELETE.getCode())
+                && !hasDependentData;
+        boolean canReopenAttendance = canManage
+                && context.hasPermission(PermissionDefinition.CLASS_SESSION_UPDATE.getCode())
+                && session.isAttendanceClosed();
+        boolean canRequestLeave = canRequestLeaveForDetail(context, session);
+        return new ClassSessionDTO.Capabilities(
+                canTakeAttendance,
+                canEdit,
+                canCancel,
+                canDelete,
+                canReopenAttendance,
+                canRequestLeave
+        );
+    }
+
+    private ClassSessionDTO.CalendarCapabilities evaluateCalendarCapabilities(
+            AccessContext context,
+            ClassSession session,
+            Map<UUID, List<CourseStaffAssignment>> staffAssignmentsByCourse,
+            Map<UUID, List<StudentEnrollment>> enrollmentsByCourse
+    ) {
+        UUID courseId = session.getCourse() != null ? session.getCourse().getCourseId() : null;
+        boolean canManage = context.hasUnrestrictedRole()
+                || hasSingleEffectiveAssignment(staffAssignmentsByCourse, courseId, session.getSessionDate());
+        boolean canTakeAttendance = canTakeAttendance(context, session, canManage);
+        boolean canRequestLeave = canRequestLeaveInMemory(context, session, enrollmentsByCourse);
+        boolean canNotify = canNotifyForSession(context, canManage);
+        return new ClassSessionDTO.CalendarCapabilities(
+                canTakeAttendance,
+                canRequestLeave,
+                canNotify
+        );
+    }
+
+    private boolean canTakeAttendance(AccessContext context, ClassSession session, boolean canManage) {
+        if (!canManage) {
+            return false;
+        }
+        boolean hasAttendancePerm = context.hasPermission(PermissionDefinition.SESSION_ATTENDANCE_CREATE.getCode())
+                || context.hasPermission(PermissionDefinition.SESSION_ATTENDANCE_UPDATE.getCode());
+        if (!hasAttendancePerm) {
+            return false;
+        }
+        boolean canBackfillClosed = context.hasPermission(PermissionDefinition.SESSION_ATTENDANCE_DELETE.getCode());
+        SessionStatus status = session.getStatus();
+        boolean statusAllows = status == SessionStatus.SCHEDULED
+                || status == SessionStatus.ACTIVE
+                || (canBackfillClosed && status == SessionStatus.COMPLETED);
+        if (!statusAllows) {
+            return false;
+        }
+        LocalDateTime reopenedUntil = session.getAttendanceReopenedUntil();
+        return canBackfillClosed
+                || !session.isAttendanceClosed()
+                || (reopenedUntil != null && reopenedUntil.isAfter(LocalDateTime.now()));
+    }
+
+    private boolean isMutable(ClassSession entity) {
+        if (entity.getStatus() != SessionStatus.SCHEDULED
+                && entity.getStatus() != SessionStatus.POSTPONED) {
+            return false;
+        }
+        LocalDate today = LocalDate.now();
+        if (entity.getSessionDate().isBefore(today)) {
+            return false;
+        }
+        return !entity.getSessionDate().equals(today)
+                || (entity.getEndTime() != null && entity.getEndTime().isAfter(LocalTime.now()));
+    }
+
+    private boolean canRequestLeaveForDetail(AccessContext context, ClassSession session) {
+        if (!context.hasPermission(PermissionDefinition.LEAVE_REQUEST_CREATE.getCode())
+                || session.getStatus() != SessionStatus.SCHEDULED
+                || session.getSessionDate() == null
+                || !LocalDate.now().isBefore(session.getSessionDate())) {
+            return false;
+        }
+        if (context.hasUnrestrictedRole()) {
+            return true;
+        }
+        if (context.activePersonId() == null || studentEnrollmentRepository == null || session.getCourse() == null) {
+            return false;
+        }
+        return !studentEnrollmentRepository.findActiveEnrollmentsForPersonCoursesBetween(
+                context.activePersonId(),
+                List.of(session.getCourse().getCourseId()),
+                session.getSessionDate(),
+                session.getSessionDate()
+        ).isEmpty();
+    }
+
+    private boolean canRequestLeaveInMemory(
+            AccessContext context,
+            ClassSession session,
+            Map<UUID, List<StudentEnrollment>> enrollmentsByCourse
+    ) {
+        if (!context.hasPermission(PermissionDefinition.LEAVE_REQUEST_CREATE.getCode())
+                || session.getStatus() != SessionStatus.SCHEDULED
+                || session.getSessionDate() == null
+                || !LocalDate.now().isBefore(session.getSessionDate())) {
+            return false;
+        }
+        if (context.hasUnrestrictedRole()) {
+            return true;
+        }
+        if (context.activePersonId() == null || session.getCourse() == null) {
+            return false;
+        }
+        List<StudentEnrollment> enrollments = enrollmentsByCourse.getOrDefault(session.getCourse().getCourseId(), List.of());
+        LocalDate date = session.getSessionDate();
+        return enrollments.stream().anyMatch(e ->
+                !e.getStartDate().isAfter(date) && !e.getEndDate().isBefore(date));
+    }
+
+    private boolean canNotifyForSession(AccessContext context, boolean canManage) {
+        if (context.hasUnrestrictedRole()
+                || context.hasPermission(PermissionDefinition.ANNOUNCEMENT_SEND_TENANT.getCode())
+                || context.hasPermission(PermissionDefinition.ANNOUNCEMENT_READ_ALL.getCode())) {
+            return true;
+        }
+        boolean hasAssignedAnnouncementPerm =
+                context.hasPermission(PermissionDefinition.ANNOUNCEMENT_SEND_ASSIGNED.getCode())
+                        || context.hasPermission(PermissionDefinition.ANNOUNCEMENT_READ_ASSIGNED.getCode());
+        return hasAssignedAnnouncementPerm && canManage;
+    }
+
+    private Map<UUID, List<CourseStaffAssignment>> preloadStaffAssignmentsForCalendar(
+            AccessContext context,
+            List<ClassSession> sessions,
+            LocalDate fromDate,
+            LocalDate toDate
+    ) {
+        if (sessions.isEmpty() || context.hasUnrestrictedRole() || context.activePersonId() == null) {
+            return Map.of();
+        }
+        boolean needsAssignmentCheck =
+                context.hasPermission(PermissionDefinition.SESSION_ATTENDANCE_CREATE.getCode())
+                        || context.hasPermission(PermissionDefinition.SESSION_ATTENDANCE_UPDATE.getCode())
+                        || context.hasPermission(PermissionDefinition.ANNOUNCEMENT_SEND_ASSIGNED.getCode())
+                        || context.hasPermission(PermissionDefinition.ANNOUNCEMENT_READ_ASSIGNED.getCode());
+        if (!needsAssignmentCheck) {
+            return Map.of();
+        }
+        Set<UUID> courseIds = sessions.stream()
+                .map(s -> s.getCourse() != null ? s.getCourse().getCourseId() : null)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (courseIds.isEmpty()) {
+            return Map.of();
+        }
+        return courseStaffAssignmentRepository.findEffectiveAssignmentsForStaffCoursesBetween(
+                        context.activePersonId(), courseIds, fromDate, toDate)
+                .stream()
+                .collect(Collectors.groupingBy(a -> a.getCourseSchedule().getCourse().getCourseId()));
+    }
+
+    private Map<UUID, List<StudentEnrollment>> preloadEnrollmentsForCalendar(
+            AccessContext context,
+            List<ClassSession> sessions,
+            LocalDate fromDate,
+            LocalDate toDate
+    ) {
+        if (sessions.isEmpty()
+                || context.hasUnrestrictedRole()
+                || context.activePersonId() == null
+                || studentEnrollmentRepository == null
+                || !context.hasPermission(PermissionDefinition.LEAVE_REQUEST_CREATE.getCode())) {
+            return Map.of();
+        }
+        Set<UUID> courseIds = sessions.stream()
+                .map(s -> s.getCourse() != null ? s.getCourse().getCourseId() : null)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (courseIds.isEmpty()) {
+            return Map.of();
+        }
+        return studentEnrollmentRepository.findActiveEnrollmentsForPersonCoursesBetween(
+                        context.activePersonId(), courseIds, fromDate, toDate)
+                .stream()
+                .flatMap(e -> e.getSchedules().stream()
+                        .map(link -> Map.entry(link.getCourseSchedule().getCourse().getCourseId(), e)))
+                .collect(Collectors.groupingBy(
+                        Map.Entry::getKey,
+                        Collectors.mapping(Map.Entry::getValue, Collectors.toList())
+                ));
+    }
+
+    private boolean hasSingleEffectiveAssignment(
+            Map<UUID, List<CourseStaffAssignment>> assignmentsByCourse,
+            UUID courseId,
+            LocalDate sessionDate
+    ) {
+        if (courseId == null || sessionDate == null) {
+            return false;
+        }
+        List<CourseStaffAssignment> matching = assignmentsByCourse.getOrDefault(courseId, List.of()).stream()
+                .filter(a -> !a.getStartDate().isAfter(sessionDate)
+                        && (a.getEndDate() == null || !a.getEndDate().isBefore(sessionDate)))
+                .toList();
+        return matching.size() == 1 && matching.getFirst().getAssignmentStatus().allowsPolicyAccess();
     }
 
     private ClassSessionDTO.LearningProgress toLearningProgress(

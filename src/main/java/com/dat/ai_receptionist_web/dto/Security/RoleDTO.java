@@ -1,8 +1,10 @@
 package com.dat.ai_receptionist_web.dto.Security;
 
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.List;
+import java.util.Set;
 
 public final class RoleDTO {
     private RoleDTO() {
@@ -15,8 +17,12 @@ public final class RoleDTO {
             String name,
             @NotNull
             String description,
-            long permissionVersion
+            long permissionVersion,
+            Set<@NotBlank String> permissionCodes
     ) {
+        public CreateRequest(String code, String name, String description, long permissionVersion) {
+            this(code, name, description, permissionVersion, null);
+        }
     }
 
     public record UpdateRequest(

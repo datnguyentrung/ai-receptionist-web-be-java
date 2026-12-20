@@ -14,29 +14,78 @@ import com.dat.ai_receptionist_web.repository.Security.PermissionRepository;
 import com.dat.ai_receptionist_web.repository.Security.RolePermissionRepository;
 import com.dat.ai_receptionist_web.repository.Security.RoleRepository;
 import com.dat.ai_receptionist_web.repository.Security.UserRepository;
-import lombok.RequiredArgsConstructor;
+import com.dat.ai_receptionist_web.util.SecurityUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
-@RequiredArgsConstructor
 public class RolePermissionService {
     private final RoleRepository roleRepository;
     private final PermissionRepository permissionRepository;
     private final RolePermissionRepository rolePermissionRepository;
     private final RolePermissionMapper rolePermissionMapper;
     private final PlatformOwnerService platformOwnerService;
+    private final PermissionCatalog permissionCatalog;
+    private final PermissionDependencyResolver dependencyResolver;
+    private final PermissionAssignmentPolicy assignmentPolicy;
 
     @Autowired(required = false)
     private UserRepository userRepository;
     @Autowired(required = false)
     private AuthAccessStateCacheService authAccessStateCacheService;
+
+    public RolePermissionService(
+            RoleRepository roleRepository,
+            PermissionRepository permissionRepository,
+            RolePermissionRepository rolePermissionRepository,
+            RolePermissionMapper rolePermissionMapper,
+            PlatformOwnerService platformOwnerService
+    ) {
+        this(
+                roleRepository,
+                permissionRepository,
+                rolePermissionRepository,
+                rolePermissionMapper,
+                platformOwnerService,
+                new PermissionCatalog(),
+                null,
+                null
+        );
+    }
+
+    @Autowired
+    public RolePermissionService(
+            RoleRepository roleRepository,
+            PermissionRepository permissionRepository,
+            RolePermissionRepository rolePermissionRepository,
+            RolePermissionMapper rolePermissionMapper,
+            PlatformOwnerService platformOwnerService,
+            PermissionCatalog permissionCatalog,
+            PermissionDependencyResolver dependencyResolver,
+            PermissionAssignmentPolicy assignmentPolicy
+    ) {
+        this.roleRepository = roleRepository;
+        this.permissionRepository = permissionRepository;
+        this.rolePermissionRepository = rolePermissionRepository;
+        this.rolePermissionMapper = rolePermissionMapper;
+        this.platformOwnerService = platformOwnerService;
+        this.permissionCatalog = permissionCatalog != null ? permissionCatalog : new PermissionCatalog();
+        this.dependencyResolver = dependencyResolver != null
+                ? dependencyResolver
+                : new PermissionDependencyResolver(this.permissionCatalog);
+        this.assignmentPolicy = assignmentPolicy != null
+                ? assignmentPolicy
+                : new PermissionAssignmentPolicy(this.permissionCatalog, platformOwnerService);
+    }
 
     @Transactional(readOnly = true)
     public PageResponse<RolePermissionDTO.SimpleResponse> list(Pageable pageable) {
@@ -60,46 +109,142 @@ public class RolePermissionService {
     @Transactional
     @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public RolePermissionDTO.ItemResponse create(RolePermissionDTO.CreateRequest request) {
-        rejectSystemAdminPermissionMutation(request.roleCode());
+        assignmentPolicy.assertCanMutateRole(request.roleCode());
         UUID tenantId = TenantContext.requireTenantId();
-        Role role = roleRepository.findByTenantIdAndCode(tenantId, request.roleCode())
+        String normalizedRoleCode = normalizeRoleCode(request.roleCode());
+        Role role = roleRepository.findByTenantIdAndCode(tenantId, normalizedRoleCode)
                 .orElseThrow(() -> new ApiException(SecurityErrorCode.ROLE_NOT_FOUND));
         Permission permission = permissionRepository.findById(request.permissionId())
                 .orElseThrow(() -> new ApiException(SecurityErrorCode.PERMISSION_NOT_FOUND));
-        if (PermissionDefinition.TENANT_ADMIN_CODES.contains(permission.getCode())) {
-            throw new ApiException(SecurityErrorCode.ACCESS_DENIED, "Tenant admin permissions are reserved for SYSTEM_ADMIN");
+
+        SortedSet<String> expanded = dependencyResolver.expandRequiredPermissions(List.of(permission.getCode()));
+        assignmentPolicy.validateAssignableForRole(normalizedRoleCode, expanded);
+
+        SortedSet<String> current = rolePermissionRepository.findPermissionCodes(tenantId, normalizedRoleCode);
+        Set<String> toAdd = new TreeSet<>(expanded);
+        toAdd.removeAll(current);
+
+        RolePermission targetEntity = null;
+        if (!toAdd.isEmpty()) {
+            Role lockedRole = roleRepository.findByTenantIdAndCodeForUpdate(tenantId, normalizedRoleCode)
+                    .orElse(role);
+            SortedSet<String> currentAfterLock = rolePermissionRepository.findPermissionCodes(tenantId, normalizedRoleCode);
+            Set<String> toAddAfterLock = new TreeSet<>(expanded);
+            toAddAfterLock.removeAll(currentAfterLock);
+
+            if (!toAddAfterLock.isEmpty()) {
+                if (toAddAfterLock.size() == 1 && toAddAfterLock.contains(permission.getCode())) {
+                    targetEntity = rolePermissionRepository.save(new RolePermission(
+                            new RolePermission.Key(tenantId, normalizedRoleCode, permission.getPermissionId()),
+                            lockedRole,
+                            permission));
+                } else {
+                    List<Permission> permsToSave = permissionRepository.findAllByCodeIn(toAddAfterLock);
+                    if (permsToSave.size() != toAddAfterLock.size()) {
+                        throw new ApiException(SecurityErrorCode.PERMISSIONS_NOT_FOUND);
+                    }
+                    List<RolePermission> rolePermissions = permsToSave.stream()
+                            .map(p -> new RolePermission(
+                                    new RolePermission.Key(tenantId, normalizedRoleCode, p.getPermissionId()),
+                                    lockedRole,
+                                    p))
+                            .toList();
+                    List<RolePermission> savedList = rolePermissionRepository.saveAll(rolePermissions);
+                    targetEntity = savedList.stream()
+                            .filter(rp -> Objects.equals(rp.getPermission().getPermissionId(), permission.getPermissionId()))
+                            .findFirst()
+                            .orElse(null);
+                }
+                roleRepository.incrementPermissionVersion(tenantId, normalizedRoleCode);
+                evictRoleUsersAfterCommit(tenantId, normalizedRoleCode);
+                auditChange(tenantId, normalizedRoleCode, toAddAfterLock, Set.of(), lockedRole.getPermissionVersion() + 1);
+            }
         }
-        RolePermission entity = new RolePermission(
-                new RolePermission.Key(tenantId, role.getCode(), permission.getPermissionId()), role, permission);
-        RolePermission saved = rolePermissionRepository.save(entity);
-        roleRepository.incrementPermissionVersion(tenantId, role.getCode());
-        evictRoleUsersAfterCommit(tenantId, role.getCode());
-        return rolePermissionMapper.toResponse(saved);
+        if (targetEntity == null) {
+            targetEntity = rolePermissionRepository
+                    .findById(new RolePermission.Key(tenantId, normalizedRoleCode, permission.getPermissionId()))
+                    .orElse(new RolePermission(
+                            new RolePermission.Key(tenantId, normalizedRoleCode, permission.getPermissionId()),
+                            role,
+                            permission));
+        }
+        return rolePermissionMapper.toResponse(targetEntity);
     }
 
     @Transactional
     @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public void delete(String roleCode, Integer permissionId) {
-        rejectSystemAdminPermissionMutation(roleCode);
+        assignmentPolicy.assertCanMutateRole(roleCode);
         UUID tenantId = TenantContext.requireTenantId();
-        rolePermissionRepository.delete(find(roleCode, permissionId));
-        roleRepository.incrementPermissionVersion(tenantId, roleCode);
-        evictRoleUsersAfterCommit(tenantId, roleCode);
+        String normalizedRoleCode = normalizeRoleCode(roleCode);
+        RolePermission existing = find(normalizedRoleCode, permissionId);
+        String targetCode = existing.getPermission().getCode();
+
+        SortedSet<String> current = rolePermissionRepository.findPermissionCodes(tenantId, normalizedRoleCode);
+        SortedSet<String> dependents = dependencyResolver.findDependentPermissions(targetCode, current);
+        if (!dependents.isEmpty()) {
+            throw new ApiException(
+                    SecurityErrorCode.PERMISSION_HAS_DEPENDENTS,
+                    "Cannot remove " + targetCode + " while dependent permissions are assigned: "
+                            + String.join(", ", dependents));
+        }
+
+        rolePermissionRepository.delete(existing);
+        roleRepository.incrementPermissionVersion(tenantId, normalizedRoleCode);
+        evictRoleUsersAfterCommit(tenantId, normalizedRoleCode);
+        auditChange(tenantId, normalizedRoleCode, Set.of(), Set.of(targetCode), -1L);
     }
 
     @Transactional
     @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public RolePermissionDTO.Response replace(String roleCode, Set<String> requestedCodes) {
-        rejectSystemAdminPermissionMutation(roleCode);
-        boolean isSystemAdminRole = roleCode != null
-                && PlatformOwnerService.SYSTEM_ADMIN_ROLE_CODE.equalsIgnoreCase(roleCode.trim());
-        if (!isSystemAdminRole && requestedCodes != null && requestedCodes.stream()
-                .filter(Objects::nonNull)
-                .map(c -> c.trim().toUpperCase(Locale.ROOT))
-                .anyMatch(PermissionDefinition.TENANT_ADMIN_CODES::contains)) {
-            throw new ApiException(SecurityErrorCode.ACCESS_DENIED, "Tenant admin permissions are reserved for SYSTEM_ADMIN");
+        return replace(roleCode, requestedCodes, null);
+    }
+
+    @Transactional
+    @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
+    public RolePermissionDTO.Response replace(
+            String roleCode,
+            Set<String> requestedCodes,
+            Long expectedPermissionVersion
+    ) {
+        assignmentPolicy.assertCanMutateRole(roleCode);
+        SortedSet<String> desiredManageable = normalizeAndValidate(requestedCodes);
+
+        UUID tenantId = TenantContext.requireTenantId();
+        String normalizedRoleCode = normalizeRoleCode(roleCode);
+        Role existingRole = roleRepository.findByTenantIdAndCode(tenantId, normalizedRoleCode)
+                .orElseThrow(() -> new ApiException(
+                        SecurityErrorCode.ROLE_NOT_FOUND,
+                        "Role not found: " + normalizedRoleCode));
+
+        if (expectedPermissionVersion != null && existingRole.getPermissionVersion() != expectedPermissionVersion) {
+            throw new ApiException(
+                    SecurityErrorCode.PERMISSION_VERSION_CONFLICT,
+                    "Expected permissionVersion " + expectedPermissionVersion
+                            + " but was " + existingRole.getPermissionVersion());
         }
-        SyncResult result = replaceInternal(roleCode, requestedCodes);
+
+        SortedSet<String> current = rolePermissionRepository.findPermissionCodes(tenantId, normalizedRoleCode);
+        SortedSet<String> preservedUnmanageable = partitionPreservedUnmanageable(current, normalizedRoleCode);
+        desiredManageable.removeAll(preservedUnmanageable);
+
+        assignmentPolicy.validateAssignableForRole(normalizedRoleCode, desiredManageable);
+
+        PermissionDependencyResolver.ValidationResult validation =
+                dependencyResolver.validatePermissionSet(desiredManageable);
+        if (!validation.valid()) {
+            throw new ApiException(SecurityErrorCode.PERMISSION_DEPENDENCY_MISSING, validation.formatDetail());
+        }
+
+        SyncResult result = replaceManageableInternal(
+                normalizedRoleCode,
+                existingRole,
+                current,
+                preservedUnmanageable,
+                desiredManageable,
+                expectedPermissionVersion
+        );
         return rolePermissionMapper.toResponse(
                 result.roleCode(),
                 result.permissionVersion(),
@@ -107,10 +252,77 @@ public class RolePermissionService {
         );
     }
 
-    private void rejectSystemAdminPermissionMutation(String roleCode) {
-        if (roleCode != null && "SUPER_ADMIN".equalsIgnoreCase(roleCode.trim())) {
-            throw new ApiException(SecurityErrorCode.ACCESS_DENIED, "SUPER_ADMIN permissions are system-managed");
+    private SyncResult replaceManageableInternal(
+            String normalizedRoleCode,
+            Role existingRole,
+            SortedSet<String> current,
+            SortedSet<String> preservedUnmanageable,
+            SortedSet<String> desiredManageable,
+            Long expectedPermissionVersion
+    ) {
+        UUID tenantId = TenantContext.requireTenantId();
+        SortedSet<String> desiredCombined = new TreeSet<>(desiredManageable);
+        desiredCombined.addAll(preservedUnmanageable);
+
+        Diff diff = diff(desiredCombined, current);
+        if (!diff.changed()) {
+            return new SyncResult(
+                    normalizedRoleCode,
+                    existingRole.getPermissionVersion(),
+                    Collections.unmodifiableSortedSet(desiredCombined),
+                    0,
+                    0
+            );
         }
+
+        Role lockedRole = roleRepository.findByTenantIdAndCodeForUpdate(tenantId, normalizedRoleCode)
+                .orElseThrow(() -> new ApiException(
+                        SecurityErrorCode.ROLE_NOT_FOUND,
+                        "Role not found: " + normalizedRoleCode));
+        if (expectedPermissionVersion != null && lockedRole.getPermissionVersion() != expectedPermissionVersion) {
+            throw new ApiException(
+                    SecurityErrorCode.PERMISSION_VERSION_CONFLICT,
+                    "Expected permissionVersion " + expectedPermissionVersion
+                            + " but was " + lockedRole.getPermissionVersion());
+        }
+
+        SortedSet<String> currentAfterLock = rolePermissionRepository.findPermissionCodes(tenantId, normalizedRoleCode);
+        SortedSet<String> preservedAfterLock = partitionPreservedUnmanageable(currentAfterLock, normalizedRoleCode);
+        SortedSet<String> desiredAfterLock = new TreeSet<>(desiredManageable);
+        desiredAfterLock.addAll(preservedAfterLock);
+        Diff diffAfterLock = diff(desiredAfterLock, currentAfterLock);
+
+        applyDiff(tenantId, normalizedRoleCode, lockedRole, diffAfterLock);
+
+        long permissionVersion = lockedRole.getPermissionVersion();
+        if (diffAfterLock.changed()) {
+            roleRepository.incrementPermissionVersion(tenantId, normalizedRoleCode);
+            permissionVersion++;
+            lockedRole.setPermissionVersion(permissionVersion);
+            evictRoleUsersAfterCommit(tenantId, normalizedRoleCode);
+            auditChange(tenantId, normalizedRoleCode, diffAfterLock.toAdd(), diffAfterLock.toRemove(), permissionVersion);
+        }
+
+        return new SyncResult(
+                normalizedRoleCode,
+                permissionVersion,
+                Collections.unmodifiableSortedSet(desiredAfterLock),
+                diffAfterLock.toAdd().size(),
+                diffAfterLock.toRemove().size()
+        );
+    }
+
+    private SortedSet<String> partitionPreservedUnmanageable(SortedSet<String> current, String roleCode) {
+        SortedSet<String> preserved = new TreeSet<>();
+        for (String code : current) {
+            boolean manageable = permissionCatalog.findPermission(code)
+                    .map(meta -> assignmentPolicy.isManageableInTenantUi(meta, roleCode))
+                    .orElse(false);
+            if (!manageable) {
+                preserved.add(code);
+            }
+        }
+        return preserved;
     }
 
     @Transactional
@@ -166,7 +378,7 @@ public class RolePermissionService {
     @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public BulkSyncResult replaceAll(Map<String, Set<String>> requestedCodesByRole) {
         if (requestedCodesByRole != null) {
-            requestedCodesByRole.keySet().forEach(this::rejectSystemAdminPermissionMutation);
+            requestedCodesByRole.keySet().forEach(assignmentPolicy::assertCanMutateRole);
             boolean hasTenantPerm = requestedCodesByRole.values().stream()
                     .filter(Objects::nonNull)
                     .flatMap(Set::stream)
@@ -254,6 +466,18 @@ public class RolePermissionService {
         }
         SyncResult result = replaceInternal(roleCode, permissionCodes);
         return new BulkSyncResult(result.addedCount(), result.removedCount());
+    }
+
+    private void auditChange(
+            UUID tenantId,
+            String roleCode,
+            Set<String> added,
+            Set<String> removed,
+            long permissionVersion
+    ) {
+        UUID actorUserId = SecurityUtil.getCurrentUserId().orElse(null);
+        log.info("AUDIT_RBAC event=ROLE_PERMISSION_CHANGED actorUserId={} tenantId={} roleCode={} permissionVersion={} added={} removed={} timestamp={}",
+                actorUserId, tenantId, roleCode, permissionVersion, added, removed, Instant.now());
     }
 
     private void evictRoleUsersAfterCommit(UUID tenantId, String roleCode) {

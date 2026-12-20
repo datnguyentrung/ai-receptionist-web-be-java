@@ -90,6 +90,11 @@ public class CoachTimesheetService {
     @Transactional
     public CoachTimesheetDTO.Response checkIn(CoachTimesheetDTO.CheckInRequest request) {
         AccessContext context = currentAccessContextResolver.current();
+        ClassSession session = classSessionRepository.findById(request.classSessionId())
+                .orElseThrow(() -> new ApiException(TrainingErrorCode.CLASS_SESSION_NOT_FOUND));
+        CourseStaffAssignment assignment = courseStaffAssignmentRepository.findById(request.courseStaffAssignmentId())
+                .orElseThrow(() -> new ApiException(TrainingErrorCode.COURSE_STAFF_ASSIGNMENT_NOT_FOUND));
+        accessPolicy.requireCanCreate(context, session, assignment);
         CoachTimesheet entity = checkInResolvedCoach(request.classSessionId(), request.courseStaffAssignmentId(), LocalDateTime.now());
         return mapper.toResponse(entity, allowedActions(entity, context));
     }

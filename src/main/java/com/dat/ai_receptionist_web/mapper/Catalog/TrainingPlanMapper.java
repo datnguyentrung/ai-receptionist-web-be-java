@@ -7,6 +7,8 @@ import org.mapstruct.*;
 @Mapper(componentModel = "spring", uses = CourseMapper.class)
 public interface TrainingPlanMapper {
     TrainingPlanDTO.BriefResponse toBriefResponse(TrainingPlan entity);
+    @Mapping(target = "configurationLocked", ignore = true)
+    @Mapping(target = "capabilities", ignore = true)
     TrainingPlanDTO.SimpleResponse toSimpleResponse(TrainingPlan entity);
     @Mapping(target = "addons", ignore = true)
     TrainingPlanDTO.Response toResponse(TrainingPlan entity);

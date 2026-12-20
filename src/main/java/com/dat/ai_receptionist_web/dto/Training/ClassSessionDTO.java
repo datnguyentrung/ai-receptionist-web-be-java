@@ -98,6 +98,23 @@ public final class ClassSessionDTO {
     ) {
     }
 
+    public record Capabilities(
+            boolean canTakeAttendance,
+            boolean canEdit,
+            boolean canCancel,
+            boolean canDelete,
+            boolean canReopenAttendance,
+            boolean canRequestLeave
+    ) {
+    }
+
+    public record CalendarCapabilities(
+            boolean canTakeAttendance,
+            boolean canRequestLeave,
+            boolean canNotify
+    ) {
+    }
+
     public record Response(
             UUID classSessionId,
             CourseDTO.Response course,
@@ -110,8 +127,67 @@ public final class ClassSessionDTO {
             LocalTime endTime,
             String note,
             LearningProgress learningProgress,
-            PersonDTO.SimpleResponse primaryCoach
+            PersonDTO.SimpleResponse primaryCoach,
+            boolean hasOperationalRecords,
+            boolean hasDependentData,
+            Capabilities capabilities
     ) {
+        public Response(
+                UUID classSessionId,
+                CourseDTO.Response course,
+                ScheduleLevel scheduleLevel,
+                LocalDate sessionDate,
+                SessionStatus status,
+                boolean attendanceClosed,
+                LocalDateTime attendanceReopenedUntil,
+                LocalTime startTime,
+                LocalTime endTime,
+                String note,
+                LearningProgress learningProgress,
+                PersonDTO.SimpleResponse primaryCoach
+        ) {
+            this(
+                    classSessionId,
+                    course,
+                    scheduleLevel,
+                    sessionDate,
+                    status,
+                    attendanceClosed,
+                    attendanceReopenedUntil,
+                    startTime,
+                    endTime,
+                    note,
+                    learningProgress,
+                    primaryCoach,
+                    false,
+                    false,
+                    null
+            );
+        }
+
+        public Response withDetails(
+                boolean hasOperationalRecords,
+                boolean hasDependentData,
+                Capabilities capabilities
+        ) {
+            return new Response(
+                    classSessionId,
+                    course,
+                    scheduleLevel,
+                    sessionDate,
+                    status,
+                    attendanceClosed,
+                    attendanceReopenedUntil,
+                    startTime,
+                    endTime,
+                    note,
+                    learningProgress,
+                    primaryCoach,
+                    hasOperationalRecords,
+                    hasDependentData,
+                    capabilities
+            );
+        }
     }
 
     public record LearningProgress(
@@ -147,8 +223,48 @@ public final class ClassSessionDTO {
             LocalTime endTime,
             SessionStatus status,
             boolean attendanceClosed,
-            PersonDTO.SimpleResponse primaryCoach
+            PersonDTO.SimpleResponse primaryCoach,
+            CalendarCapabilities capabilities
     ) {
+        public CalendarResponse(
+                UUID classSessionId,
+                UUID courseId,
+                String courseName,
+                LocalDate sessionDate,
+                LocalTime startTime,
+                LocalTime endTime,
+                SessionStatus status,
+                boolean attendanceClosed,
+                PersonDTO.SimpleResponse primaryCoach
+        ) {
+            this(
+                    classSessionId,
+                    courseId,
+                    courseName,
+                    sessionDate,
+                    startTime,
+                    endTime,
+                    status,
+                    attendanceClosed,
+                    primaryCoach,
+                    null
+            );
+        }
+
+        public CalendarResponse withCapabilities(CalendarCapabilities capabilities) {
+            return new CalendarResponse(
+                    classSessionId,
+                    courseId,
+                    courseName,
+                    sessionDate,
+                    startTime,
+                    endTime,
+                    status,
+                    attendanceClosed,
+                    primaryCoach,
+                    capabilities
+            );
+        }
     }
 
     public record EvaluationResponse(

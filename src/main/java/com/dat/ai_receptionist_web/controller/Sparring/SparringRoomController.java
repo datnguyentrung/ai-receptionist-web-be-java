@@ -1,5 +1,6 @@
 package com.dat.ai_receptionist_web.controller.Sparring;
 
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.dto.Sparring.SparringRoomResponse;
 import com.dat.ai_receptionist_web.dto.Sparring.SparringSocketTicketResponse;
 import com.dat.ai_receptionist_web.enums.Security.PermissionDefinition;
@@ -24,19 +25,19 @@ public class SparringRoomController {
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).SPARRING_OPERATE.getCode())")
     // Tạo một phòng đấu mới và trả về mã phòng cùng snapshot ban đầu.
     public SparringRoomResponse create() {
-        return rooms.create();
+        return rooms.create(TenantContext.requireTenantId());
     }
 
     @GetMapping("/{roomCode}")
     // Kiểm tra mã phòng và lấy trạng thái hiện tại của phòng.
     public SparringRoomResponse get(@PathVariable String roomCode) {
-        return rooms.get(roomCode);
+        return rooms.get(roomCode, TenantContext.requireTenantId());
     }
 
     @PostMapping("/{roomCode}/socket-ticket")
     // Phát hành ticket ngắn hạn để client được phép mở kết nối WebSocket vào phòng.
     public SparringSocketTicketResponse socketTicket(@PathVariable String roomCode) {
-        rooms.get(roomCode);
+        rooms.get(roomCode, TenantContext.requireTenantId());
         UUID userId = SecurityUtil.getCurrentUserId().orElseThrow();
         boolean operator = SecurityUtil.getJwt()
                 .map(jwt -> jwt.getClaimAsStringList("permissions"))

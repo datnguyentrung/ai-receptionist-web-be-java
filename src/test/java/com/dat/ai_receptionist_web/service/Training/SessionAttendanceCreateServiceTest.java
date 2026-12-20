@@ -54,6 +54,8 @@ class SessionAttendanceCreateServiceTest {
     private final CurrentAccessContextResolver currentAccessContextResolver =
             mock(CurrentAccessContextResolver.class);
     private final SessionAttendanceAccessPolicy accessPolicy = mock(SessionAttendanceAccessPolicy.class);
+    private final com.dat.ai_receptionist_web.service.Training.access.ClassSessionAccessPolicy classSessionAccessPolicy =
+            mock(com.dat.ai_receptionist_web.service.Training.access.ClassSessionAccessPolicy.class);
     private final SessionAttendanceService service = new SessionAttendanceService(
             repository,
             mapper,
@@ -64,6 +66,7 @@ class SessionAttendanceCreateServiceTest {
             personCodePolicy,
             currentAccessContextResolver,
             accessPolicy,
+            classSessionAccessPolicy,
             mock(AttendanceCommandService.class),
             new ObjectMapper(),
             mock(NotificationEngine.class)

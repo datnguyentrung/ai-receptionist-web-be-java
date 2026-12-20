@@ -6,14 +6,19 @@ import com.dat.ai_receptionist_web.dto.Catalog.CourseScheduleDTO;
 import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.enums.Catalog.CourseStatus;
 import com.dat.ai_receptionist_web.enums.Core.ScheduleLevel;
+import com.dat.ai_receptionist_web.enums.Security.PermissionDefinition;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.CatalogErrorCode;
 import com.dat.ai_receptionist_web.mapper.Catalog.CourseMapper;
 import com.dat.ai_receptionist_web.repository.Catalog.CourseRepository;
 import com.dat.ai_receptionist_web.repository.Training.ClassSessionRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentRepository;
+import com.dat.ai_receptionist_web.service.Security.access.AccessContext;
+import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
 import com.dat.ai_receptionist_web.service.Training.scheduling.CourseSessionPlanningService;
+import com.dat.ai_receptionist_web.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -36,6 +41,8 @@ public class CourseService {
     private final CourseSessionPlanningService planningService;
     private final StudentEnrollmentRepository studentEnrollmentRepository;
     private final ClassSessionRepository classSessionRepository;
+    @Autowired(required = false)
+    private CurrentAccessContextResolver accessContextResolver;
 
     @Transactional(readOnly = true)
     public PageResponse<CourseDTO.SimpleResponse> list(Pageable pageable) {
@@ -113,9 +120,25 @@ public class CourseService {
         int currentStudentCount = Math.toIntExact(studentEnrollmentRepository.countCurrentStudentsByCourseId(
                 course.getCourseId(),
                 currentDate));
-        return mapper.withSchedules(mapper.toResponse(
-                        course,
-                        currentStudentCount), courseScheduleService.findResponsesByCourseId(course.getCourseId()));
+        CourseDTO.Response base = mapper.withSchedules(
+                mapper.toResponse(course, currentStudentCount),
+                courseScheduleService.findResponsesByCourseId(course.getCourseId()));
+        if (base == null || accessContextResolver == null || SecurityUtil.getJwt().isEmpty()) {
+            return base;
+        }
+        AccessContext context = accessContextResolver.current();
+        boolean hasTrainingPlans = trainingPlans.existsByCourse_CourseId(course.getCourseId());
+        CourseDTO.Capabilities capabilities = new CourseDTO.Capabilities(
+                context.hasPermission(PermissionDefinition.COURSE_UPDATE.getCode()),
+                context.hasPermission(PermissionDefinition.COURSE_DELETE.getCode()) && !hasTrainingPlans,
+                context.hasPermission(PermissionDefinition.COURSE_UPDATE.getCode()),
+                context.hasPermission(PermissionDefinition.CLASS_SESSION_CREATE.getCode())
+                        && course.getStatus() == CourseStatus.ACTIVE,
+                context.hasPermission(PermissionDefinition.COURSE_STAFF_ASSIGNMENT_CREATE.getCode())
+                        || context.hasPermission(PermissionDefinition.COURSE_STAFF_ASSIGNMENT_UPDATE.getCode())
+                        || context.hasPermission(PermissionDefinition.COURSE_STAFF_ASSIGNMENT_DELETE.getCode())
+        );
+        return base.withCapabilities(hasTrainingPlans, capabilities);
     }
 
     private Map<UUID, Integer> getCurrentStudentCountByCourseIds(List<UUID> courseIds,

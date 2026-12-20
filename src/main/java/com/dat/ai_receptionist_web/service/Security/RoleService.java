@@ -4,6 +4,7 @@ import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Security.Role;
 import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.dto.Security.RoleDTO;
+import com.dat.ai_receptionist_web.enums.Security.SystemRoleDefinition;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.SecurityErrorCode;
 import com.dat.ai_receptionist_web.mapper.Security.RoleMapper;
@@ -63,24 +64,35 @@ public class RoleService {
     @Transactional
     @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public RoleDTO.Response create(RoleDTO.CreateRequest request) {
-        rejectSystemAdminMutation(request.code());
+        String normalizedCode = normalizeRoleCode(request.code());
+        rejectProtectedRoleMutation(normalizedCode);
         UUID tenantId = TenantContext.requireTenantId();
-        if (roleRepository.existsByTenantIdAndCode(tenantId, request.code())) {
-            throw new ApiException(SecurityErrorCode.ROLE_ALREADY_EXISTS, "Role already exists: " + request.code());
+        if (roleRepository.existsByTenantIdAndCode(tenantId, normalizedCode)) {
+            throw new ApiException(SecurityErrorCode.ROLE_ALREADY_EXISTS, "Role already exists: " + normalizedCode);
         }
         Role role = new Role();
         role.setTenantId(tenantId);
-        role.setCode(request.code());
+        role.setCode(normalizedCode);
         role.setName(request.name());
         role.setDescription(request.description());
         role.setPermissionVersion(0L);
-        return roleMapper.toResponse(roleRepository.save(role), List.of());
+        Role saved = roleRepository.save(role);
+
+        if (request.permissionCodes() != null && !request.permissionCodes().isEmpty()) {
+            rolePermissionService.replace(saved.getCode(), request.permissionCodes());
+            Role refreshed = roleRepository.findByTenantIdAndCode(tenantId, saved.getCode()).orElse(saved);
+            return roleMapper.toResponse(
+                    refreshed,
+                    permissionRowsByRoleCode(tenantId, Set.of(refreshed.getCode())).getOrDefault(refreshed.getCode(), List.of())
+            );
+        }
+        return roleMapper.toResponse(saved, List.of());
     }
 
     @Transactional
     @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public RoleDTO.Response update(String id, RoleDTO.UpdateRequest request) {
-        rejectSystemAdminMutation(id);
+        rejectProtectedRoleMutation(id);
         UUID tenantId = TenantContext.requireTenantId();
         Role role = getRole(tenantId, id);
         roleMapper.updateEntity(request, role);
@@ -94,14 +106,26 @@ public class RoleService {
     @Transactional
     @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public void delete(String id) {
-        rejectSystemAdminMutation(id);
+        rejectProtectedRoleMutation(id);
         roleRepository.delete(getRole(id));
     }
 
-    private void rejectSystemAdminMutation(String code) {
-        if (code != null && PlatformOwnerService.SYSTEM_ADMIN_ROLE_CODE.equalsIgnoreCase(code.trim())) {
-            throw new ApiException(SecurityErrorCode.ACCESS_DENIED, "SYSTEM_ADMIN role is system-managed");
+    private void rejectProtectedRoleMutation(String code) {
+        if (code == null) {
+            return;
         }
+        String trimmed = code.trim();
+        if (PlatformOwnerService.SYSTEM_ADMIN_ROLE_CODE.equalsIgnoreCase(trimmed)
+                || SystemRoleDefinition.SUPER_ADMIN.getCode().equalsIgnoreCase(trimmed)) {
+            throw new ApiException(SecurityErrorCode.ACCESS_DENIED, trimmed + " role is system-managed");
+        }
+    }
+
+    private String normalizeRoleCode(String code) {
+        if (code == null || code.isBlank()) {
+            throw new ApiException(SecurityErrorCode.ROLE_CODE_REQUIRED);
+        }
+        return code.trim().toUpperCase(Locale.ROOT);
     }
 
     public Role getRole(String code) {
@@ -117,40 +141,6 @@ public class RoleService {
 
     public boolean exists(String code) {
         return roleRepository.existsByTenantIdAndCode(TenantContext.requireTenantId(), code);
-    }
-
-    @Transactional
-    @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
-    public Role createRole(RoleDTO.CreateRequest request) {
-        UUID tenantId = TenantContext.requireTenantId();
-        String code = request.code();
-        if (roleRepository.existsByTenantIdAndCode(tenantId, code)) {
-            throw new ApiException(
-                    SecurityErrorCode.ROLE_ALREADY_EXISTS,
-                    "Role already exists: " + code);
-        }
-        Role entity = roleMapper.toEntity(request);
-        entity.setTenantId(tenantId);
-        Role role = roleRepository.save(entity);
-        if (request.description() != null && !request.description().isBlank()) {
-            rolePermissionService.replace(role.getCode(), Set.of(request.description()));
-        }
-        return roleRepository.save(role);
-    }
-
-    @Transactional
-    @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
-    public Role updateRole(String code, RoleDTO.UpdateRequest request) {
-        Role role = getRole(code);
-        roleMapper.updateEntity(request, role);
-        return roleRepository.save(role);
-    }
-
-    @Transactional
-    @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
-    public void deleteRole(String code) {
-        Role role = getRole(code);
-        roleRepository.delete(role);
     }
 
     private Set<String> roleCodes(List<Role> roles) {

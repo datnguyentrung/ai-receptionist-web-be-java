@@ -10,6 +10,7 @@ import com.dat.ai_receptionist_web.dto.Core.PersonListFilter;
 import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.enums.Core.PersonStatus;
 import com.dat.ai_receptionist_web.enums.Finance.WalletStatus;
+import com.dat.ai_receptionist_web.enums.Security.PermissionDefinition;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.ErrorCode;
 import com.dat.ai_receptionist_web.error.code.CoreErrorCode;
@@ -18,11 +19,16 @@ import com.dat.ai_receptionist_web.mapper.Core.PersonMapper;
 import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
 import com.dat.ai_receptionist_web.repository.Core.PositionRepository;
 import com.dat.ai_receptionist_web.repository.Finance.WalletRepository;
+import com.dat.ai_receptionist_web.service.Finance.WalletAccessPolicy;
+import com.dat.ai_receptionist_web.service.Security.access.AccessContext;
+import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
 import com.dat.ai_receptionist_web.specification.PersonSpecification;
 import com.dat.ai_receptionist_web.util.AccountUtil;
+import com.dat.ai_receptionist_web.util.SecurityUtil;
 import com.dat.ai_receptionist_web.util.converter.NameConverter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
@@ -50,6 +56,10 @@ public class PersonService {
     private final SupabaseStorageService supabaseStorageService;
     private final PersonAvatarUrlCacheService avatarUrlCacheService;
     private final PersonFaceImageUrlResolver faceImageUrlResolver;
+    @Autowired(required = false)
+    private CurrentAccessContextResolver accessContextResolver;
+    @Autowired(required = false)
+    private WalletAccessPolicy walletAccessPolicy;
 
     @Value("${face.match-threshold:${FACE_MATCH_THRESHOLD:0.70}}")
     private float faceMatchThreshold = 0.70f;
@@ -129,8 +139,9 @@ public class PersonService {
      */
     @Transactional(readOnly = true)
     public PersonDTO.Response get(UUID id) {
-        return personMapper.toResponse(personRepository.findById(id)
-                .orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND)));
+        Person person = personRepository.findById(id)
+                .orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND));
+        return withCapabilities(personMapper.toResponse(person), person.getPersonId());
     }
 
     /** Resolves a person code for a profile flow, optionally restricting it to students. */
@@ -139,7 +150,23 @@ public class PersonService {
         Person person = personRepository.findByPersonCodeIgnoreCase(personCode.trim())
                 .orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND));
         if (studentOnly) requireStudent(person);
-        return personMapper.toResponse(person);
+        return withCapabilities(personMapper.toResponse(person), person.getPersonId());
+    }
+
+    private PersonDTO.Response withCapabilities(PersonDTO.Response base, UUID personId) {
+        if (base == null || accessContextResolver == null || SecurityUtil.getJwt().isEmpty()) {
+            return base;
+        }
+        AccessContext context = accessContextResolver.current();
+        boolean canUpdate = context.hasPermission(PermissionDefinition.PERSON_UPDATE.getCode());
+        boolean canDelete = context.hasPermission(PermissionDefinition.PERSON_DELETE.getCode());
+        boolean canManageFaceEmbedding = canUpdate;
+        boolean canViewWallet = context.hasPermission(PermissionDefinition.WALLET_READ.getCode())
+                && (walletAccessPolicy == null
+                || walletAccessPolicy.isFinanceStaff(context)
+                || personId.equals(context.activePersonId()));
+        return base.withCapabilities(new PersonDTO.Capabilities(
+                canUpdate, canDelete, canManageFaceEmbedding, canViewWallet));
     }
 
     @Transactional(readOnly = true)

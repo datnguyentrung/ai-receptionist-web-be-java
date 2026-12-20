@@ -11,6 +11,10 @@ import com.dat.ai_receptionist_web.error.code.TrainingErrorCode;
 import com.dat.ai_receptionist_web.repository.Training.ClassSessionRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentSessionBookingRepository;
+import com.dat.ai_receptionist_web.service.Security.access.AccessContext;
+import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
+import com.dat.ai_receptionist_web.service.Training.access.StudentEnrollmentAccessPolicy;
+import com.dat.ai_receptionist_web.service.Training.access.TrainingAccessScope;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,9 +31,12 @@ public class StudentSessionBookingService {
     private final ClassSessionRepository classSessionRepository;
     private final StudentSessionBookingRepository bookingRepository;
     private final EnrollmentQuotaService quotaService;
+    private final CurrentAccessContextResolver currentAccessContextResolver;
+    private final StudentEnrollmentAccessPolicy accessPolicy;
 
     @Transactional(readOnly = true)
     public List<StudentSessionBookingDTO.Response> list(UUID enrollmentId) {
+        requireReadableEnrollment(enrollmentId);
         return bookingRepository.findDetailedByEnrollmentId(enrollmentId).stream().map(this::response).toList();
     }
 
@@ -41,6 +48,7 @@ public class StudentSessionBookingService {
 
     @Transactional(readOnly = true)
     public List<StudentSessionBookingDTO.Response> leaveOptions(UUID enrollmentId) {
+        requireReadableEnrollment(enrollmentId);
         LocalDateTime now = LocalDateTime.now();
         return bookingRepository.findDetailedByEnrollmentId(enrollmentId).stream()
                 .filter(booking -> booking.getStatus() == BookingStatus.RESERVED)
@@ -51,6 +59,7 @@ public class StudentSessionBookingService {
 
     @Transactional(readOnly = true)
     public List<StudentSessionBookingDTO.SessionOption> makeupOptions(UUID enrollmentId, UUID leaveBookingId) {
+        requireReadableEnrollment(enrollmentId);
         var enrollment = enrollmentRepository.findDetailedByIdForUpdate(enrollmentId)
                 .orElseThrow(() -> new ApiException(TrainingErrorCode.STUDENT_ENROLLMENT_NOT_FOUND));
         var source = bookingRepository.findByStudentSessionBookingIdAndEnrollment_StudentEnrollmentId(leaveBookingId, enrollmentId)
@@ -75,6 +84,7 @@ public class StudentSessionBookingService {
 
     @Transactional
     public void cancel(UUID enrollmentId, UUID bookingId) {
+        requireManageableEnrollment(enrollmentId);
         StudentSessionBooking booking = bookingRepository
                 .findByStudentSessionBookingIdAndEnrollment_StudentEnrollmentId(bookingId, enrollmentId)
                 .orElseThrow(() -> new ApiException(TrainingErrorCode.BOOKING_NOT_FOUND));
@@ -90,6 +100,28 @@ public class StudentSessionBookingService {
         }
         booking.setStatus(BookingStatus.CANCELLED);
         booking.setCancelledAt(LocalDateTime.now());
+    }
+
+    private void requireReadableEnrollment(UUID enrollmentId) {
+        AccessContext context = currentAccessContextResolver.current();
+        requireAccessibleEnrollment(enrollmentId, context, accessPolicy.resolveReadScope(context));
+    }
+
+    private void requireManageableEnrollment(UUID enrollmentId) {
+        AccessContext context = currentAccessContextResolver.current();
+        requireAccessibleEnrollment(enrollmentId, context, accessPolicy.resolveWriteScope(context));
+    }
+
+    private void requireAccessibleEnrollment(UUID enrollmentId, AccessContext context, TrainingAccessScope scope) {
+        enrollmentRepository.findAccessibleById(
+                enrollmentId,
+                context.userId(),
+                context.activePersonId(),
+                scope.unrestricted(),
+                scope.self(),
+                scope.dependents(),
+                scope.assignedCourses()
+        ).orElseThrow(() -> new ApiException(TrainingErrorCode.STUDENT_ENROLLMENT_NOT_FOUND));
     }
 
     private void requireBookable(com.dat.ai_receptionist_web.domain.Training.StudentEnrollment enrollment,

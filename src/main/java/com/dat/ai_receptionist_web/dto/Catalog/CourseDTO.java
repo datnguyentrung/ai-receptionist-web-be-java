@@ -44,6 +44,15 @@ public final class CourseDTO {
     ) {
     }
 
+    public record Capabilities(
+            boolean canUpdate,
+            boolean canDelete,
+            boolean canManageSchedules,
+            boolean canCreateSession,
+            boolean canManageStaff
+    ) {
+    }
+
     public record Response(
             UUID courseId,
             List<CourseScheduleDTO.Response> courseSchedules,
@@ -56,8 +65,54 @@ public final class CourseDTO {
             CourseStatus status,
             LocalDate classSessionGeneratedUntil,
             LocalDateTime createdAt,
-            LocalDateTime updatedAt
+            LocalDateTime updatedAt,
+            boolean hasTrainingPlans,
+            Capabilities capabilities
     ) {
+        public Response(
+                UUID courseId,
+                List<CourseScheduleDTO.Response> courseSchedules,
+                String name,
+                ScheduleLevel level,
+                int capacity,
+                int currentStudentCount,
+                CourseStatus status,
+                LocalDate classSessionGeneratedUntil,
+                LocalDateTime createdAt,
+                LocalDateTime updatedAt
+        ) {
+            this(
+                    courseId,
+                    courseSchedules,
+                    name,
+                    level,
+                    capacity,
+                    currentStudentCount,
+                    status,
+                    classSessionGeneratedUntil,
+                    createdAt,
+                    updatedAt,
+                    false,
+                    null
+            );
+        }
+
+        public Response withCapabilities(boolean hasTrainingPlans, Capabilities capabilities) {
+            return new Response(
+                    courseId,
+                    courseSchedules,
+                    name,
+                    level,
+                    capacity,
+                    currentStudentCount,
+                    status,
+                    classSessionGeneratedUntil,
+                    createdAt,
+                    updatedAt,
+                    hasTrainingPlans,
+                    capabilities
+            );
+        }
     }
 
     public record SimpleResponse(

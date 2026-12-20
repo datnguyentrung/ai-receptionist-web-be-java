@@ -26,7 +26,9 @@ public class MarketingTeamService {
         return PageResponse.of(repository.findAll(s,access.page(page,Set.of("name","createdAt","status"))),mapper::toResponse);
     }
     public MarketingTeamDTO.Response get(UUID id) {
-        return mapper.toResponse(access.team(id,false));
+        MarketingTeam entity = access.team(id,false);
+        MarketingTeamDTO.Response response = mapper.toResponse(entity);
+        return response == null ? null : response.withCapabilities(access.teamCapabilities(entity));
     }
     @Transactional
     public MarketingTeamDTO.Response create(MarketingTeamDTO.CreateRequest r) {

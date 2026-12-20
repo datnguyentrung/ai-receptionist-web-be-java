@@ -34,6 +34,7 @@ import com.dat.ai_receptionist_web.service.Notification.engine.command.Attendanc
 import com.dat.ai_receptionist_web.service.Notification.engine.command.AttendanceRecordedCommand;
 import com.dat.ai_receptionist_web.service.Security.access.AccessContext;
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
+import com.dat.ai_receptionist_web.service.Training.access.ClassSessionAccessPolicy;
 import com.dat.ai_receptionist_web.service.Training.access.SessionAttendanceAccessPolicy;
 import com.dat.ai_receptionist_web.service.Training.access.TrainingAccessScope;
 import com.dat.ai_receptionist_web.service.Training.command.AttendanceCommandService;
@@ -125,6 +126,10 @@ public class SessionAttendanceService {
      * Kiểm tra phạm vi đọc và quyền thực hiện nghiệp vụ điểm danh.
      */
     private final SessionAttendanceAccessPolicy accessPolicy;
+    /**
+     * Kiểm tra quyền quản lý buổi tập theo phân công nhân sự.
+     */
+    private final ClassSessionAccessPolicy classSessionAccessPolicy;
     /**
      * Tiếp nhận command điểm danh để xử lý qua hàng đợi.
      */
@@ -284,7 +289,8 @@ public class SessionAttendanceService {
         if (participantAssignment != null) {
             personCodePolicy.requireSystemEmployee(participantAssignment.getStaffPerson());
         }
-        // Kiểm tra quyền và điều kiện tạo điểm danh trước khi ghi dữ liệu.
+        // Kiểm tra quyền quản lý buổi tập và điều kiện tạo điểm danh trước khi ghi dữ liệu.
+        requireCanManageSession(context, session);
         accessPolicy.requireCanCreate(
                 context,
                 session,
@@ -325,6 +331,7 @@ public class SessionAttendanceService {
             SessionAttendanceDTO.UpdateRequest request) {
         AccessContext context = currentAccessContextResolver.current();
         SessionAttendance entity = findManageable(id);
+        requireCanManageSession(context, entity.getClassSession());
         // Kiểm tra quyền cập nhật đối với bản ghi cụ thể.
         accessPolicy.requireCanUpdate(entity);
         // Ánh xạ dữ liệu cập nhật vào entity hiện tại.
@@ -368,12 +375,18 @@ public class SessionAttendanceService {
                 SessionAttendance::getSessionAttendanceId,
                 item -> item
         ));
+        AccessContext context = currentAccessContextResolver.current();
+        Set<UUID> managedSessionIds = new HashSet<>();
         // Theo dõi riêng các bản ghi cần thông báo điểm danh và đánh giá.
         Set<UUID> attendanceChangedIds = new HashSet<>();
         Set<UUID> evaluationChangedIds = new HashSet<>();
         // Kiểm tra quyền và xử lý từng yêu cầu cập nhật.
         for (SessionAttendanceDTO.BatchUpdateItem item : request.records()) {
             SessionAttendance entity = byId.get(item.sessionAttendanceId());
+            ClassSession session = entity.getClassSession();
+            if (session == null || managedSessionIds.add(session.getClassSessionId())) {
+                requireCanManageSession(context, session);
+            }
             accessPolicy.requireCanUpdate(entity);
             // Chỉ cập nhật thời điểm đến khi yêu cầu cung cấp giá trị.
             if (item.checkInTime() != null) {
@@ -420,7 +433,9 @@ public class SessionAttendanceService {
     public SessionAttendanceDTO.Response updateStatus(
             UUID id,
             SessionAttendanceDTO.UpdateStatusRequest request) {
+        AccessContext context = currentAccessContextResolver.current();
         SessionAttendance entity = findManageable(id);
+        requireCanManageSession(context, entity.getClassSession());
         accessPolicy.requireCanUpdate(entity);
         AttendanceStatus previousStatus = entity.getAttendanceStatus();
         entity.setAttendanceStatus(request.attendanceStatus());
@@ -457,8 +472,10 @@ public class SessionAttendanceService {
             UUID id,
             SessionAttendanceDTO.UpdateEvaluationRequest request
     ) {
+        AccessContext context = currentAccessContextResolver.current();
         SessionAttendance entity = repository.findEvaluationUpdateById(id)
                 .orElseThrow(() -> new ApiException(TrainingErrorCode.SESSION_ATTENDANCE_NOT_FOUND));
+        requireCanManageSession(context, entity.getClassSession());
         // Áp dụng chính sách dành riêng cho cập nhật đánh giá.
         accessPolicy.requireCanUpdateEvaluation(entity);
         if (request.evaluationStatus() != null) {
@@ -487,7 +504,9 @@ public class SessionAttendanceService {
      */
     @Transactional
     public void delete(UUID id) {
+        AccessContext context = currentAccessContextResolver.current();
         SessionAttendance entity = findManageable(id);
+        requireCanManageSession(context, entity.getClassSession());
         accessPolicy.requireCanDelete(entity);
         repository.delete(entity);
     }
@@ -501,8 +520,10 @@ public class SessionAttendanceService {
      */
     @Transactional
     public List<SessionAttendanceDTO.Response> batchInit(SessionAttendanceDTO.BatchInitRequest request) {
+        AccessContext context = currentAccessContextResolver.current();
         ClassSession session = classSessionRepository.findById(request.classSessionId())
                 .orElseThrow(() -> new ApiException(TrainingErrorCode.CLASS_SESSION_NOT_FOUND));
+        requireCanManageSession(context, session);
         // Lấy các đăng ký đang hiệu lực của khóa học tại ngày buổi tập.
         List<StudentEnrollment> enrollments = studentEnrollmentRepository.findActiveEnrollmentsForCourseOnDate(
                 session.getCourse().getCourseId(),
@@ -557,7 +578,15 @@ public class SessionAttendanceService {
             throw new ApiException(TrainingErrorCode.SESSION_ATTENDANCE_NOT_FOUND);
         }
         // Kiểm tra quyền của toàn bộ bản ghi trước khi gọi xóa hàng loạt.
-        entities.forEach(accessPolicy::requireCanDelete);
+        AccessContext context = currentAccessContextResolver.current();
+        Set<UUID> managedSessionIds = new HashSet<>();
+        for (SessionAttendance entity : entities) {
+            ClassSession session = entity.getClassSession();
+            if (session == null || managedSessionIds.add(session.getClassSessionId())) {
+                requireCanManageSession(context, session);
+            }
+            accessPolicy.requireCanDelete(entity);
+        }
         repository.deleteAll(entities);
     }
 
@@ -600,6 +629,10 @@ public class SessionAttendanceService {
      */
     @Transactional
     public SessionAttendanceDTO.Response quickCheckIn(SessionAttendanceDTO.QuickCheckInRequest request) {
+        AccessContext context = currentAccessContextResolver.current();
+        ClassSession session = classSessionRepository.findById(request.classSessionId())
+                .orElseThrow(() -> new ApiException(TrainingErrorCode.CLASS_SESSION_NOT_FOUND));
+        requireCanManageSession(context, session);
         // Ưu tiên nhánh học viên nếu có mã đăng ký học viên.
         if (request.studentEnrollmentId() != null) {
             // Kiểm tra bản ghi đã tồn tại trước khi gọi nghiệp vụ check-in.
@@ -1066,16 +1099,46 @@ public class SessionAttendanceService {
     private SessionAttendanceDTO.AllowedActions allowedActions(
             SessionAttendance entity,
             AccessContext context) {
-        // Cần đồng thời có quyền chức năng cập nhật và thỏa mãn chính sách cập nhật bản ghi.
-        boolean update = context.hasPermission(PermissionDefinition.SESSION_ATTENDANCE_UPDATE.getCode())
+        boolean canManage = canManageSession(context, entity.getClassSession());
+        // Cần đồng thời có quyền quản lý buổi tập, quyền chức năng cập nhật và thỏa mãn chính sách cập nhật bản ghi.
+        boolean update = canManage
+                && context.hasPermission(PermissionDefinition.SESSION_ATTENDANCE_UPDATE.getCode())
                 && canUpdate(entity);
         // Áp dụng điều kiện tương tự đối với thao tác xóa.
-        boolean delete = context.hasPermission(PermissionDefinition.SESSION_ATTENDANCE_DELETE.getCode())
+        boolean delete = canManage
+                && context.hasPermission(PermissionDefinition.SESSION_ATTENDANCE_DELETE.getCode())
                 && canDelete(entity);
         return mapper.toAllowedActions(
                 update,
                 delete
         );
+    }
+
+    private void requireCanManageSession(AccessContext context, ClassSession session) {
+        if (session == null || session.getCourse() == null) {
+            throw new ApiException(TrainingErrorCode.COURSE_STAFF_ASSIGNMENT_NOT_EFFECTIVE);
+        }
+        classSessionAccessPolicy.requireCanManage(
+                context,
+                session.getCourse().getCourseId(),
+                session.getSessionDate()
+        );
+    }
+
+    private boolean canManageSession(AccessContext context, ClassSession session) {
+        if (session == null || session.getCourse() == null) {
+            return false;
+        }
+        try {
+            classSessionAccessPolicy.requireCanManage(
+                    context,
+                    session.getCourse().getCourseId(),
+                    session.getSessionDate()
+            );
+            return true;
+        } catch (ApiException ex) {
+            return false;
+        }
     }
 
     /**

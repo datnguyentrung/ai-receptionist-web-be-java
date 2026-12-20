@@ -5,6 +5,7 @@ import com.dat.ai_receptionist_web.dto.*;
 import com.dat.ai_receptionist_web.dto.Catalog.*;
 import com.dat.ai_receptionist_web.enums.Catalog.*;
 import com.dat.ai_receptionist_web.enums.Core.ScheduleLevel;
+import com.dat.ai_receptionist_web.enums.Security.PermissionDefinition;
 import com.dat.ai_receptionist_web.error.*;
 import com.dat.ai_receptionist_web.error.code.CatalogErrorCode;
 import com.dat.ai_receptionist_web.mapper.Catalog.*;
@@ -12,7 +13,11 @@ import com.dat.ai_receptionist_web.repository.Catalog.*;
 import com.dat.ai_receptionist_web.repository.Finance.CoursePurchaseRepository;
 import com.dat.ai_receptionist_web.repository.Finance.EnrollmentAddonPurchaseRepository;
 import com.dat.ai_receptionist_web.repository.Training.*;
+import com.dat.ai_receptionist_web.service.Security.access.AccessContext;
+import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
+import com.dat.ai_receptionist_web.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +36,8 @@ public class TrainingPlanService {
     private final StudentSessionBookingRepository bookings;
     private final TrainingPlanMapper mapper;
     private final TrainingPlanAddonMapper addonMapper;
+    @Autowired(required = false)
+    private CurrentAccessContextResolver accessContextResolver;
 
     @Transactional(readOnly = true)
     public PageResponse<TrainingPlanDTO.SimpleResponse> list(
@@ -52,7 +59,22 @@ public class TrainingPlanService {
 
     @Transactional(readOnly = true)
     public TrainingPlanDTO.SimpleResponse get(UUID id) {
-        return mapper.toSimpleResponse(find(id));
+        TrainingPlanDTO.SimpleResponse base = mapper.toSimpleResponse(find(id));
+        if (base == null) {
+            return null;
+        }
+        boolean locked = sold(id);
+        if (accessContextResolver == null || SecurityUtil.getJwt().isEmpty()) {
+            return base.withCapabilities(locked, null);
+        }
+        AccessContext context = accessContextResolver.current();
+        boolean hasAddonPurchases = !locked && addons.findByTrainingPlan_TrainingPlanId(id).stream()
+                .anyMatch(a -> addonPurchases.existsByAddon_TrainingPlanAddonId(a.getTrainingPlanAddonId()));
+        boolean canUpdate = context.hasPermission(PermissionDefinition.TRAINING_PLAN_UPDATE.getCode());
+        boolean canEditStructure = canUpdate && !locked;
+        boolean canDelete = context.hasPermission(PermissionDefinition.TRAINING_PLAN_DELETE.getCode())
+                && !locked && !hasAddonPurchases;
+        return base.withCapabilities(locked, new TrainingPlanDTO.Capabilities(canUpdate, canEditStructure, canDelete));
     }
 
     @Transactional

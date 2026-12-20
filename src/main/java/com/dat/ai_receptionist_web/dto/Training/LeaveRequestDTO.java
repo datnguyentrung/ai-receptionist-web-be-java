@@ -27,6 +27,7 @@ public final class LeaveRequestDTO {
                                         String trainingPlanLabel, int durationMonths, SessionType leaveSessionType,
                                         List<MakeupOption> options) {}
     public record PendingCountResponse(long pendingCount) {}
+    public record Capabilities(boolean canApprove, boolean canReject, boolean canCancel) {}
     public record Response(UUID leaveRequestId, PersonDTO.Response person, ClassSessionDTO.Response classSession,
                            ClassSessionDTO.Response makeupClassSession, UUID studentEnrollmentId,
                            String trainingPlanLabel, String leaveLocationName, SessionType leaveSessionType,
@@ -34,10 +35,45 @@ public final class LeaveRequestDTO {
                            LeaveRequestPurpose purpose, String reason,
                            boolean acceptForfeit, LeaveRequestStatus status,
                            UserDTO.SimpleResponse createdByUser, UserDTO.SimpleResponse reviewedByUser,
-                           LocalDateTime reviewedAt, String reviewNote, LocalDateTime createdAt, LocalDateTime updatedAt) {}
+                           LocalDateTime reviewedAt, String reviewNote, LocalDateTime createdAt, LocalDateTime updatedAt,
+                           Capabilities capabilities) {
+        public Response(UUID leaveRequestId, PersonDTO.Response person, ClassSessionDTO.Response classSession,
+                        ClassSessionDTO.Response makeupClassSession, UUID studentEnrollmentId,
+                        String trainingPlanLabel, String leaveLocationName, SessionType leaveSessionType,
+                        String makeupLocationName, SessionType makeupSessionType,
+                        LeaveRequestPurpose purpose, String reason,
+                        boolean acceptForfeit, LeaveRequestStatus status,
+                        UserDTO.SimpleResponse createdByUser, UserDTO.SimpleResponse reviewedByUser,
+                        LocalDateTime reviewedAt, String reviewNote, LocalDateTime createdAt, LocalDateTime updatedAt) {
+            this(leaveRequestId, person, classSession, makeupClassSession, studentEnrollmentId, trainingPlanLabel,
+                    leaveLocationName, leaveSessionType, makeupLocationName, makeupSessionType, purpose, reason,
+                    acceptForfeit, status, createdByUser, reviewedByUser, reviewedAt, reviewNote, createdAt, updatedAt, null);
+        }
+
+        public Response withCapabilities(Capabilities capabilities) {
+            return new Response(leaveRequestId, person, classSession, makeupClassSession, studentEnrollmentId,
+                    trainingPlanLabel, leaveLocationName, leaveSessionType, makeupLocationName, makeupSessionType,
+                    purpose, reason, acceptForfeit, status, createdByUser, reviewedByUser, reviewedAt, reviewNote,
+                    createdAt, updatedAt, capabilities);
+        }
+    }
     public record SimpleResponse(UUID leaveRequestId, PersonDTO.SimpleResponse person,
                                  ClassSessionDTO.SimpleResponse classSession,
                                  ClassSessionDTO.SimpleResponse makeupClassSession,
                                  LeaveRequestPurpose purpose, boolean acceptForfeit,
-                                 LeaveRequestStatus status, LocalDateTime reviewedAt, LocalDateTime createdAt) {}
+                                 LeaveRequestStatus status, LocalDateTime reviewedAt, LocalDateTime createdAt,
+                                 Capabilities capabilities) {
+        public SimpleResponse(UUID leaveRequestId, PersonDTO.SimpleResponse person,
+                              ClassSessionDTO.SimpleResponse classSession,
+                              ClassSessionDTO.SimpleResponse makeupClassSession,
+                              LeaveRequestPurpose purpose, boolean acceptForfeit,
+                              LeaveRequestStatus status, LocalDateTime reviewedAt, LocalDateTime createdAt) {
+            this(leaveRequestId, person, classSession, makeupClassSession, purpose, acceptForfeit, status, reviewedAt, createdAt, null);
+        }
+
+        public SimpleResponse withCapabilities(Capabilities capabilities) {
+            return new SimpleResponse(leaveRequestId, person, classSession, makeupClassSession, purpose, acceptForfeit,
+                    status, reviewedAt, createdAt, capabilities);
+        }
+    }
 }

@@ -40,8 +40,18 @@ public class LoginRes {
             String phoneNumber,
             UserStatus status,
             Set<String> roles,
-            Set<String> permissions
+            Set<String> permissions,
+            boolean platformOwner
     ) {
+        public UserLogin(
+                UUID userId,
+                String phoneNumber,
+                UserStatus status,
+                Set<String> roles,
+                Set<String> permissions
+        ) {
+            this(userId, phoneNumber, status, roles, permissions, false);
+        }
     }
 
     public record TenantRes(

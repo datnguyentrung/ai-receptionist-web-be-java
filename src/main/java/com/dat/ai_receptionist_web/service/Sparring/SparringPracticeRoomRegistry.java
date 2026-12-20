@@ -31,6 +31,7 @@ public class SparringPracticeRoomRegistry {
     // Danh sách phòng trong RAM: roomCode -> Room. ConcurrentHashMap bảo vệ thao tác trên Map, không tự bảo vệ state
     // bên trong Room.
     private final ConcurrentHashMap<String, Room> rooms = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, UUID> roomTenants = new ConcurrentHashMap<>();
     // Tập callback nhận snapshot mới; cho phép đăng ký/hủy đăng ký đồng thời.
     private final Set<Consumer<SparringPracticeRoomResponse>> listeners = ConcurrentHashMap.newKeySet();
 
@@ -77,6 +78,10 @@ public class SparringPracticeRoomRegistry {
      * Tạo phòng tập mới, cấp mã 4 chữ số và trả trạng thái ban đầu.
      */
     public SparringPracticeRoomResponse create(SparringPracticeCreateRequest request) {
+        return create(request, null);
+    }
+
+    public SparringPracticeRoomResponse create(SparringPracticeCreateRequest request, UUID tenantId) {
         // Số trọng tài cần đồng thuận không được lớn hơn số trọng tài tối đa.
         if (request.consensusJudges() > request.maximumJudges()) throw invalid();
         // Thử tối đa 100 lần để tìm mã phòng chưa được sử dụng.
@@ -95,9 +100,33 @@ public class SparringPracticeRoomRegistry {
             if (rooms.putIfAbsent(
                     code,
                     room
-            ) == null) return response(room.snapshot());
+            ) == null) {
+                if (tenantId != null) {
+                    roomTenants.put(code, tenantId);
+                }
+                return response(room.snapshot());
+            }
         }
         throw new IllegalStateException("Unable to allocate practice room code");
+    }
+
+    public SparringPracticeRoomResponse get(String roomCode, UUID tenantId) {
+        requireTenant(roomCode, tenantId);
+        return get(roomCode);
+    }
+
+    public void requireTenant(String roomCode, UUID tenantId) {
+        room(roomCode);
+        UUID ownerTenantId = roomTenants.get(roomCode);
+        if (tenantId == null || !tenantId.equals(ownerTenantId)) {
+            throw new ApiException(SparringErrorCode.ROOM_NOT_FOUND);
+        }
+    }
+
+    public String close(String roomCode, UUID tenantId) {
+        requireTenant(roomCode, tenantId);
+        roomTenants.remove(roomCode);
+        return close(roomCode);
     }
 
     /**

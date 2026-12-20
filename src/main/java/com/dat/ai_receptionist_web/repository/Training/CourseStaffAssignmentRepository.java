@@ -120,6 +120,27 @@ public interface CourseStaffAssignmentRepository extends JpaRepository<CourseSta
     @Query("""
         select a
         from CourseStaffAssignment a
+        join fetch a.courseSchedule courseSchedule
+        join fetch courseSchedule.course course
+        where a.staffPerson.personId = :staffPersonId
+          and course.courseId in :courseIds
+          and a.startDate <= :toDate
+          and (a.endDate is null or a.endDate >= :fromDate)
+          and a.assignmentStatus in (
+              com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ACTIVE,
+              com.dat.ai_receptionist_web.enums.Training.CourseStaffAssignmentStatus.ENDED
+          )
+    """)
+    List<CourseStaffAssignment> findEffectiveAssignmentsForStaffCoursesBetween(
+            @Param("staffPersonId") UUID staffPersonId,
+            @Param("courseIds") Collection<UUID> courseIds,
+            @Param("fromDate") LocalDate fromDate,
+            @Param("toDate") LocalDate toDate
+    );
+
+    @Query("""
+        select a
+        from CourseStaffAssignment a
         where a.staffPerson.personId = :staffPersonId
           and a.courseSchedule.course.courseId = :courseId
           and a.assignmentType = :assignmentType

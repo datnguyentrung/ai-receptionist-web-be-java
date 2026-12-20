@@ -14,9 +14,13 @@ import java.util.UUID;
 public interface CourseMapper {
     @Mapping(target = "courseSchedules", ignore = true)
     @Mapping(target = "currentStudentCount", constant = "0")
+    @Mapping(target = "hasTrainingPlans", ignore = true)
+    @Mapping(target = "capabilities", ignore = true)
     CourseDTO.Response toResponse(Course entity);
 
     @Mapping(target = "courseSchedules", ignore = true)
+    @Mapping(target = "hasTrainingPlans", ignore = true)
+    @Mapping(target = "capabilities", ignore = true)
     @Mapping(target = "courseId", source = "entity.courseId")
     @Mapping(target = "name", source = "entity.name")
     @Mapping(target = "level", source = "entity.level")
@@ -47,7 +51,7 @@ public interface CourseMapper {
     default CourseDTO.Response withSchedules(CourseDTO.Response base, List<com.dat.ai_receptionist_web.dto.Catalog.CourseScheduleDTO.Response> schedules) {
         return new CourseDTO.Response(base.courseId(), schedules, base.name(), base.level(), base.capacity(),
                 base.currentStudentCount(), base.status(), base.classSessionGeneratedUntil(),
-                base.createdAt(), base.updatedAt());
+                base.createdAt(), base.updatedAt(), base.hasTrainingPlans(), base.capabilities());
     }
 
     @BeanMapping(ignoreByDefault = true)

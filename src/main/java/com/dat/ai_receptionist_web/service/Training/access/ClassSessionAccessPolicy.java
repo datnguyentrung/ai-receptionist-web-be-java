@@ -27,6 +27,19 @@ public class ClassSessionAccessPolicy {
         return resolveReadScope(context);
     }
 
+    public boolean canManage(
+            AccessContext context,
+            UUID courseId,
+            LocalDate sessionDate
+    ) {
+        try {
+            requireCanManage(context, courseId, sessionDate);
+            return true;
+        } catch (ApiException ex) {
+            return false;
+        }
+    }
+
     public void requireCanManage(
             AccessContext context,
             UUID courseId,

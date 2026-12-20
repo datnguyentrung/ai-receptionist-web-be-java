@@ -7,6 +7,7 @@ import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -33,6 +34,8 @@ public class SparringRoomRegistry {
 
     // Map lưu các room theo mã 4 chữ số; ConcurrentHashMap hỗ trợ truy cập từ nhiều thread.
     private final Map<String, Room> rooms = new ConcurrentHashMap<>();
+    // Cô lập phòng theo tenantId để ngăn truy cập chéo tenant qua mã phòng 4 chữ số.
+    private final Map<String, UUID> roomTenants = new ConcurrentHashMap<>();
     // Danh sách callback nhận snapshot khi timer làm thay đổi trạng thái room.
     private final CopyOnWriteArraySet<Consumer<SparringRoomResponse>> snapshotListeners = new CopyOnWriteArraySet<>();
     // Scheduler nền dùng để giảm đồng hồ của các trận đang chạy mỗi giây.
@@ -61,6 +64,10 @@ public class SparringRoomRegistry {
      * @throws IllegalStateException nếu sau 100 lần thử vẫn không tìm được mã chưa dùng
      */
     public SparringRoomResponse create() {
+        return create(null);
+    }
+
+    public SparringRoomResponse create(UUID tenantId) {
         // Thử nhiều lần vì mã ngẫu nhiên có thể trùng với một room đang tồn tại.
         for (int attempts = 0; attempts < 100; attempts++) {
             // Sinh số từ 0 đến 9999, sau đó định dạng thành chuỗi 4 chữ số, ví dụ 7 thành "0007".
@@ -77,11 +84,29 @@ public class SparringRoomRegistry {
             if (rooms.putIfAbsent(
                     roomCode,
                     room
-            ) == null) return response(room.snapshot());
+            ) == null) {
+                if (tenantId != null) {
+                    roomTenants.put(roomCode, tenantId);
+                }
+                return response(room.snapshot());
+            }
         }
 
         // Khả năng xảy ra rất thấp; báo lỗi thay vì trả về room không hợp lệ.
         throw new IllegalStateException("Unable to allocate sparring room code");
+    }
+
+    public SparringRoomResponse get(String roomCode, UUID tenantId) {
+        requireTenant(roomCode, tenantId);
+        return get(roomCode);
+    }
+
+    public void requireTenant(String roomCode, UUID tenantId) {
+        room(roomCode);
+        UUID ownerTenantId = roomTenants.get(roomCode);
+        if (tenantId == null || !tenantId.equals(ownerTenantId)) {
+            throw new ApiException(SparringErrorCode.ROOM_NOT_FOUND);
+        }
     }
 
     /**

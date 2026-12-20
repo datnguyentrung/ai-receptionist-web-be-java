@@ -52,6 +52,8 @@ class SessionAttendanceServiceTest {
     private final SessionAttendanceMapper mapper = mock(SessionAttendanceMapper.class);
     private final CurrentAccessContextResolver currentAccessContextResolver = mock(CurrentAccessContextResolver.class);
     private final SessionAttendanceAccessPolicy accessPolicy = mock(SessionAttendanceAccessPolicy.class);
+    private final com.dat.ai_receptionist_web.service.Training.access.ClassSessionAccessPolicy classSessionAccessPolicy =
+            mock(com.dat.ai_receptionist_web.service.Training.access.ClassSessionAccessPolicy.class);
 
     private final SessionAttendanceService service = new SessionAttendanceService(
             repository,
@@ -63,6 +65,7 @@ class SessionAttendanceServiceTest {
             mock(PersonCodePolicy.class),
             currentAccessContextResolver,
             accessPolicy,
+            classSessionAccessPolicy,
             mock(AttendanceCommandService.class),
             new ObjectMapper(),
             mock(NotificationEngine.class)
@@ -140,13 +143,17 @@ class SessionAttendanceServiceTest {
     }
 
     @Test
-    void updateEvaluationReturnsCompactResultWithoutResolvingAuthenticatedUser() {
+    void updateEvaluationReturnsCompactResultAndEnforcesClassSessionPolicy() {
         UUID attendanceId = UUID.randomUUID();
         UUID classSessionId = UUID.randomUUID();
+        UUID courseId = UUID.randomUUID();
+        LocalDate sessionDate = LocalDate.of(2026, 9, 14);
         SessionAttendance attendance = new SessionAttendance();
         attendance.setSessionAttendanceId(attendanceId);
         attendance.setClassSession(com.dat.ai_receptionist_web.domain.Training.ClassSession.builder()
                 .classSessionId(classSessionId)
+                .course(com.dat.ai_receptionist_web.domain.Catalog.Course.builder().courseId(courseId).build())
+                .sessionDate(sessionDate)
                 .build());
         attendance.setUpdatedAt(LocalDateTime.now());
         when(repository.findEvaluationUpdateById(attendanceId)).thenReturn(Optional.of(attendance));
@@ -163,7 +170,7 @@ class SessionAttendanceServiceTest {
         assertThat(result.evaluationStatus())
                 .isEqualTo(com.dat.ai_receptionist_web.enums.Training.EvaluationStatus.AVERAGE);
         assertThat(result.note()).isEqualTo("Đạt");
-        verify(currentAccessContextResolver, never()).current();
+        verify(classSessionAccessPolicy).requireCanManage(any(), org.mockito.ArgumentMatchers.eq(courseId), org.mockito.ArgumentMatchers.eq(sessionDate));
         verifyNoInteractions(mapper);
     }
 

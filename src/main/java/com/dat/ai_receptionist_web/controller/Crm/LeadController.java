@@ -71,7 +71,7 @@ public class LeadController {
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).LEAD_CREATE.getCode())")
     public LeadDTO.Response create(@Valid @RequestBody LeadDTO.CreateRequest request) {
         return service.create(request);
     }

@@ -5,5 +5,6 @@ import com.dat.ai_receptionist_web.dto.Marketing.MarketingTeamDTO;
 import org.mapstruct.*;
 @Mapper(componentModel="spring")
 public interface MarketingTeamMapper {
+    @Mapping(target="capabilities", ignore=true)
     MarketingTeamDTO.Response toResponse(MarketingTeam entity);
 }

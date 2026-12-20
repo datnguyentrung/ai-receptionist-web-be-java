@@ -53,6 +53,7 @@ public class CoursePurchaseService {
      */
     @Transactional(readOnly = true)
     public PageResponse<CoursePurchaseDTO.SimpleResponse> list(Pageable pageable) {
+        accessPolicy.requireFinanceStaff(accessContextResolver.current());
         return PageResponse.of(repository.findAllDetailed(pageable), mapper::toSimpleResponse);
     }
 
@@ -63,7 +64,10 @@ public class CoursePurchaseService {
      */
     @Transactional(readOnly = true)
     public CoursePurchaseDTO.Response get(UUID id) {
-        return mapper.toResponse(find(id));
+        var entity = find(id);
+        UUID studentPersonId = entity.getStudentPerson() != null ? entity.getStudentPerson().getPersonId() : null;
+        accessPolicy.requireCanReadPersonWallet(accessContextResolver.current(), studentPersonId);
+        return mapper.toResponse(entity);
     }
 
     /**
@@ -73,6 +77,7 @@ public class CoursePurchaseService {
      */
     @Transactional
     public CoursePurchaseDTO.Response create(CoursePurchaseDTO.CreateRequest request) {
+        accessPolicy.requireFinanceStaff(accessContextResolver.current());
         CoursePurchase entity = new CoursePurchase();
         entity.setStudentPerson(personRepository.findById(request.studentPersonId()).orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND)));
         entity.setTrainingPlan(trainingPlanRepository.findById(request.trainingPlanId()).orElseThrow(() -> new ApiException(com.dat.ai_receptionist_web.error.code.CatalogErrorCode.TRAINING_PLAN_NOT_FOUND)));
@@ -87,6 +92,7 @@ public class CoursePurchaseService {
      */
     @Transactional
     public CoursePurchaseDTO.Response update(UUID id, CoursePurchaseDTO.UpdateRequest request) {
+        accessPolicy.requireFinanceStaff(accessContextResolver.current());
         var entity = find(id);
         entity.setStudentPerson(personRepository.findById(request.studentPersonId()).orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND)));
         entity.setTrainingPlan(trainingPlanRepository.findById(request.trainingPlanId()).orElseThrow(() -> new ApiException(com.dat.ai_receptionist_web.error.code.CatalogErrorCode.TRAINING_PLAN_NOT_FOUND)));
@@ -102,6 +108,7 @@ public class CoursePurchaseService {
      */
     @Transactional
     public void delete(UUID id) {
+        accessPolicy.requireFinanceStaff(accessContextResolver.current());
         var entity = find(id);
         repository.delete(entity);
     }

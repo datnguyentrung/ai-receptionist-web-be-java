@@ -61,7 +61,7 @@ public class RolePermissionController {
     @PutMapping("/api/v1/roles/{roleCode}/permissions")
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).ROLE_PERMISSION_UPDATE.getCode())")
     public RolePermissionDTO.Response replace(@PathVariable String roleCode, @Valid @RequestBody RolePermissionDTO.ReplaceRequest request) {
-        return rolePermissionService.replace(roleCode, request.permissionCodes());
+        return rolePermissionService.replace(roleCode, request.permissionCodes(), request.expectedPermissionVersion());
     }
 }
 

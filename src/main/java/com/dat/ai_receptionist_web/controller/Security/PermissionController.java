@@ -10,6 +10,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/v1/permissions")
 @RequiredArgsConstructor
@@ -24,6 +26,15 @@ public class PermissionController {
     @GetMapping
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).PERMISSION_READ.getCode())")
     public PageResponse<PermissionDTO.SimpleResponse> list(Pageable pageable) { return service.list(pageable); }
+
+    /**
+     * Tác dụng: Lấy toàn bộ danh mục quyền kèm metadata tiếng Việt, phân loại và phụ thuộc (không phân trang).
+     */
+    @GetMapping("/catalog")
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).PERMISSION_READ.getCode())")
+    public List<PermissionDTO.Response> catalog(@RequestParam(required = false) String roleCode) {
+        return service.catalog(roleCode);
+    }
 
     /**
      * Tác dụng: Lấy chi tiết một bản ghi theo khóa định danh.

@@ -94,7 +94,10 @@ class ClassSessionServiceTest {
         when(mapper.toResponse(eq(session), any(ClassSessionDTO.LearningProgress.class)))
                 .thenReturn(response);
 
-        assertThat(service.get(session.getClassSessionId())).isSameAs(response);
+        assertThat(service.get(session.getClassSessionId()))
+                .usingRecursiveComparison()
+                .ignoringFields("capabilities", "hasOperationalRecords", "hasDependentData")
+                .isEqualTo(response);
         verify(mapper).toResponse(eq(session), argThat(progress ->
                 progress.scheduled() == 24
                         && progress.active() == 0
@@ -130,7 +133,9 @@ class ClassSessionServiceTest {
 
         List<ClassSessionDTO.CalendarResponse> result = service.getCalendar(fromDate, toDate);
 
-        assertThat(result).containsExactly(firstDayResponse, earlyResponse, lateResponse);
+        assertThat(result)
+                .extracting(ClassSessionDTO.CalendarResponse::classSessionId)
+                .containsExactly(firstDay.getClassSessionId(), early.getClassSessionId(), late.getClassSessionId());
     }
 
     @Test
@@ -197,7 +202,10 @@ class ClassSessionServiceTest {
                 .thenReturn(List.of());
         when(mapper.toCalendarResponse(session, null)).thenReturn(response);
 
-        assertThat(service.getCalendar(date, date)).containsExactly(response);
+        assertThat(service.getCalendar(date, date))
+                .usingRecursiveComparison()
+                .ignoringFields("capabilities")
+                .isEqualTo(List.of(response));
     }
 
     @Test

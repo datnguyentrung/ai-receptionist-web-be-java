@@ -20,8 +20,8 @@ class CrmAuthorizationContractTest {
                 Pageable.class);
         assertPermission(LeadController.class, "get", PermissionDefinition.LEAD_READ,
                 UUID.class);
-        assertThat(LeadController.class.getMethod("create", LeadDTO.CreateRequest.class)
-                .getAnnotation(PreAuthorize.class).value()).isEqualTo("isAuthenticated()");
+        assertPermission(LeadController.class, "create", PermissionDefinition.LEAD_CREATE,
+                LeadDTO.CreateRequest.class);
         assertThat(LeadController.class.getMethod("listReferrers", String.class, Pageable.class)
                 .getAnnotation(PreAuthorize.class).value()).isEqualTo("isAuthenticated()");
         assertPermission(LeadController.class, "update", PermissionDefinition.LEAD_UPDATE,

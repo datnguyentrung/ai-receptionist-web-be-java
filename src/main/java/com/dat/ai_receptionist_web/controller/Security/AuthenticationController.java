@@ -34,6 +34,7 @@ public class AuthenticationController {
     private final SecurityUtil securityUtil;
     private final AuthenticationMapper authenticationMapper;
     private final PasswordRecoveryService passwordRecoveryService;
+    private final PlatformOwnerService platformOwnerService;
 
     @Value("${jwt.refresh-token-validity-in-seconds}")
     private long refreshTokenExpiration;
@@ -104,7 +105,8 @@ public class AuthenticationController {
                 switched.activeTenant(),
                 switched.availableTenants(),
                 switched.activeContext(),
-                switched.availableContexts()
+                switched.availableContexts(),
+                platformOwnerService.isPlatformOwner(snapshot.userId())
         );
     }
 
@@ -127,7 +129,16 @@ public class AuthenticationController {
                 : TenantContext.runWithTenant(tenantId, () -> sessionService.contexts(userId, tenantId));
         LoginRes.UserContextRes active = contextById(contexts,
                 SecurityUtil.getCurrentActiveUserPersonId().orElse(null));
-        return authenticationMapper.toResponse(null, null, snapshot, activeTenant, availableTenants, active, contexts);
+        return authenticationMapper.toResponse(
+                null,
+                null,
+                snapshot,
+                activeTenant,
+                availableTenants,
+                active,
+                contexts,
+                platformOwnerService.isPlatformOwner(snapshot.userId())
+        );
     }
 
     @GetMapping("/contexts")
@@ -154,7 +165,8 @@ public class AuthenticationController {
                 activeTenant,
                 availableTenants,
                 switched.activeContext(),
-                switched.availableContexts()
+                switched.availableContexts(),
+                platformOwnerService.isPlatformOwner(snapshot.userId())
         );
     }
 
@@ -297,7 +309,8 @@ public class AuthenticationController {
                         activeTenant,
                         availableTenants,
                         active,
-                        contexts),
+                        contexts,
+                        platformOwnerService.isPlatformOwner(snapshot.userId())),
                 rawRefreshToken);
     }
 
@@ -346,7 +359,8 @@ public class AuthenticationController {
                         activeTenant,
                         availableTenants,
                         active,
-                        contexts),
+                        contexts,
+                        platformOwnerService.isPlatformOwner(snapshot.userId())),
                 nextRawToken);
     }
 

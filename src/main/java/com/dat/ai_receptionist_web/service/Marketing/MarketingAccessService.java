@@ -78,6 +78,40 @@ public class MarketingAccessService {
         }
         if(userId==null||!userId.equals(actor()))throw new AccessDeniedException("Choose your own user or an authorized team");
     }
+
+    public com.dat.ai_receptionist_web.dto.Marketing.MarketingContentDTO.Capabilities contentCapabilities(MarketingContent content) {
+        var ctx = contexts.current();
+        boolean inScope = administrator()
+                || (content.getPrimaryUser() != null && content.getPrimaryUser().getUserId().equals(ctx.userId()))
+                || contributors.existsByTenantIdAndMarketingContent_MarketingContentIdAndUser_UserId(
+                        tenant(), content.getMarketingContentId(), ctx.userId())
+                || (content.getMarketingTeam() != null
+                        && members.existsByTenantIdAndMarketingTeam_MarketingTeamIdAndUser_UserIdAndLeftAtIsNull(
+                                tenant(), content.getMarketingTeam().getMarketingTeamId(), ctx.userId()));
+        boolean canUpdate = inScope && ctx.hasPermission(
+                com.dat.ai_receptionist_web.enums.Security.PermissionDefinition.MARKETING_CONTENT_UPDATE.getCode());
+        boolean canDelete = canUpdate;
+        boolean canSync = inScope && ctx.hasPermission(
+                com.dat.ai_receptionist_web.enums.Security.PermissionDefinition.MARKETING_CONTENT_SYNC_UPDATE.getCode());
+        return new com.dat.ai_receptionist_web.dto.Marketing.MarketingContentDTO.Capabilities(
+                canUpdate, canDelete, canSync);
+    }
+
+    public com.dat.ai_receptionist_web.dto.Marketing.MarketingTeamDTO.Capabilities teamCapabilities(MarketingTeam team) {
+        var ctx = contexts.current();
+        boolean isAdmin = administrator();
+        boolean inScope = isAdmin
+                || members.existsByTenantIdAndMarketingTeam_MarketingTeamIdAndUser_UserIdAndLeftAtIsNull(
+                        tenant(), team.getMarketingTeamId(), ctx.userId());
+        boolean canUpdate = inScope && ctx.hasPermission(
+                com.dat.ai_receptionist_web.enums.Security.PermissionDefinition.MARKETING_TEAM_UPDATE.getCode());
+        boolean canManageMembers = inScope && (ctx.hasPermission(
+                com.dat.ai_receptionist_web.enums.Security.PermissionDefinition.MARKETING_TEAM_MEMBER_CREATE.getCode())
+                || ctx.hasPermission(
+                com.dat.ai_receptionist_web.enums.Security.PermissionDefinition.MARKETING_TEAM_MEMBER_UPDATE.getCode()));
+        return new com.dat.ai_receptionist_web.dto.Marketing.MarketingTeamDTO.Capabilities(
+                canUpdate, canManageMembers, isAdmin);
+    }
     public <T> Specification<T> scoped() {
         UUID t=tenant();
         boolean admin=administrator();

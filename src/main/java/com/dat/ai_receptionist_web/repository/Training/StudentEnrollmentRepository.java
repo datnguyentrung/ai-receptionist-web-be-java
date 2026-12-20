@@ -148,6 +148,25 @@ public interface StudentEnrollmentRepository extends JpaRepository<StudentEnroll
     @Query("""
         select distinct e
         from StudentEnrollment e
+        join fetch e.schedules link
+        join fetch link.courseSchedule courseSchedule
+        join fetch courseSchedule.course course
+        where e.studentPerson.personId = :personId
+          and course.courseId in :courseIds
+          and e.status = com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus.ACTIVE
+          and e.startDate <= :toDate
+          and e.endDate >= :fromDate
+    """)
+    List<StudentEnrollment> findActiveEnrollmentsForPersonCoursesBetween(
+            @Param("personId") UUID personId,
+            @Param("courseIds") java.util.Collection<UUID> courseIds,
+            @Param("fromDate") LocalDate fromDate,
+            @Param("toDate") LocalDate toDate
+    );
+
+    @Query("""
+        select distinct e
+        from StudentEnrollment e
         left join fetch e.coursePurchase p
         left join fetch p.trainingPlan
         join e.schedules enrollmentScheduleLink

@@ -63,6 +63,13 @@ public final class TrainingPlanDTO {
     ) {
     }
 
+    public record Capabilities(
+            boolean canUpdate,
+            boolean canEditStructure,
+            boolean canDelete
+    ) {
+    }
+
     public record SimpleResponse(
             UUID trainingPlanId,
             CourseDTO.BriefResponse course,
@@ -73,8 +80,54 @@ public final class TrainingPlanDTO {
             int includedSessionCount,
             BigDecimal basePrice,
             BigDecimal finalPrice,
-            TrainingPlanStatus status
+            TrainingPlanStatus status,
+            boolean configurationLocked,
+            Capabilities capabilities
     ) {
+        public SimpleResponse(
+                UUID trainingPlanId,
+                CourseDTO.BriefResponse course,
+                int requiredSessionsPerWeek,
+                int standardSessionsPerWeek,
+                ScheduleLevel level,
+                int durationMonths,
+                int includedSessionCount,
+                BigDecimal basePrice,
+                BigDecimal finalPrice,
+                TrainingPlanStatus status
+        ) {
+            this(
+                    trainingPlanId,
+                    course,
+                    requiredSessionsPerWeek,
+                    standardSessionsPerWeek,
+                    level,
+                    durationMonths,
+                    includedSessionCount,
+                    basePrice,
+                    finalPrice,
+                    status,
+                    false,
+                    null
+            );
+        }
+
+        public SimpleResponse withCapabilities(boolean configurationLocked, Capabilities capabilities) {
+            return new SimpleResponse(
+                    trainingPlanId,
+                    course,
+                    requiredSessionsPerWeek,
+                    standardSessionsPerWeek,
+                    level,
+                    durationMonths,
+                    includedSessionCount,
+                    basePrice,
+                    finalPrice,
+                    status,
+                    configurationLocked,
+                    capabilities
+            );
+        }
     }
 
     public record Response(

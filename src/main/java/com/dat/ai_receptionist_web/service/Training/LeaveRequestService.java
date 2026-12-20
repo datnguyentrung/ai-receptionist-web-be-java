@@ -10,6 +10,8 @@ import com.dat.ai_receptionist_web.domain.Training.StudentSessionBooking;
 import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.dto.Training.LeaveRequestDTO;
 import com.dat.ai_receptionist_web.enums.Catalog.SessionType;
+import com.dat.ai_receptionist_web.enums.Security.PermissionDefinition;
+import com.dat.ai_receptionist_web.enums.Security.RelationshipType;
 import com.dat.ai_receptionist_web.enums.Training.AttendanceStatus;
 import com.dat.ai_receptionist_web.enums.Training.BookingSource;
 import com.dat.ai_receptionist_web.enums.Training.BookingStatus;
@@ -82,16 +84,39 @@ public class LeaveRequestService {
                 pageable.getPageSize(),
                 effectiveSort
         );
+        var context = accessContextResolver.current();
+        if (context.hasUnrestrictedRole()) {
+            return PageResponse.of(
+                    repository.findAllDetailedByStatus(status, effectivePageable),
+                    entity -> withCapabilities(mapper.toSimpleResponse(entity), entity, context)
+            );
+        }
+        boolean includeDependents = context.relationshipType() == RelationshipType.GUARDIAN;
+        if (context.activePersonId() == null && (!includeDependents || context.userId() == null)) {
+            return PageResponse.of(org.springframework.data.domain.Page.empty(effectivePageable), mapper::toSimpleResponse);
+        }
         return PageResponse.of(
-                repository.findAllDetailedByStatus(status, effectivePageable),
-                mapper::toSimpleResponse
+                repository.findAllDetailedByStatusAndScope(
+                        status, context.userId(), context.activePersonId(), includeDependents, effectivePageable),
+                entity -> withCapabilities(mapper.toSimpleResponse(entity), entity, context)
         );
     }
 
     @Transactional(readOnly = true)
     public LeaveRequestDTO.PendingCountResponse getPendingCount() {
+        var context = accessContextResolver.current();
+        if (context.hasUnrestrictedRole()) {
+            return new LeaveRequestDTO.PendingCountResponse(
+                    repository.countByStatus(LeaveRequestStatus.PENDING)
+            );
+        }
+        boolean includeDependents = context.relationshipType() == RelationshipType.GUARDIAN;
+        if (context.activePersonId() == null && (!includeDependents || context.userId() == null)) {
+            return new LeaveRequestDTO.PendingCountResponse(0L);
+        }
         return new LeaveRequestDTO.PendingCountResponse(
-                repository.countByStatus(LeaveRequestStatus.PENDING)
+                repository.countByStatusAndScope(
+                        LeaveRequestStatus.PENDING, context.userId(), context.activePersonId(), includeDependents)
         );
     }
 
@@ -104,7 +129,49 @@ public class LeaveRequestService {
 
     @Transactional(readOnly = true)
     public LeaveRequestDTO.Response get(UUID id) {
-        return mapper.toResponse(detailed(id));
+        var context = accessContextResolver.current();
+        if (context.hasUnrestrictedRole()) {
+            LeaveRequest entity = detailed(id);
+            return withCapabilities(mapper.toResponse(entity), entity, context);
+        }
+        boolean includeDependents = context.relationshipType() == RelationshipType.GUARDIAN;
+        if (context.activePersonId() == null && (!includeDependents || context.userId() == null)) {
+            throw new ApiException(TrainingErrorCode.LEAVE_REQUEST_NOT_FOUND);
+        }
+        LeaveRequest request = repository.findAccessibleDetailedById(
+                        id, context.userId(), context.activePersonId(), includeDependents)
+                .orElseThrow(() -> new ApiException(TrainingErrorCode.LEAVE_REQUEST_NOT_FOUND));
+        return withCapabilities(mapper.toResponse(request), request, context);
+    }
+
+    private LeaveRequestDTO.SimpleResponse withCapabilities(
+            LeaveRequestDTO.SimpleResponse base,
+            LeaveRequest entity,
+            com.dat.ai_receptionist_web.service.Security.access.AccessContext context
+    ) {
+        return base == null ? null : base.withCapabilities(evaluateCapabilities(entity, context));
+    }
+
+    private LeaveRequestDTO.Response withCapabilities(
+            LeaveRequestDTO.Response base,
+            LeaveRequest entity,
+            com.dat.ai_receptionist_web.service.Security.access.AccessContext context
+    ) {
+        return base == null ? null : base.withCapabilities(evaluateCapabilities(entity, context));
+    }
+
+    private LeaveRequestDTO.Capabilities evaluateCapabilities(
+            LeaveRequest entity,
+            com.dat.ai_receptionist_web.service.Security.access.AccessContext context
+    ) {
+        boolean unrestricted = context.hasUnrestrictedRole();
+        UUID ownerPersonId = entity.getPerson() != null ? entity.getPerson().getPersonId() : null;
+        boolean isOwner = ownerPersonId != null && ownerPersonId.equals(context.activePersonId());
+        boolean canReview = unrestricted
+                || (context.hasPermission(PermissionDefinition.LEAVE_REQUEST_REVIEW.getCode()) && !isOwner);
+        boolean canCancel = unrestricted
+                || (context.hasPermission(PermissionDefinition.LEAVE_REQUEST_UPDATE.getCode()) && isOwner);
+        return new LeaveRequestDTO.Capabilities(canReview, canReview, canCancel);
     }
 
     @Transactional(readOnly = true)
@@ -212,8 +279,8 @@ public class LeaveRequestService {
 
     @Transactional
     public LeaveRequestDTO.Response approve(UUID id, String note) {
-        requireAdminReviewer();
         LeaveRequest request = pending(id);
+        requireReviewer(request);
 
         StudentEnrollment enrollment = request.getStudentEnrollment();
         if (enrollment != null) {
@@ -401,8 +468,8 @@ public class LeaveRequestService {
             LeaveRequestStatus status,
             String note
     ) {
-        requireAdminReviewer();
         LeaveRequest request = pending(id);
+        requireReviewer(request);
         request.setStatus(status);
         request.setReviewedByUser(currentUser());
         request.setReviewedAt(LocalDateTime.now());
@@ -577,9 +644,30 @@ public class LeaveRequestService {
                 .orElseThrow(() -> new ApiException(TrainingErrorCode.LEAVE_REQUEST_NOT_FOUND));
     }
 
-    private void requireAdminReviewer() {
-        if (!accessContextResolver.current().hasUnrestrictedRole()) {
-            throw new ApiException(TrainingErrorCode.LEAVE_REQUEST_REVIEW_ADMIN_REQUIRED);
+    private void requireReviewer(LeaveRequest request) {
+        var context = accessContextResolver.current();
+        if (context.hasUnrestrictedRole()) {
+            return;
+        }
+        if (!context.hasPermission(PermissionDefinition.LEAVE_REQUEST_REVIEW.getCode())) {
+            throw new ApiException(SecurityErrorCode.ACCESS_DENIED);
+        }
+        if (context.activePersonId() == null
+                || request.getClassSession() == null
+                || request.getClassSession().getCourse() == null
+                || courseStaffAssignmentRepository == null) {
+            throw new ApiException(TrainingErrorCode.COURSE_STAFF_ASSIGNMENT_NOT_EFFECTIVE);
+        }
+        var assignments = courseStaffAssignmentRepository.findEffectiveAssignmentsForStaffCourseOnDate(
+                context.activePersonId(),
+                request.getClassSession().getCourse().getCourseId(),
+                request.getClassSession().getSessionDate()
+        );
+        if (assignments.size() > 1) {
+            throw new ApiException(TrainingErrorCode.COURSE_STAFF_ASSIGNMENT_AMBIGUOUS);
+        }
+        if (assignments.isEmpty() || !assignments.getFirst().getAssignmentStatus().allowsPolicyAccess()) {
+            throw new ApiException(TrainingErrorCode.COURSE_STAFF_ASSIGNMENT_NOT_EFFECTIVE);
         }
     }
 

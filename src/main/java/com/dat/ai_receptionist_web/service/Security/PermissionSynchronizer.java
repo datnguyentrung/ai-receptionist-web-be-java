@@ -11,6 +11,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -29,6 +31,8 @@ public class PermissionSynchronizer implements ApplicationRunner {
     private final RoleRepository roleRepository;
     private final TenantRepository tenantRepository;
     private final TransactionTemplate transactionTemplate;
+    @Autowired(required = false)
+    private CacheManager cacheManager;
 
     public PermissionSynchronizer(
             PermissionRepository permissionRepository,
@@ -63,11 +67,23 @@ public class PermissionSynchronizer implements ApplicationRunner {
             if (obsoleteCodes != null && !obsoleteCodes.isEmpty()) {
                 deleteObsoletePermissions(obsoleteCodes);
             }
+            evictPermissionListCache();
             return;
         }
         Set<String> obsoleteCodes = syncDefinitions();
         if (!obsoleteCodes.isEmpty()) {
             deleteObsoletePermissions(obsoleteCodes);
+        }
+        evictPermissionListCache();
+    }
+
+    private void evictPermissionListCache() {
+        if (cacheManager == null) {
+            return;
+        }
+        Cache cache = cacheManager.getCache("permissionList");
+        if (cache != null) {
+            cache.clear();
         }
     }
 

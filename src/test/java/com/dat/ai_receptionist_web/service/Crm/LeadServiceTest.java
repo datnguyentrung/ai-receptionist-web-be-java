@@ -121,10 +121,10 @@ class LeadServiceTest {
         var referrer=User.builder().userId(UUID.randomUUID()).build();
         for(var channel:java.util.Arrays.asList(null,com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel.TBOT,
             com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel.STAFF_APP)) {
-            var lead=Lead.builder().intakeChannel(channel).referredByUser(referrer)
+            var lead=Lead.builder().status(LeadStatus.NEW).intakeChannel(channel).referredByUser(referrer)
                 .acquisitionSource(com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource.FACEBOOK).build();
             actual.updateEntity(new LeadDTO.UpdateRequest("A","0901234567",null,dob,LeadStatus.CONVERTED,null,null,null,null,null,null,null,null,null,null),lead);
-            assertThat(lead.getStatus()).isEqualTo(LeadStatus.CONVERTED);
+            assertThat(lead.getStatus()).isEqualTo(LeadStatus.NEW);
             assertThat(lead.getIntakeChannel()).isEqualTo(channel);
             assertThat(lead.getReferredByUser()).isSameAs(referrer);
             assertThat(lead.getAcquisitionSource()).isEqualTo(com.dat.ai_receptionist_web.enums.Crm.LeadAcquisitionSource.FACEBOOK);

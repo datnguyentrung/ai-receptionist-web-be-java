@@ -242,7 +242,6 @@ app:
     game-missions-cron: ${APP_BACKGROUND_GAME_MISSIONS_CRON:0 5 0 * * *}
     marketing-notifications-cron: ${APP_BACKGROUND_MARKETING_NOTIFICATIONS_CRON:0 0 8 * * *}
     feature-reconcile-delay-ms: ${APP_BACKGROUND_FEATURE_RECONCILE_DELAY_MS:30000}
-    feature-heartbeat-delay-ms: ${APP_BACKGROUND_FEATURE_HEARTBEAT_DELAY_MS:20000}
     sparring-room-tick-ms: ${APP_BACKGROUND_SPARRING_ROOM_TICK_MS:1000}
     sparring-practice-tick-ms: ${APP_BACKGROUND_SPARRING_PRACTICE_TICK_MS:200}
     sparring-video-cleanup-cron: ${APP_BACKGROUND_SPARRING_VIDEO_CLEANUP_CRON:0 15 3 * * *}

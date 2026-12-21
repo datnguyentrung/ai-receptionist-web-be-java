@@ -1,11 +1,13 @@
 package com.dat.ai_receptionist_web.error;
 
 import com.dat.ai_receptionist_web.error.code.GeneralErrorCode;
+import com.dat.ai_receptionist_web.service.Security.ActivityFeatureAccess;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import lombok.RequiredArgsConstructor;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -19,12 +21,27 @@ import java.util.List;
 import java.util.Map;
 
 @Component
-@RequiredArgsConstructor
 public class ApiErrorResponseFactory {
     public static final String CORRELATION_ID_HEADER = "X-Correlation-Id";
     public static final String CORRELATION_ID_MDC_KEY = "correlationId";
+    public static final String FEATURE_FLAGS_VERSION_HEADER = "X-Feature-Flags-Version";
 
     private final ObjectMapper objectMapper;
+    private final ActivityFeatureAccess featureAccess;
+
+    public ApiErrorResponseFactory(ObjectMapper objectMapper) {
+        this(objectMapper, (ActivityFeatureAccess) null);
+    }
+
+    @Autowired
+    public ApiErrorResponseFactory(ObjectMapper objectMapper, ObjectProvider<ActivityFeatureAccess> featureAccess) {
+        this(objectMapper, featureAccess.getIfAvailable());
+    }
+
+    public ApiErrorResponseFactory(ObjectMapper objectMapper, ActivityFeatureAccess featureAccess) {
+        this.objectMapper = objectMapper;
+        this.featureAccess = featureAccess;
+    }
 
     public ResponseEntity<ProblemDetail> response(ApiException exception, HttpServletRequest request) {
         return response(exception.getErrorCode(), exception.responseDetail(), request);
@@ -57,6 +74,10 @@ public class ApiErrorResponseFactory {
         response.setStatus(problemDetail.getStatus());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
+        String version = currentFeatureFlagsVersion();
+        if (version != null) {
+            response.setHeader(FEATURE_FLAGS_VERSION_HEADER, version);
+        }
         objectMapper.writeValue(response.getWriter(), body(problemDetail));
     }
 
@@ -77,9 +98,21 @@ public class ApiErrorResponseFactory {
     }
 
     private ResponseEntity<ProblemDetail> buildResponse(ProblemDetail problemDetail) {
-        return ResponseEntity.status(problemDetail.getStatus())
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(problemDetail);
+        var builder = ResponseEntity.status(problemDetail.getStatus())
+                .contentType(MediaType.APPLICATION_JSON);
+        String version = currentFeatureFlagsVersion();
+        if (version != null) {
+            builder.header(FEATURE_FLAGS_VERSION_HEADER, version);
+        }
+        return builder.body(problemDetail);
+    }
+
+    private String currentFeatureFlagsVersion() {
+        if (featureAccess == null) {
+            return null;
+        }
+        String version = featureAccess.currentVersion();
+        return (version != null && !version.isBlank()) ? version : null;
     }
 
     private Map<String, Object> body(ProblemDetail problemDetail) {

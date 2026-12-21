@@ -51,6 +51,7 @@ public class ActivityFeatureFlagService {
  private final RedisMessageListenerContainer listener;
  private volatile Consumer<ActivityFeatureSnapshot> events = ignored -> {};
  private volatile ActivityFeatureSnapshot lastLoad;
+ private volatile ActivityFeatureSnapshot cachedSnapshot;
  public ActivityFeatureFlagService(JdbcTemplate jdbc, StringRedisTemplate redis, PlatformTransactionManager manager, io.micrometer.core.instrument.MeterRegistry metrics) {
   this.metrics=metrics;
   this.jdbc=jdbc; this.redis=redis;
@@ -59,7 +60,11 @@ public class ActivityFeatureFlagService {
   listener=new RedisMessageListenerContainer();
   listener.setConnectionFactory(Objects.requireNonNull(redis.getConnectionFactory()));
   listener.addMessageListener((message,pattern)-> {
-   try { events.accept(json.readValue(message.getBody(),ActivityFeatureSnapshot.class)); }
+   try {
+    var snapshot = json.readValue(message.getBody(), ActivityFeatureSnapshot.class);
+    remember(snapshot);
+    events.accept(snapshot);
+   }
    catch(Exception e) { log.warn("Invalid feature flag notification",e); }
   },new ChannelTopic(CHANNEL));
  }
@@ -69,15 +74,34 @@ public class ActivityFeatureFlagService {
  }
  @PreDestroy void stop() throws Exception { listener.destroy(); }
  public void onSnapshot(Consumer<ActivityFeatureSnapshot> consumer) { events=consumer; }
+ public String currentVersion() {
+  var snapshot = cachedSnapshot;
+  return snapshot != null ? snapshot.version() : null;
+ }
  public Map<String,Boolean> listAll() { return snapshot().features(); }
  public boolean isEnabled(String id) { return snapshot().features().getOrDefault(id,true); }
+ private void remember(ActivityFeatureSnapshot candidate) {
+  if (candidate == null || candidate.version() == null || !candidate.version().matches("0|[1-9][0-9]*")) return;
+  var current = cachedSnapshot;
+  if (current == null || compareVersions(candidate.version(), current.version()) >= 0) {
+   cachedSnapshot = candidate;
+  }
+ }
+ private static int compareVersions(String left, String right) {
+  if (left.length() != right.length()) return Integer.compare(left.length(), right.length());
+  return left.compareTo(right);
+ }
  private ActivityFeatureSnapshot cached() {
   try {
    String value=redis.opsForValue().get(KEY);
    if(value==null)return null;
    var result=json.readValue(value,ActivityFeatureSnapshot.class);
    long age=System.currentTimeMillis()-result.verifiedAt();
-   return "GLOBAL".equals(result.scope()) && result.version()!=null && result.version().matches("0|[1-9][0-9]*") && age>=-5000 && age<60000?result:null;
+   if ("GLOBAL".equals(result.scope()) && result.version()!=null && result.version().matches("0|[1-9][0-9]*") && age>=-5000 && age<60000) {
+    remember(result);
+    return result;
+   }
+   return null;
   } catch(Exception e) { return null; }
  }
  public ActivityFeatureSnapshot snapshot() {
@@ -97,7 +121,7 @@ public class ActivityFeatureFlagService {
     for(int i=0;i<20;i++) { Thread.sleep(50); hit=cached(); if(hit!=null)return hit; }
     throw unavailable();
    }
-   loaded=readDatabase(null,null); lastLoad=loaded;
+   loaded=readDatabase(null,null); lastLoad=loaded; remember(loaded);
    if(distributed)store(loaded,owner);
    return loaded;
   } catch(InterruptedException e) { Thread.currentThread().interrupt(); throw unavailable(); }
@@ -140,10 +164,12 @@ public class ActivityFeatureFlagService {
  }
  public ActivityFeatureSnapshot upsert(String id,boolean enabled) {
   var result=load(id,enabled); // TransactionTemplate returns after commit.
+  remember(result.snapshot());
   if(result.changed())publish(result.snapshot());
   return result.snapshot();
  }
  private void publish(ActivityFeatureSnapshot value) {
+  remember(value);
   store(value); events.accept(value);
   try { redis.convertAndSend(CHANNEL,json.writeValueAsString(value)); }
   catch(Exception e) { metrics.counter("activity.features.publish.failure").increment(); log.warn("Feature publish failed; reconciliation will retry",e); }

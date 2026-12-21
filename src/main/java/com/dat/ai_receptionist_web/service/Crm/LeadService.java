@@ -86,6 +86,7 @@ public class LeadService {
     private LeadDTO.Response create(LeadDTO.CreateRequest request, com.dat.ai_receptionist_web.enums.Crm.LeadIntakeChannel channel) {
         Lead entity = new Lead();
         mapper.updateEntity(request, entity);
+        entity.setStatus(com.dat.ai_receptionist_web.enums.Crm.LeadStatus.NEW);
         entity.setIntakeChannel(channel);
         applyRelations(entity, request.assignedUserId(), request.assignedPersonId(), request.convertedPersonId(), request.referredByPersonId());
         if(request.referralJourneyToken()!=null||request.referredByUserId()!=null||request.marketingContentId()!=null)

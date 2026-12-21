@@ -69,4 +69,18 @@ class ActivityFeatureFlagServiceTest {
    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
   verify(redis,never()).convertAndSend(anyString(),any());
  }
+ @Test void currentVersionReadsInMemoryCacheWithoutExtraQueriesAndTracksUpserts() throws Exception {
+  assertThat(flags.currentVersion()).isNull();
+  var snapshot=new ActivityFeatureSnapshot("GLOBAL","7","now",Map.of("sparring",false),System.currentTimeMillis());
+  when(values.get(ActivityFeatureFlagService.KEY)).thenReturn(new ObjectMapper().writeValueAsString(snapshot));
+  assertThat(flags.isEnabled("sparring")).isFalse();
+  assertThat(flags.currentVersion()).isEqualTo("7");
+  verify(values,times(1)).get(ActivityFeatureFlagService.KEY);
+  verifyNoInteractions(jdbc);
+
+  when(jdbc.queryForMap(anyString())).thenReturn(Map.of("version",7L,"updated_at","now"),Map.of("version",8L,"updated_at","later"));
+  when(jdbc.queryForList(anyString(),eq(Boolean.class),eq("sparring"))).thenReturn(List.of(false));
+  flags.upsert("sparring",true);
+  assertThat(flags.currentVersion()).isEqualTo("8");
+ }
 }

@@ -33,6 +33,9 @@ public interface TrialRegistrationRepository extends JpaRepository<TrialRegistra
 
     boolean existsByLead_LeadId(UUID leadId);
 
+    boolean existsByTenantIdAndLead_LeadIdAndStatus(
+            UUID tenantId, UUID leadId, com.dat.ai_receptionist_web.enums.Crm.TrialRegistrationStatus status);
+
     boolean existsByClassSession_ClassSessionId(UUID classSessionId);
 
     @EntityGraph(attributePaths = {"lead", "coachPerson", "classSession", "classSession.course"})

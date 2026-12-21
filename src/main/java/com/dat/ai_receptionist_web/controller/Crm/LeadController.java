@@ -2,6 +2,7 @@ package com.dat.ai_receptionist_web.controller.Crm;
 
 import com.dat.ai_receptionist_web.dto.Crm.LeadDTO;
 import com.dat.ai_receptionist_web.dto.PageResponse;
+import com.dat.ai_receptionist_web.service.Crm.LeadLifecycleService;
 import com.dat.ai_receptionist_web.service.Crm.LeadService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class LeadController {
     private final LeadService service;
+    private final LeadLifecycleService lifecycleService;
 
     /**
      * Lấy danh sách khách hàng tiềm năng theo bộ lọc và phân trang.
@@ -103,6 +105,49 @@ public class LeadController {
             @Valid @RequestBody LeadDTO.AssignRequest request
     ) {
         return service.assign(id, request.assignedUserId(), request.assignedPersonId());
+    }
+
+    /**
+     * Xác nhận đã liên hệ tư vấn khách hàng tiềm năng.
+     */
+    @PostMapping("/{id}/contact")
+    @PreAuthorize(
+            "hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).LEAD_UPDATE.getCode())")
+    public LeadDTO.Response confirmContact(@PathVariable UUID id) {
+        return lifecycleService.confirmContact(id);
+    }
+
+    /**
+     * Đánh dấu khách hàng ngừng chăm sóc (LOST).
+     */
+    @PostMapping("/{id}/lost")
+    @PreAuthorize(
+            "hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).LEAD_UPDATE.getCode())")
+    public LeadDTO.Response markLost(@PathVariable UUID id) {
+        return lifecycleService.markLost(id);
+    }
+
+    /**
+     * Mở lại chăm sóc khách hàng từ trạng thái LOST.
+     */
+    @PostMapping("/{id}/reopen")
+    @PreAuthorize(
+            "hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).LEAD_UPDATE.getCode())")
+    public LeadDTO.Response reopen(@PathVariable UUID id) {
+        return lifecycleService.reopen(id);
+    }
+
+    /**
+     * Chuyển đổi khách hàng sang trạng thái đã ghi danh chính thức (CONVERTED).
+     */
+    @PostMapping("/{id}/convert")
+    @PreAuthorize(
+            "hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).LEAD_UPDATE.getCode())")
+    public LeadDTO.Response convert(
+            @PathVariable UUID id,
+            @RequestBody(required = false) LeadDTO.ConvertRequest request
+    ) {
+        return lifecycleService.convertToOfficial(id, request != null ? request.convertedPersonId() : null);
     }
 
     /**

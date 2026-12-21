@@ -11,4 +11,8 @@ public class ActivityFeatureAccess {
     public boolean isEnabled(String featureId) {
         return activityFeatureFlagService.isEnabled(featureId);
     }
+
+    public String currentVersion() {
+        return activityFeatureFlagService == null ? null : activityFeatureFlagService.currentVersion();
+    }
 }

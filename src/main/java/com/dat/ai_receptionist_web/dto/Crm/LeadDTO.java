@@ -154,6 +154,9 @@ public final class LeadDTO {
     ) {
     }
 
+    public record ConvertRequest(UUID convertedPersonId) {
+    }
+
     public record Response(
             UUID leadId,
             String fullName,

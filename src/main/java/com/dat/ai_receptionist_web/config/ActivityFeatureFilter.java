@@ -57,8 +57,11 @@ public class ActivityFeatureFilter extends OncePerRequestFilter {
     static String featureFor(String path, String method) {
         // Self-service profile/password is independent of user administration.
         if (path.equals("/api/v1/users/me") || path.startsWith("/api/v1/users/me/")) return null;
-        if ("GET".equals(method) && (path.equals("/api/v1/session-attendances")
-                || path.equals("/api/v1/coach-timesheets"))) return "attendance-history";
+        if (("GET".equals(method) || "HEAD".equals(method))
+                && (path.equals("/api/v1/session-attendances")
+                    || path.startsWith("/api/v1/session-attendances/")
+                    || path.equals("/api/v1/coach-timesheets")
+                    || path.startsWith("/api/v1/coach-timesheets/"))) return "attendance-history";
         return ROUTES.stream().filter(route -> path.equals(route.prefix()) || path.startsWith(route.prefix() + "/"))
                 .map(Route::feature).findFirst().orElse(null);
     }
@@ -76,18 +79,29 @@ public class ActivityFeatureFilter extends OncePerRequestFilter {
         if (feature != null) {
             try { enabled = access.isEnabled(feature); }
             catch (org.springframework.web.server.ResponseStatusException unavailable) {
+                setFeatureVersionHeader(response);
                 var error = errors.legacy("FEATURE_STATE_UNAVAILABLE", HttpStatus.SERVICE_UNAVAILABLE,
                         "Feature state unavailable", "Feature state cannot be verified. Please retry.");
                 errors.write(response, errors.problem(error, error.defaultDetail(), request));
                 return;
             }
         }
+        setFeatureVersionHeader(response);
         if (!enabled) {
             var error = errors.legacy("FEATURE_DISABLED", HttpStatus.FORBIDDEN,
                     "Feature unavailable", "This feature is currently unavailable");
-            errors.write(response, errors.problem(error, error.defaultDetail(), request));
+            var problem = errors.problem(error, error.defaultDetail(), request);
+            problem.setProperty("featureId", feature);
+            errors.write(response, problem);
             return;
         }
         chain.doFilter(request, response);
+    }
+
+    private void setFeatureVersionHeader(HttpServletResponse response) {
+        String version = access.currentVersion();
+        if (version != null && !version.isBlank()) {
+            response.setHeader(ApiErrorResponseFactory.FEATURE_FLAGS_VERSION_HEADER, version);
+        }
     }
 }

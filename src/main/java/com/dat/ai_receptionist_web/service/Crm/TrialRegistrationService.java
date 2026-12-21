@@ -43,6 +43,8 @@ public class TrialRegistrationService {
     private NotificationEngine notificationEngine;
     @Autowired(required = false)
     private com.dat.ai_receptionist_web.service.Notification.engine.NotificationScheduleCoordinator scheduleCoordinator;
+    @Autowired(required = false)
+    private LeadLifecycleService leadLifecycleService;
 
     @Transactional(readOnly = true)
     public PageResponse<TrialRegistrationDTO.SimpleResponse> list(
@@ -69,6 +71,10 @@ public class TrialRegistrationService {
         entity.setLead(lead(tenantId, request.leadId()));
         applyRelations(tenantId, entity, request.classSessionId(), request.coachPersonId());
         TrialRegistration saved = repository.save(entity);
+        repository.flush();
+        if (leadLifecycleService != null && saved.getLead() != null) {
+            leadLifecycleService.syncFromTrialChange(tenantId, saved.getLead().getLeadId());
+        }
         if (notificationEngine != null
                 && saved.getStatus() == com.dat.ai_receptionist_web.enums.Crm.TrialRegistrationStatus.BOOKED
                 && saved.getCoachPerson() != null
@@ -104,6 +110,10 @@ public class TrialRegistrationService {
         mapper.updateEntity(request, entity);
         applyRelations(tenantId, entity, request.classSessionId(), request.coachPersonId());
         TrialRegistration saved = repository.save(entity);
+        repository.flush();
+        if (leadLifecycleService != null && saved.getLead() != null) {
+            leadLifecycleService.syncFromTrialChange(tenantId, saved.getLead().getLeadId());
+        }
         publishTrialUpdateNotifications(saved, oldStatus, oldSessionId, oldTimeLabel);
         if (scheduleCoordinator != null && saved.getCoachFeedback() != null && !saved.getCoachFeedback().isBlank()) {
             scheduleCoordinator.stopReminder(NotificationEventCode.TRIAL_FEEDBACK_REQUIRED, saved.getTrialRegistrationId());
@@ -179,7 +189,14 @@ public class TrialRegistrationService {
 
     @Transactional
     public void delete(UUID id) {
-        repository.delete(findDetailed(id));
+        UUID tenantId = TenantContext.requireTenantId();
+        TrialRegistration existing = findDetailed(id);
+        UUID leadId = existing.getLead() != null ? existing.getLead().getLeadId() : null;
+        repository.delete(existing);
+        repository.flush();
+        if (leadLifecycleService != null && leadId != null) {
+            leadLifecycleService.syncFromTrialChange(tenantId, leadId);
+        }
     }
 
     private TrialRegistration findDetailed(UUID id) {

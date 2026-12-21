@@ -12,6 +12,8 @@ public enum CrmErrorCode implements ErrorCode {
             "Lead not found", "Lead not found"),
     LEAD_IN_USE("LEAD_IN_USE", HttpStatus.CONFLICT,
             "Lead is in use", "Lead has trial registrations and cannot be deleted"),
+    LEAD_INVALID_TRANSITION("LEAD_INVALID_TRANSITION", HttpStatus.CONFLICT,
+            "Invalid lead status transition", "Lead status transition is not allowed"),
     TRIAL_REGISTRATION_NOT_FOUND("TRIAL_REGISTRATION_NOT_FOUND", HttpStatus.NOT_FOUND,
             "Trial registration not found", "Trial registration not found");
 

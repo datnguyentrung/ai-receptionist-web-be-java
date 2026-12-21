@@ -183,4 +183,19 @@ class ApiErrorResponseFactoryTest {
                 assertThat(response.getHeader(ApiErrorResponseFactory.CORRELATION_ID_HEADER)).isEqualTo("incoming-cid");
                 assertThat(MDC.get(ApiErrorResponseFactory.CORRELATION_ID_MDC_KEY)).isNull();
         }
+
+        @Test
+        void globalExceptionResponseIncludesFeatureFlagsVersionHeaderFromCache() {
+                var featureAccess = mock(com.dat.ai_receptionist_web.service.Security.ActivityFeatureAccess.class);
+                when(featureAccess.currentVersion()).thenReturn("99");
+                var versionedFactory = new ApiErrorResponseFactory(objectMapper, featureAccess);
+                var globalException = new com.dat.ai_receptionist_web.error.GlobalException(versionedFactory);
+                MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/courses/missing");
+
+                var response = globalException.handleApiException(new ApiException(CatalogErrorCode.COURSE_NOT_FOUND), request);
+
+                assertThat(response.getStatusCode().value()).isEqualTo(404);
+                assertThat(response.getHeaders().getFirst(ApiErrorResponseFactory.FEATURE_FLAGS_VERSION_HEADER))
+                                .isEqualTo("99");
+        }
 }

@@ -130,7 +130,7 @@ public final class LeadDTO {
             LocalDate birthDate,
             LeadAcquisitionSource acquisitionSource,
             UUID referredByUserId,
-            String referredByUserName,
+            String referredByPersonName,
             String assignedUserName,
             String assignedPersonName,
             LeadIntakeChannel intakeChannel,

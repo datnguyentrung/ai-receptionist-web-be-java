@@ -50,4 +50,18 @@ public final class MarketingAnalyticsDTO {
     }
     public record UserPerformance(Overview overview,List<Progress> kpi,Long recruitmentRewardEligible,String rewardStatus) {
     }
+    public record StaffProfile(String fullName, List<String> teamNames) {}
+    public record StaffKpiItem(UUID marketingTargetId, MarketingTargetType targetType, MarketingTargetPeriod periodType,
+                               MarketingTargetScope scope, LocalDate periodStart, LocalDate periodEnd, int targetValue,
+                               Long actualValue, Double completionPercentage) {}
+    public record StaffKpi(LocalDate asOfDate, List<StaffKpiItem> items) {}
+    public record StaffMonth(java.time.YearMonth month, long paidEnrollmentCount) {}
+    public record StaffTrend(int year, List<StaffMonth> points) {}
+    public record StaffCurrent(StaffProfile staff, StaffKpi currentKpi, StaffTrend monthlyTrend) {}
+    public record StaffRecruitment(long paidEnrollmentCount, long leadCount, long trialAttendedCount,
+                                   Double conversionPercentage, long overdueCount) {}
+    public record StaffContent(long contentPrimary, long contentParticipated, Long primaryViews) {}
+    public record StaffReferral(long newVisitors, long chatStarted, long leadCount, long paidEnrollmentCount) {}
+    public record StaffReport(LocalDate fromDate, LocalDate toDate, StaffRecruitment recruitment,
+                              StaffContent content, StaffReferral referral) {}
 }

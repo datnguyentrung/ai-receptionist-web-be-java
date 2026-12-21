@@ -47,7 +47,8 @@ class MarketingAuthorizationContractTest {
                 var mapping=org.springframework.core.annotation.AnnotatedElementUtils.findMergedAnnotation(method,RequestMapping.class);
                 if(mapping==null)continue;
                 for(String path:mapping.value())for(var verb:mapping.method()) {
-                    String key=verb+" "+(prefix+path).replaceAll("[{][^}]+[}]","{}");
+                    String key=verb+" "+(prefix+path).replaceAll("[{][^}]+[}]","{}")
+                            + Arrays.toString(Arrays.stream(mapping.params()).sorted().toArray());
                     assertThat(routes.add(key)).as(key).isTrue();
                 }
             }

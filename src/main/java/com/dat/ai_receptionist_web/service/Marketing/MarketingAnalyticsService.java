@@ -205,4 +205,35 @@ public class MarketingAnalyticsService {
         return new UserPerformance(result,targets.userProgress(id,result.fromDate()),result.recruitment().paidEnrollmentCount(),
         "FINANCIAL_AND_FIRST_PURCHASE_RULE_APPLIED_NO_MONETARY_REWARD_CALCULATED");
     }
+
+    public StaffCurrent staffCurrent(UUID id, boolean canReadPerformance, boolean canReadRoster) {
+        var tenant = access.tenant();
+        boolean administrator = access.administrator();
+        var actor = access.actor();
+        boolean analyticsVisible = canReadPerformance && (administrator || id.equals(actor));
+        if (!analyticsVisible && !canReadRoster) {
+            throw new org.springframework.security.access.AccessDeniedException("Staff outside permitted scope");
+        }
+        if (analyticsVisible) access.historicalUser(id);
+        var staff = repository.staffProfile(tenant, id, actor, administrator, canReadRoster, analyticsVisible);
+        if (!analyticsVisible) return new StaffCurrent(staff, null, null);
+
+        var today = LocalDate.now();
+        var yearStart = today.withDayOfYear(1);
+        var filter = staffFilter(id, yearStart, today.plusDays(1));
+        var params = repository.params(tenant, filter.fromDate(), filter.toDate(), filter);
+        return new StaffCurrent(staff, new StaffKpi(today, targets.staffProgressForAuthorizedUser(id, today)),
+                new StaffTrend(today.getYear(), repository.staffMonths(params)));
+    }
+
+    public StaffReport staffReport(UUID id, LocalDate fromDate, LocalDate toDate) {
+        var filter = normalize(staffFilter(id, fromDate, toDate));
+        var params = repository.params(access.tenant(), filter.fromDate(), filter.toDate(), filter);
+        return new StaffReport(filter.fromDate(), filter.toDate(), repository.staffRecruitment(params),
+                repository.staffContent(params), repository.staffReferral(params));
+    }
+
+    private Filter staffFilter(UUID id, LocalDate fromDate, LocalDate toDate) {
+        return new Filter(fromDate, toDate, null, id, null, null, null, null, false, null, null);
+    }
 }

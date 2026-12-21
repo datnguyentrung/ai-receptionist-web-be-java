@@ -46,7 +46,8 @@ class MarketingPostgresIntegrationTest {
             CREATE TABLE security.role_permission(tenant_id uuid,role_id varchar(50),permission_id integer);
             CREATE TABLE security.user_role(tenant_id uuid,user_id uuid,role_id varchar(50));
             CREATE TABLE core.tenant_membership(tenant_id uuid REFERENCES core.tenant,user_id uuid REFERENCES security.users,status varchar(30),UNIQUE(tenant_id,user_id));
-            CREATE TABLE core.person(person_id uuid PRIMARY KEY,tenant_id uuid,start_date date);
+            CREATE TABLE core.person(person_id uuid PRIMARY KEY,tenant_id uuid,start_date date,full_name text);
+            CREATE TABLE core.user_person(user_person_id uuid PRIMARY KEY,tenant_id uuid,user_id uuid,person_id uuid,active boolean);
             CREATE TABLE crm.lead(lead_id uuid PRIMARY KEY,tenant_id uuid REFERENCES core.tenant,created_at timestamp NOT NULL,converted_person_id uuid,assigned_user_id uuid,last_contacted_at timestamp,next_follow_up_at timestamp,status varchar(30),birth_date date,UNIQUE(tenant_id,lead_id));
             CREATE TABLE crm.trial_registration(tenant_id uuid,lead_id uuid,status varchar(30),checked_in_at timestamp,class_session_id uuid);
             CREATE TABLE finance.wallet_transaction(wallet_transaction_id uuid PRIMARY KEY,tenant_id uuid,type varchar(40),status varchar(30),direction varchar(20),amount numeric,created_at timestamp,external_reference varchar(255));
@@ -70,6 +71,9 @@ class MarketingPostgresIntegrationTest {
         jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V64__finalize_marketing_shared_accounts.sql")));
         jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V65__marketing_account_team_tenant_default.sql")));
         jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V68__lead_intake_channel.sql")));
+        // This fixture retains the V46 user constraints for its migration assertions.
+        // The production schema also has person_id from V47 and retains user_id through V66.
+        jdbc.execute("ALTER TABLE marketing.marketing_team_member ADD COLUMN person_id uuid REFERENCES core.person(person_id)");
         analytics=new MarketingAnalyticsRepository(new NamedParameterJdbcTemplate(source));
     }
     @BeforeEach void setup()
@@ -150,9 +154,55 @@ class MarketingPostgresIntegrationTest {
         assertThat(analytics.recruitmentBuckets(params,"day")).hasSize(1);
         assertThat(analytics.performance(params,false,"PAID_ENROLLMENT","PAID_ENROLLMENT","MONTHLY",org.springframework.data.domain.PageRequest.of(0,
         10)).getContent()).hasSize(1);
+        var staffFilter = new Filter(f.fromDate(), f.toDate(), null, user, null, null, null, null, false, null, null);
+        var staffParams = analytics.params(tenant, f.fromDate(), f.toDate(), staffFilter);
+        assertThat(analytics.staffRecruitment(staffParams)).satisfies(staff -> {
+            assertThat(staff.trialAttendedCount()).isEqualTo(result.trialAttendedCount());
+            assertThat(staff.paidEnrollmentCount()).isEqualTo(result.paidEnrollmentCount());
+            assertThat(staff.conversionPercentage()).isEqualTo(100.0);
+        });
+        assertThat(analytics.staffMonths(staffParams)).singleElement().satisfies(month -> {
+            assertThat(month.month()).isEqualTo(YearMonth.of(2026, 11));
+            assertThat(month.paidEnrollmentCount()).isEqualTo(1);
+        });
         jdbc.update("INSERT INTO finance.wallet_transaction VALUES(?,?,'REFUND','APPROVED','CREDIT',100,'2026-11-07',?)",
         UUID.randomUUID(),tenant,tx.toString());
         assertThat(analytics.recruitment(params).paidEnrollmentCount()).isZero();
+        assertThat(analytics.staffRecruitment(staffParams).paidEnrollmentCount()).isZero();
+        assertThat(analytics.staffMonths(staffParams).getFirst().paidEnrollmentCount()).isZero();
+    }
+
+    @Test void staffProfileUsesOnlyVisibleMembershipsAndFallsBackToTheLinkedPerson() {
+        UUID team = team(), person = UUID.randomUUID(), viewer = UUID.randomUUID();
+        jdbc.update("INSERT INTO core.person VALUES(?,?,null,'Nhân sự A')", person, tenant);
+        jdbc.update("INSERT INTO core.user_person VALUES(?,?,?,?,true)", UUID.randomUUID(), tenant, user, person);
+        jdbc.update("INSERT INTO security.users VALUES(?)", viewer);
+        jdbc.update("INSERT INTO core.tenant_membership VALUES(?,?,'ACTIVE')", tenant, viewer);
+        member(team, user, "MEMBER");
+        jdbc.update("UPDATE marketing.marketing_team_member SET person_id=? WHERE tenant_id=? AND user_id=?", person, tenant, user);
+
+        assertThat(analytics.staffProfile(tenant, user, viewer, false, true, false).teamNames()).isEmpty();
+        assertThat(analytics.staffProfile(tenant, user, viewer, false, true, false).fullName()).isNull();
+        member(team, viewer, "MEMBER");
+        var roster = analytics.staffProfile(tenant, user, viewer, false, true, false);
+        assertThat(roster.teamNames()).containsExactly("Team");
+        assertThat(roster.fullName()).isEqualTo("Nhân sự A");
+        var performanceOnly = analytics.staffProfile(tenant, user, user, false, false, true);
+        assertThat(performanceOnly.teamNames()).isEmpty();
+        assertThat(performanceOnly.fullName()).isEqualTo("Nhân sự A");
+
+        var f = new Filter(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 1), null, user, null, null,
+                null, null, false, null, null);
+        var params = analytics.params(tenant, f.fromDate(), f.toDate(), f);
+        assertThat(analytics.staffContent(params)).satisfies(content -> {
+            assertThat(content.contentPrimary()).isZero();
+            assertThat(content.contentParticipated()).isZero();
+            assertThat(content.primaryViews()).isNull();
+        });
+        assertThat(analytics.staffReferral(params).newVisitors()).isEqualTo(analytics.referral(params).newVisitors());
+        jdbc.update("UPDATE marketing.marketing_team_member SET left_at=joined_at+interval '1 second' WHERE tenant_id=? AND user_id=?",
+                tenant, user);
+        assertThat(analytics.staffContent(params)).isNull();
     }
     @Test void sharedAccountLinksRejectCrossTenantAndDuplicates() {
         UUID team=team(),account=UUID.randomUUID();

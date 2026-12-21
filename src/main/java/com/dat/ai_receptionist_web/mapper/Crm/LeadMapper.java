@@ -24,7 +24,7 @@ public interface LeadMapper {
     @Mapping(target = "assignedUserId", source = "assignedUser.userId")
     @Mapping(target = "assignedPersonId", source = "assignedPerson.personId")
     @Mapping(target = "referredByUserId", source = "referredByUser.userId")
-    @Mapping(target = "referredByUserName", ignore = true)
+    @Mapping(target = "referredByPersonName", source = "referredByPerson.fullName")
     @Mapping(target = "assignedUserName", ignore = true)
     @Mapping(target = "assignedPersonName", source = "assignedPerson.fullName")
     @Mapping(target="intakeChannel",source="intakeChannel")

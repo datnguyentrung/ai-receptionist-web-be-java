@@ -11,10 +11,13 @@ import com.dat.ai_receptionist_web.service.Marketing.MarketingTeamService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -155,11 +158,31 @@ public class MarketingTeamController {
         return analytics.performance(filter, false, metric, kpiType, kpiPeriod, page);
     }
 
-    @GetMapping("/performance/users/{id}")
+    @GetMapping(value = "/performance/users/{id}", params = "!view")
     @PreAuthorize("hasAuthority('MARKETING_PERFORMANCE_READ')")
     public UserPerformance userPerformance(
             @PathVariable UUID id,
             @ModelAttribute Filter filter) {
         return analytics.userDetail(id, filter);
+    }
+
+    @GetMapping(value = "/performance/users/{id}", params = "view=staff-current")
+    @PreAuthorize("(hasAuthority('MARKETING_PERFORMANCE_READ') and hasAuthority('MARKETING_DASHBOARD_READ')) or "
+            + "(hasAuthority('MARKETING_TEAM_READ') and hasAuthority('MARKETING_TEAM_MEMBER_READ'))")
+    public StaffCurrent staffCurrent(@PathVariable UUID id, Authentication authentication) {
+        var authorities = authentication.getAuthorities().stream()
+                .map(org.springframework.security.core.GrantedAuthority::getAuthority)
+                .collect(java.util.stream.Collectors.toSet());
+        return analytics.staffCurrent(id,
+                authorities.containsAll(List.of("MARKETING_PERFORMANCE_READ", "MARKETING_DASHBOARD_READ")),
+                authorities.containsAll(List.of("MARKETING_TEAM_READ", "MARKETING_TEAM_MEMBER_READ")));
+    }
+
+    @GetMapping(value = "/performance/users/{id}", params = "view=staff-report")
+    @PreAuthorize("hasAuthority('MARKETING_PERFORMANCE_READ') and hasAuthority('MARKETING_DASHBOARD_READ')")
+    public StaffReport staffReport(@PathVariable UUID id,
+                                   @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+                                   @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate) {
+        return analytics.staffReport(id, fromDate, toDate);
     }
 }

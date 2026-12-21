@@ -84,18 +84,31 @@ public class MarketingAnalyticsRepository {
             AND life.event_type IN ('LEAVE','REACTIVATED') AND life.event_date<=CAST(wt.created_at AS date)))
             """;
 
+    private static final String ATTENDED = """
+            count(*) FILTER(WHERE EXISTS(SELECT 1 FROM crm.trial_registration tr
+                WHERE tr.tenant_id=l.tenant_id AND tr.lead_id=l.lead_id
+                AND tr.status='ATTENDED' AND tr.checked_in_at IS NOT NULL))
+            """;
+    private static final String PAID_COUNT = "count(DISTINCT l.converted_person_id) FILTER(WHERE " + PAID + ")";
+    private static final String OVERDUE = """
+            count(*) FILTER(WHERE l.next_follow_up_at<CURRENT_TIMESTAMP AND l.status NOT IN ('CONVERTED','LOST'))
+            """;
+
     private String recruitmentSelect() {
         return """
                 SELECT count(*) AS leads,
                 count(*) FILTER(WHERE l.last_contacted_at IS NOT NULL) AS contacted,
                 count(*) FILTER(WHERE EXISTS(SELECT 1 FROM crm.trial_registration tr WHERE tr.tenant_id=l.tenant_id AND tr.lead_id=l.lead_id AND tr.status<>'CANCELLED')) AS booked,
-                count(*) FILTER(WHERE EXISTS(SELECT 1 FROM crm.trial_registration tr WHERE tr.tenant_id=l.tenant_id AND tr.lead_id=l.lead_id AND tr.status='ATTENDED' AND tr.checked_in_at IS NOT NULL)) AS attended,
+                """ + ATTENDED + """
+                AS attended,
                 count(*) FILTER(WHERE (SELECT count(DISTINCT coalesce(CAST(tr.class_session_id AS text),CAST(CAST(tr.checked_in_at AS date) AS text))) FROM crm.trial_registration tr WHERE tr.tenant_id=l.tenant_id AND tr.lead_id=l.lead_id AND tr.status='ATTENDED' AND tr.checked_in_at IS NOT NULL)>=2) AS two_trials,
                 count(DISTINCT l.converted_person_id) FILTER(WHERE EXISTS(SELECT 1 FROM training.student_enrollment registration JOIN finance.course_purchase registered_purchase ON registered_purchase.tenant_id=registration.tenant_id AND registered_purchase.course_purchase_id=registration.course_purchase_id WHERE registration.tenant_id=l.tenant_id AND registered_purchase.student_person_id=l.converted_person_id AND registration.status<>'CANCELLED') AND """ + CANONICAL_CONVERSION + """
                 ) AS registered,
-                """ + "count(DISTINCT l.converted_person_id) FILTER(WHERE " + PAID + ") AS paid," + """
+                """ + PAID_COUNT + """
+                AS paid,
                 count(*) FILTER(WHERE l.assigned_user_id IS NULL AND l.status NOT IN ('CONVERTED','LOST')) AS unassigned,
-                count(*) FILTER(WHERE l.next_follow_up_at<CURRENT_TIMESTAMP AND l.status NOT IN ('CONVERTED','LOST')) AS overdue
+                """ + OVERDUE + """
+                AS overdue
                 FROM crm.lead l WHERE
                 """;
     }
@@ -106,6 +119,79 @@ public class MarketingAnalyticsRepository {
 
     public Recruitment recruitment(MapSqlParameterSource p) {
         return jdbc.queryForObject(recruitmentSelect() + leadWhere(p), p, (rs, i) -> recruitment(rs));
+    }
+
+    public StaffRecruitment staffRecruitment(MapSqlParameterSource p) {
+        String sql = "SELECT count(*) AS leads," + ATTENDED + " AS attended,"
+                + PAID_COUNT + " AS paid," + OVERDUE + " AS overdue FROM crm.lead l WHERE " + leadWhere(p);
+        return jdbc.queryForObject(sql, p, (rs, i) -> {
+            long leads = rs.getLong("leads");
+            long paid = rs.getLong("paid");
+            return new StaffRecruitment(paid, leads, rs.getLong("attended"),
+                    leads == 0 ? null : 100.0 * paid / leads, rs.getLong("overdue"));
+        });
+    }
+
+    public List<StaffMonth> staffMonths(MapSqlParameterSource p) {
+        String sql = "SELECT date_trunc('month', l.created_at)::date AS month," + PAID_COUNT
+                + " AS paid FROM crm.lead l WHERE " + leadWhere(p) + " GROUP BY 1 ORDER BY 1";
+        return jdbc.query(sql, p, (rs, i) -> new StaffMonth(
+                java.time.YearMonth.from(rs.getObject("month", LocalDate.class)), rs.getLong("paid")));
+    }
+
+    private String activeStaffParticipant() {
+        return "EXISTS(SELECT 1 FROM core.tenant_membership membership WHERE membership.tenant_id=:tenant "
+                + "AND membership.user_id=:user AND membership.status='ACTIVE' AND "
+                + participant("membership.user_id", "membership.tenant_id") + ")";
+    }
+
+    public StaffProfile staffProfile(UUID tenant, UUID user, UUID actor, boolean administrator,
+                                     boolean readRoster, boolean readPerformance) {
+        var p = new MapSqlParameterSource("tenant", tenant).addValue("user", user).addValue("actor", actor);
+        String visibleMembers = readRoster ? """
+                SELECT t.marketing_team_id, t.name AS team_name, person.full_name, tm.joined_at, tm.marketing_team_member_id
+                FROM marketing.marketing_team_member tm
+                JOIN marketing.marketing_team t ON t.tenant_id=tm.tenant_id AND t.marketing_team_id=tm.marketing_team_id
+                LEFT JOIN core.person person ON person.tenant_id=tm.tenant_id AND person.person_id=tm.person_id
+                WHERE tm.tenant_id=:tenant AND tm.user_id=:user AND tm.left_at IS NULL
+                """ + (administrator ? "" : """
+                AND EXISTS (SELECT 1 FROM marketing.marketing_team_member viewer
+                    WHERE viewer.tenant_id=tm.tenant_id AND viewer.marketing_team_id=tm.marketing_team_id
+                    AND viewer.user_id=:actor AND viewer.left_at IS NULL)
+                """) : """
+                SELECT NULL::uuid AS marketing_team_id, NULL::text AS team_name, NULL::text AS full_name, NULL::timestamp AS joined_at,
+                       NULL::uuid AS marketing_team_member_id WHERE false
+                """;
+        String fallbackName = readPerformance ? """
+                (SELECT person.full_name FROM core.user_person up
+                 JOIN core.person person ON person.tenant_id=up.tenant_id AND person.person_id=up.person_id
+                 WHERE up.tenant_id=:tenant AND up.user_id=:user AND up.active
+                   AND NULLIF(btrim(person.full_name), '') IS NOT NULL AND
+                """ + activeStaffParticipant() + " ORDER BY up.user_person_id LIMIT 1)" : "NULL";
+        String sql = "WITH visible_members AS (" + visibleMembers + ") SELECT COALESCE("
+                + "(SELECT full_name FROM visible_members WHERE NULLIF(btrim(full_name), '') IS NOT NULL "
+                + "ORDER BY joined_at, marketing_team_member_id LIMIT 1), " + fallbackName + ") AS full_name, "
+                + "ARRAY(SELECT team_name FROM visible_members GROUP BY marketing_team_id, team_name "
+                + "ORDER BY team_name, marketing_team_id) AS team_names";
+        return jdbc.queryForObject(sql, p, (rs, i) -> new StaffProfile(
+                rs.getString("full_name"), List.of((String[]) rs.getArray("team_names").getArray())));
+    }
+
+    public StaffContent staffContent(MapSqlParameterSource p) {
+        String sql = """
+                SELECT primary_content.total, primary_content.views,
+                    (SELECT count(*) FROM marketing.marketing_content_contributor cc
+                     JOIN marketing.marketing_content c ON c.tenant_id=cc.tenant_id
+                        AND c.marketing_content_id=cc.marketing_content_id
+                     WHERE cc.tenant_id=:tenant AND cc.user_id=:user
+                        AND c.published_at>=:from AND c.published_at<:to) AS participated
+                FROM (SELECT count(*) AS total, sum(c.view_count) AS views
+                      FROM marketing.marketing_content c WHERE c.tenant_id=:tenant
+                      AND c.primary_user_id=:user AND c.published_at>=:from AND c.published_at<:to) primary_content
+                WHERE
+                """ + activeStaffParticipant();
+        return jdbc.query(sql, p, (rs, i) -> new StaffContent(rs.getLong("total"), rs.getLong("participated"),
+                number(rs, "views"))).stream().findFirst().orElse(null);
     }
 
     public List<Bucket> recruitmentBuckets(
@@ -160,20 +246,35 @@ public class MarketingAnalyticsRepository {
         return jdbc.query("SELECT platform," + CONTENT + " FROM marketing.marketing_content c WHERE " + contentWhere(p) + " GROUP BY platform ORDER BY platform", p, (rs, i) -> new PlatformContent(rs.getString("platform"), content(rs)));
     }
 
-    private String referralSql(MapSqlParameterSource p) {
+    private static final String REFERRAL_COUNTS = """
+            count(DISTINCT v.visitor_id) FILTER(WHERE NOT EXISTS(SELECT 1 FROM marketing.marketing_referral_event old WHERE old.tenant_id=v.tenant_id AND old.visitor_id=v.visitor_id AND old.event_type='VISIT' AND (old.occurred_at,old.marketing_referral_event_id)<(v.occurred_at,v.marketing_referral_event_id))) AS new_visitors,
+            count(*) FILTER(WHERE EXISTS(SELECT 1 FROM marketing.marketing_referral_event ch WHERE ch.tenant_id=v.tenant_id AND ch.visit_id=v.visit_id AND ch.event_type='CHAT_STARTED' AND ch.occurred_at<:to)) AS chats,
+            coalesce(sum((SELECT count(*) FROM marketing.marketing_referral_event le WHERE le.tenant_id=v.tenant_id AND le.visit_id=v.visit_id AND le.event_type='LEAD_CREATED' AND le.occurred_at<:to)),0) AS leads,
+            coalesce(sum((SELECT count(DISTINCT l.converted_person_id) FROM marketing.marketing_referral_event le JOIN crm.lead l ON l.tenant_id=le.tenant_id AND l.lead_id=le.lead_id WHERE le.tenant_id=v.tenant_id AND le.visit_id=v.visit_id AND le.event_type='LEAD_CREATED' AND le.occurred_at<:to AND $PAID$)),0) AS paid
+            """.replace("$PAID$", PAID);
+
+    private String referralVisits(MapSqlParameterSource p) {
         String extra = "";
         if (p.getValue("team") != null) extra += " AND v.marketing_team_id=:team";
         if (p.getValue("user") != null) extra += " AND v.referrer_user_id=:user";
+        return " FROM marketing.marketing_referral_event v WHERE v.tenant_id=:tenant AND v.event_type='VISIT'"
+                + " AND v.occurred_at>=:from AND v.occurred_at<:to" + extra;
+    }
+
+    private String referralSql(MapSqlParameterSource p) {
         return """
                 SELECT count(*) AS visits,count(DISTINCT v.visitor_id) AS visitors,
-                count(DISTINCT v.visitor_id) FILTER(WHERE NOT EXISTS(SELECT 1 FROM marketing.marketing_referral_event old WHERE old.tenant_id=v.tenant_id AND old.visitor_id=v.visitor_id AND old.event_type='VISIT' AND (old.occurred_at,old.marketing_referral_event_id)<(v.occurred_at,v.marketing_referral_event_id))) AS new_visitors,
-                count(*) FILTER(WHERE EXISTS(SELECT 1 FROM marketing.marketing_referral_event ch WHERE ch.tenant_id=v.tenant_id AND ch.visit_id=v.visit_id AND ch.event_type='CHAT_STARTED' AND ch.occurred_at<:to)) AS chats,
+                """ + REFERRAL_COUNTS + """
+                ,
                 count(*) FILTER(WHERE EXISTS(SELECT 1 FROM marketing.marketing_referral_event le WHERE le.tenant_id=v.tenant_id AND le.visit_id=v.visit_id AND le.event_type='LEAD_CREATED' AND le.occurred_at<:to)) AS journeys,
-                coalesce(sum((SELECT count(*) FROM marketing.marketing_referral_event le WHERE le.tenant_id=v.tenant_id AND le.visit_id=v.visit_id AND le.event_type='LEAD_CREATED' AND le.occurred_at<:to)),0) AS leads,
-                coalesce(sum((SELECT count(DISTINCT l.converted_person_id) FROM marketing.marketing_referral_event le JOIN crm.lead l ON l.tenant_id=le.tenant_id AND l.lead_id=le.lead_id WHERE le.tenant_id=v.tenant_id AND le.visit_id=v.visit_id AND le.event_type='LEAD_CREATED' AND le.occurred_at<:to AND $PAID$)),0) AS paid,
                 count(*) FILTER(WHERE EXISTS(SELECT 1 FROM marketing.marketing_referral_event ch WHERE ch.tenant_id=v.tenant_id AND ch.visit_id=v.visit_id AND ch.event_type='CHAT_STARTED' AND ch.occurred_at<:to) AND EXISTS(SELECT 1 FROM marketing.marketing_referral_event le WHERE le.tenant_id=v.tenant_id AND le.visit_id=v.visit_id AND le.event_type='LEAD_CREATED' AND le.occurred_at<:to)) AS chat_journeys
-                FROM marketing.marketing_referral_event v WHERE v.tenant_id=:tenant AND v.event_type='VISIT' AND v.occurred_at>=:from AND v.occurred_at<:to
-                """.replace("$PAID$", PAID) + extra;
+                """ + referralVisits(p);
+    }
+
+    public StaffReferral staffReferral(MapSqlParameterSource p) {
+        return jdbc.queryForObject("SELECT " + REFERRAL_COUNTS + referralVisits(p), p, (rs, i) ->
+                new StaffReferral(rs.getLong("new_visitors"), rs.getLong("chats"), rs.getLong("leads"),
+                        rs.getLong("paid")));
     }
 
     private Referral referral(java.sql.ResultSet rs) throws java.sql.SQLException {

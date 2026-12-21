@@ -108,6 +108,19 @@ public class MarketingTargetService {
         access.historicalUser(userId);
         return progressRows(effectiveEntities(userId,date),userId);
     }
+
+    // The staff detail service has already checked the user and tenant scope.
+    List<StaffKpiItem> staffProgressForAuthorizedUser(UUID userId, LocalDate date) {
+        var rows = effectiveEntities(userId, date);
+        var actuals = userTargetActuals(rows, userId);
+        return rows.stream().map(target -> {
+            var id = target.getMarketingTargetId();
+            Long actual = actuals.get(id);
+            return new StaffKpiItem(id, target.getTargetType(), target.getPeriodType(), target.getScope(),
+                    target.getPeriodStart(), target.getPeriodEnd(), target.getTargetValue(), actual,
+                    actual == null ? null : 100.0 * actual / target.getTargetValue());
+        }).toList();
+    }
     public PageResponse<Progress> progress(UUID teamId,Pageable page) {
         if(teamId!=null)access.team(teamId,false);
         Specification<MarketingTarget> s=access.scoped();
@@ -132,12 +145,12 @@ public class MarketingTargetService {
         d),b.greaterThan(r.get("periodEnd"),d),b.or(b.equal(r.get("scope"),MarketingTargetScope.USER_DEFAULT),b.and(b.equal(r.get("scope"),
         MarketingTargetScope.USER),b.equal(r.get("user").get("userId"),userId)))));
         var rows=repository.findAll(s);
-        boolean eligible=analytics.participant(access.tenant(),userId);
+        boolean eligible=rows.stream().anyMatch(e -> e.getScope() == MarketingTargetScope.USER_DEFAULT)
+                && analytics.participant(access.tenant(),userId);
         return rows.stream().filter(e->e.getScope()==MarketingTargetScope.USER||(eligible&&rows.stream().noneMatch(o->o.getScope()==MarketingTargetScope.USER&&o.getTargetType()==e.getTargetType()&&o.getPeriodType()==e.getPeriodType()&&o.getPeriodStart().equals(e.getPeriodStart())&&o.getPeriodEnd().equals(e.getPeriodEnd())))).toList();
     }
     private List<Progress> progressRows(List<MarketingTarget> rows,UUID effectiveUser) {
-        var actuals=analytics.targetActuals(access.tenant(),rows.stream().map(MarketingTarget::getMarketingTargetId).toList(),
-        effectiveUser);
+        var actuals=userTargetActuals(rows,effectiveUser);
         return rows.stream().map(e-> {
             if(e.getScope()==MarketingTargetScope.USER_DEFAULT&&effectiveUser==null)return new Progress(mapper.toResponse(e),
             null,null,null,"REQUIRES_USER");
@@ -146,6 +159,11 @@ public class MarketingTargetService {
             return new Progress(mapper.toResponse(e),actual,100.0*actual/e.getTargetValue(),Math.max(0,e.getTargetValue()-actual),
             actual>=e.getTargetValue()?"COMPLETED":"IN_PROGRESS");
         }).toList();
+    }
+
+    private Map<UUID, Long> userTargetActuals(List<MarketingTarget> rows, UUID effectiveUser) {
+        return analytics.targetActuals(access.tenant(),
+                rows.stream().map(MarketingTarget::getMarketingTargetId).toList(), effectiveUser);
     }
     private MarketingTarget find(UUID id) {
         return repository.findOne(access.<MarketingTarget>scoped().and((r,q,b)->b.equal(r.get("marketingTargetId"),id))).orElseThrow(MarketingAccessService::missing);

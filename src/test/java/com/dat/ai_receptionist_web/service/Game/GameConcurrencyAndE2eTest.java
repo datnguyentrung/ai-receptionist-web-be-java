@@ -36,7 +36,6 @@ class GameConcurrencyAndE2eTest {
     @Mock private GameProfileEconomyService economyService;
     @Mock private GamePlayerRepository playerRepository;
     @Mock private GameWalletRepository gameWalletRepository;
-    @Mock private GamePlayerStatsRepository playerStatsRepository;
     @Mock private GamePlaySessionRepository playSessionRepository;
     @Mock private GamePlayEventRepository playEventRepository;
     @Mock private GameRewardLedgerRepository rewardLedgerRepository;
@@ -55,9 +54,8 @@ class GameConcurrencyAndE2eTest {
         ObjectMapper objectMapper = new ObjectMapper();
         objectMapper.findAndRegisterModules();
         GameAdventureCatalogService catalogService = new GameAdventureCatalogService(objectMapper);
-        GamePhysicalStatAdapter statAdapter = new GamePhysicalStatAdapter(playerStatsRepository);
         service = new GameRunService(
-                catalogService, statAdapter, economyService,
+                catalogService, economyService,
                 playerRepository, gameWalletRepository,
                 playSessionRepository, playEventRepository,
                 objectMapper
@@ -154,7 +152,6 @@ class GameConcurrencyAndE2eTest {
                     xpCredits.incrementAndGet();
                     return player;
                 });
-        lenient().when(playerStatsRepository.findByStudentId(any())).thenReturn(Optional.empty());
     }
 
     @AfterEach
@@ -164,7 +161,7 @@ class GameConcurrencyAndE2eTest {
 
     @Test
     void concurrentDuplicateRewardClaims_creditWalletAndExpExactlyOnce() throws Exception {
-        RunResponse run = service.startRun(STUDENT_1, new StartRunRequest("ch1_dojo", "adventure.1"));
+        RunResponse run = service.startRun(STUDENT_1, new StartRunRequest("ch1_dojo", "adventure.2"));
         int threads = 8;
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         CountDownLatch startGate = new CountDownLatch(1);
@@ -202,17 +199,19 @@ class GameConcurrencyAndE2eTest {
     }
 
     @Test
-    void concurrentSkillOfferSelection_allowsOnlyOneWinner() throws Exception {
-        RunResponse run = service.startRun(STUDENT_1, new StartRunRequest("ch1_dojo", "adventure.1"));
-        OfferResponse offer = service.requestOffer(STUDENT_1, run.runId(),
-                new RequestOfferRequest(1, "climb_seal", "ch1_seal_1"));
-        String choiceId = offer.choices().get(0).id();
+    void concurrentCompleteRun_paysTheChapterRewardExactlyOnce() throws Exception {
+        RunResponse run = service.startRun(STUDENT_1, new StartRunRequest("ch1_dojo", "adventure.2"));
+        ChapterSpec ch1 = service.getCatalog().chapters().stream().filter(c -> c.id().equals("ch1_dojo")).findFirst().orElseThrow();
+        service.recordCheckpoint(STUDENT_1, run.runId(), new CheckpointRequest(null,
+                ch1.platforms().stream().map(PlatformSpec::id).filter(id -> !id.equals("ch1_p0")).toList(),
+                180.0, -1240.0, 1240.0, List.of()));
+        int coinsBefore = gameWallet.getGoldG();
 
         int threads = 6;
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         CountDownLatch startGate = new CountDownLatch(1);
         AtomicInteger winners = new AtomicInteger(0);
-        AtomicInteger expectedFailures = new AtomicInteger(0);
+        AtomicInteger rejected = new AtomicInteger(0);
         List<Future<?>> futures = new ArrayList<>();
 
         for (int i = 0; i < threads; i++) {
@@ -221,14 +220,12 @@ class GameConcurrencyAndE2eTest {
                 try {
                     startGate.await();
                     synchronized (sessions.get(run.runId())) {
-                        service.selectOffer(STUDENT_1, run.runId(), offer.offerId(),
-                                new SelectOfferRequest(offer.runRevision(), choiceId));
+                        service.completeRun(STUDENT_1, run.runId(), null);
                         winners.incrementAndGet();
                     }
                 } catch (ApiException ex) {
-                    if (ex.getErrorCode() == GameErrorCode.OFFER_ALREADY_SELECTED
-                            || ex.getErrorCode() == GameErrorCode.REVISION_CONFLICT) {
-                        expectedFailures.incrementAndGet();
+                    if (ex.getErrorCode() == GameErrorCode.INVALID_STATE_TRANSITION) {
+                        rejected.incrementAndGet();
                     } else {
                         throw ex;
                     }
@@ -247,12 +244,13 @@ class GameConcurrencyAndE2eTest {
         pool.shutdownNow();
 
         assertEquals(1, winners.get());
-        assertEquals(threads - 1, expectedFailures.get());
+        assertEquals(threads - 1, rejected.get());
+        assertEquals(coinsBefore + ch1.victoryCoins(), gameWallet.getGoldG());
     }
 
     @Test
-    void optimisticRevisionConflict_onMultiDeviceCheckpointAndBossGate() {
-        RunResponse run = service.startRun(STUDENT_1, new StartRunRequest("ch1_dojo", "adventure.1"));
+    void optimisticRevisionConflict_onMultiDeviceCheckpoint() {
+        RunResponse run = service.startRun(STUDENT_1, new StartRunRequest("ch1_dojo", "adventure.2"));
         assertEquals(1, run.revision());
 
         // Device A advances revision to 2
@@ -260,164 +258,22 @@ class GameConcurrencyAndE2eTest {
                 new CheckpointRequest(1, List.of("ch1_p1"), 100.0, -120.0, 120.0, List.of()));
         assertEquals(2, deviceA.run().revision());
 
-        // Device B still has stale revision 1 -> rejected on checkpoint
-        ApiException staleCheckpoint = assertThrows(ApiException.class,
-                () -> service.recordCheckpoint(STUDENT_1, run.runId(),
-                        new CheckpointRequest(1, List.of("ch1_p2"), 140.0, -240.0, 240.0, List.of())));
-        assertEquals(GameErrorCode.REVISION_CONFLICT, staleCheckpoint.getErrorCode());
-
-        // Device B still has stale revision 1 -> rejected on boss-gate
-        ApiException staleGate = assertThrows(ApiException.class,
-                () -> service.enterBossGate(STUDENT_1, run.runId(), new BossGateRequest(1)));
-        assertEquals(GameErrorCode.REVISION_CONFLICT, staleGate.getErrorCode());
+        // Device B still holds revision 1 and is rejected
+        ApiException stale = assertThrows(ApiException.class, () -> service.recordCheckpoint(STUDENT_1, run.runId(),
+                new CheckpointRequest(1, List.of("ch1_p2"), 100.0, -240.0, 240.0, List.of())));
+        assertEquals(GameErrorCode.REVISION_CONFLICT, stale.getErrorCode());
     }
 
     @Test
-    void fullE2eLifecycle_withDefeatRetryPreservingClimbingBuild_andVictoryUnlockingCh2() {
-        // 1. GET /progress
-        ProgressResponse initial = service.getProgress(STUDENT_1);
-        assertEquals(500, initial.coins());
-        assertEquals(0, initial.exp());
-        assertEquals(1, initial.level());
-        assertEquals(List.of("ch1_dojo"), initial.unlockedChapterIds());
-
-        // 2. POST /runs
-        RunResponse run = service.startRun(STUDENT_1, new StartRunRequest("ch1_dojo", "adventure.1"));
-        assertEquals("CLIMBING", run.status());
-
-        // 3. POST /checkpoint
-        CheckpointResponse cp = service.recordCheckpoint(STUDENT_1, run.runId(),
-                new CheckpointRequest(run.revision(), List.of("ch1_p1", "ch1_p2"), 120.0, -240.0, 240.0,
-                        List.of(new RunEventInput(1, "PLATFORM_LAND", Map.of("platformId", "ch1_p1")))));
-        assertEquals(10, cp.coinsDelta());
-        assertEquals(510, cp.totalCoins());
-
-        // 4. POST /offers & 5. POST /select
-        OfferResponse offer = service.requestOffer(STUDENT_1, run.runId(),
-                new RequestOfferRequest(cp.run().revision(), "climb_seal", "ch1_seal_1"));
-        RunResponse afterSelect = service.selectOffer(STUDENT_1, run.runId(), offer.offerId(),
-                new SelectOfferRequest(offer.runRevision(), offer.choices().get(0).id()));
-        RunBuildDto expectedClimbingBuild = afterSelect.climbingBuild();
-        assertEquals(expectedClimbingBuild, afterSelect.activeBuild());
-
-        // 6. POST /boss-gate
-        RunResponse gate = service.enterBossGate(STUDENT_1, run.runId(), new BossGateRequest(afterSelect.revision()));
-        assertEquals("BOSS_GATE", gate.status());
-
-        // 7a. Defeat attempt -> retry preserves climbingBuild
-        BossAttemptResponse defeatAttempt = service.startBossAttempt(STUDENT_1, run.runId(),
-                new StartBossAttemptRequest(gate.revision(), "cuon360", null));
-        BossFinishResponse defeatRes = service.finishBossAttempt(STUDENT_1, run.runId(), defeatAttempt.attemptId(),
-                new FinishBossAttemptRequest(defeatAttempt.runRevision(), "defeat", 12.0, 180.0, List.of(), List.of(), List.of(), null, null, null, null));
-        assertTrue(defeatRes.verified());
-        assertEquals("defeat", defeatRes.outcome());
-        assertEquals(0, defeatRes.rewardCoins());
-        assertEquals(0, defeatRes.rewardExp());
-
-        RunResponse afterDefeat = service.getActiveRun(STUDENT_1).orElseThrow();
-        assertEquals("BOSS_GATE", afterDefeat.status());
-        assertEquals(expectedClimbingBuild, afterDefeat.climbingBuild());
-        assertEquals(expectedClimbingBuild, afterDefeat.activeBuild());
-
-        // 7b. Retry & Victory
-        BossAttemptResponse victoryAttempt = service.startBossAttempt(STUDENT_1, run.runId(),
-                new StartBossAttemptRequest(afterDefeat.revision(), "cuon360", null));
-        BossFinishResponse victoryRes = service.finishBossAttempt(STUDENT_1, run.runId(), victoryAttempt.attemptId(),
-                new FinishBossAttemptRequest(
-                        victoryAttempt.runRevision(),
-                        "victory",
-                        28.5,
-                        600.0,
-                        List.of(new UltimateCastInput("cast-1", "cuon360", 156.0, 15.0)),
-                        List.of(0.72, 0.36),
-                        List.of(new RunEventInput(2, "BOSS_DEFEATED", Map.of("bossId", "boss_dojo_master"))),
-                        null, null, null, null
-                ));
-        assertTrue(victoryRes.verified());
-        assertEquals("victory", victoryRes.outcome());
-        assertEquals(60, victoryRes.rewardCoins());
-        assertEquals(120, victoryRes.rewardExp());
-        assertEquals(570, victoryRes.newCoins());
-        assertEquals(120, victoryRes.newExp());
-        assertEquals("ch2_bamboo", victoryRes.unlockedChapterId());
-
-        // 8. Final GET /progress
-        ProgressResponse finalProgress = service.getProgress(STUDENT_1);
-        assertEquals(570, finalProgress.coins());
-        assertEquals(120, finalProgress.exp());
-        assertTrue(finalProgress.unlockedChapterIds().contains("ch2_bamboo"));
-        assertTrue(finalProgress.completedChapterIds().contains("ch1_dojo"));
-        assertNull(finalProgress.activeRun());
-    }
-
-    @Test
-    void antiCheatHardening_rejectsAllExploitVectors() {
-        // Locked chapter
-        ApiException locked = assertThrows(ApiException.class,
-                () -> service.startRun(STUDENT_1, new StartRunRequest("ch2_bamboo", "adventure.1")));
-        assertEquals(GameErrorCode.CHAPTER_LOCKED, locked.getErrorCode());
-
-        RunResponse run = service.startRun(STUDENT_1, new StartRunRequest("ch1_dojo", "adventure.1"));
-
-        // Oversized event batch (> 200 events)
-        List<RunEventInput> oversizedEvents = IntStream.rangeClosed(1, 205)
-                .mapToObj(i -> new RunEventInput(i, "SPAM", Map.of()))
-                .toList();
-        ApiException oversized = assertThrows(ApiException.class,
+    void checkpointBatches_rejectOversizedEventListsAndUnknownPlatforms() {
+        RunResponse run = service.startRun(STUDENT_1, new StartRunRequest("ch1_dojo", "adventure.2"));
+        List<RunEventInput> tooMany = new ArrayList<>();
+        for (int i = 1; i <= 201; i++) tooMany.add(new RunEventInput(i, "TICK", Map.of()));
+        assertEquals(GameErrorCode.VERIFICATION_REJECTED, assertThrows(ApiException.class,
                 () -> service.recordCheckpoint(STUDENT_1, run.runId(),
-                        new CheckpointRequest(run.revision(), List.of(), 100.0, 0.0, 0.0, oversizedEvents)));
-        assertEquals(GameErrorCode.VERIFICATION_REJECTED, oversized.getErrorCode());
-
-        // Cross-user BOLA
-        assertEquals(GameErrorCode.RUN_NOT_FOUND, assertThrows(ApiException.class,
-                () -> service.enterBossGate(STUDENT_2, run.runId(), new BossGateRequest(run.revision()))).getErrorCode());
-
-        RunResponse gate = service.enterBossGate(STUDENT_1, run.runId(), new BossGateRequest(run.revision()));
-
-        // Unowned ultimate
-        assertEquals(GameErrorCode.ULTIMATE_NOT_OWNED, assertThrows(ApiException.class,
-                () -> service.startBossAttempt(STUDENT_1, run.runId(),
-                        new StartBossAttemptRequest(gate.revision(), "chan_khong_pha", null))).getErrorCode());
-
-        // Speedhack clockSec
-        BossAttemptResponse a1 = service.startBossAttempt(STUDENT_1, run.runId(),
-                new StartBossAttemptRequest(gate.revision(), "cuon360", null));
+                        new CheckpointRequest(1, List.of(), 0.0, 0.0, 0.0, tooMany))).getErrorCode());
         assertEquals(GameErrorCode.VERIFICATION_REJECTED, assertThrows(ApiException.class,
-                () -> service.finishBossAttempt(STUDENT_1, run.runId(), a1.attemptId(),
-                        new FinishBossAttemptRequest(a1.runRevision(), "victory", 1.5, 600.0, List.of(), List.of(), List.of(), null, null, null, null))).getErrorCode());
-
-        // Impossible DPS / damage
-        BossAttemptResponse a2 = service.startBossAttempt(STUDENT_1, run.runId(),
-                new StartBossAttemptRequest(a1.runRevision(), "cuon360", null));
-        assertEquals(GameErrorCode.VERIFICATION_REJECTED, assertThrows(ApiException.class,
-                () -> service.finishBossAttempt(STUDENT_1, run.runId(), a2.attemptId(),
-                        new FinishBossAttemptRequest(a2.runRevision(), "victory", 10.0, 500000.0, List.of(), List.of(), List.of(), null, null, null, null))).getErrorCode());
-
-        // Duplicate ultimateCasts (same castId)
-        BossAttemptResponse a3 = service.startBossAttempt(STUDENT_1, run.runId(),
-                new StartBossAttemptRequest(a2.runRevision(), "cuon360", null));
-        ApiException dupCastId = assertThrows(ApiException.class,
-                () -> service.finishBossAttempt(STUDENT_1, run.runId(), a3.attemptId(),
-                        new FinishBossAttemptRequest(a3.runRevision(), "victory", 25.0, 600.0,
-                                List.of(
-                                        new UltimateCastInput("cast-dup", "cuon360", 100.0, 5.0),
-                                        new UltimateCastInput("cast-dup", "cuon360", 100.0, 15.0)
-                                ), List.of(), List.of(), null, null, null, null)));
-        assertEquals(GameErrorCode.VERIFICATION_REJECTED, dupCastId.getErrorCode());
-
-        // Duplicate ultimateCasts (overlapping timestamps < 1.0s)
-        BossAttemptResponse a4 = service.startBossAttempt(STUDENT_1, run.runId(),
-                new StartBossAttemptRequest(a3.runRevision(), "cuon360", null));
-        ApiException dupClock = assertThrows(ApiException.class,
-                () -> service.finishBossAttempt(STUDENT_1, run.runId(), a4.attemptId(),
-                        new FinishBossAttemptRequest(a4.runRevision(), "victory", 25.0, 600.0,
-                                List.of(
-                                        new UltimateCastInput("c1", "cuon360", 100.0, 10.0),
-                                        new UltimateCastInput("c2", "cuon360", 100.0, 10.2)
-                                ), List.of(), List.of(), null, null, null, null)));
-        assertEquals(GameErrorCode.VERIFICATION_REJECTED, dupClock.getErrorCode());
-
-        verify(economyService, never()).applyLedgerMutation(any(), any(), anyInt(), any(), any());
-        verify(economyService, never()).grantAccountXp(any(), anyInt());
+                () -> service.recordCheckpoint(STUDENT_1, run.runId(),
+                        new CheckpointRequest(1, List.of("boss_loot_1"), 0.0, 0.0, 0.0, List.of()))).getErrorCode());
     }
 }

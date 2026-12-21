@@ -49,61 +49,17 @@ public class GameRunController {
         return gameRunService.recordCheckpoint(currentStudentId(), runId, request);
     }
 
-    @PostMapping("/runs/{runId}/offers")
-    public OfferResponse requestOffer(
+    @PostMapping("/runs/{runId}/complete")
+    public CompleteRunResponse completeRun(
             @PathVariable UUID runId,
-            @RequestBody RequestOfferRequest request
+            @RequestBody(required = false) CompleteRunRequest request
     ) {
-        return gameRunService.requestOffer(currentStudentId(), runId, request);
-    }
-
-    @PostMapping("/runs/{runId}/offers/{offerId}/select")
-    public RunResponse selectOffer(
-            @PathVariable UUID runId,
-            @PathVariable UUID offerId,
-            @RequestBody SelectOfferRequest request
-    ) {
-        return gameRunService.selectOffer(currentStudentId(), runId, offerId, request);
-    }
-
-    @PostMapping("/runs/{runId}/boss-gate")
-    public RunResponse enterBossGate(
-            @PathVariable UUID runId,
-            @RequestBody(required = false) BossGateRequest request
-    ) {
-        return gameRunService.enterBossGate(currentStudentId(), runId, request);
-    }
-
-    @PostMapping("/runs/{runId}/boss-attempts")
-    public BossAttemptResponse startBossAttempt(
-            @PathVariable UUID runId,
-            @RequestBody StartBossAttemptRequest request
-    ) {
-        return gameRunService.startBossAttempt(currentStudentId(), runId, request);
-    }
-
-    @PostMapping("/runs/{runId}/boss-attempts/{attemptId}/finish")
-    public BossFinishResponse finishBossAttempt(
-            @PathVariable UUID runId,
-            @PathVariable UUID attemptId,
-            @RequestBody FinishBossAttemptRequest request
-    ) {
-        return gameRunService.finishBossAttempt(currentStudentId(), runId, attemptId, request);
+        return gameRunService.completeRun(currentStudentId(), runId, request);
     }
 
     @PostMapping("/runs/{runId}/abandon")
     public AbandonResponse abandonRun(@PathVariable UUID runId) {
         return gameRunService.abandonRun(currentStudentId(), runId);
-    }
-
-    @PutMapping("/loadout")
-    public ProgressResponse equipLoadout(@RequestBody EquipLoadoutRequest request) {
-        return gameRunService.equipLoadout(currentStudentId(), request);
-    }
-
-    @PutMapping("/loadout/ultimate")
-    public ProgressResponse equipUltimate(@RequestBody EquipUltimateRequest request) {
-        return gameRunService.equipUltimate(currentStudentId(), request);
     }
 
     @PutMapping("/loadout/skin")
@@ -114,16 +70,6 @@ public class GameRunController {
     @PostMapping("/shop/skins/{skinId}/unlock")
     public ProgressResponse unlockSkin(@PathVariable String skinId) {
         return gameRunService.unlockSkin(currentStudentId(), skinId);
-    }
-
-    @PostMapping("/shop/techniques/{techniqueId}/purchase")
-    public ProgressResponse purchaseTechnique(
-            @PathVariable String techniqueId,
-            @RequestBody(required = false) PurchaseTechniqueRequest request) {
-        return gameRunService.purchaseTechnique(
-                currentStudentId(),
-                techniqueId,
-                request != null ? request.idempotencyKey() : null);
     }
 
     @PatchMapping("/tutorial-flags")

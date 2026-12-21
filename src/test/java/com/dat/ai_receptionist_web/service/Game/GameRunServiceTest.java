@@ -28,14 +28,12 @@ class GameRunServiceTest {
     @Mock private GameProfileEconomyService economyService;
     @Mock private GamePlayerRepository playerRepository;
     @Mock private GameWalletRepository gameWalletRepository;
-    @Mock private GamePlayerStatsRepository playerStatsRepository;
     @Mock private GamePlaySessionRepository playSessionRepository;
     @Mock private GamePlayEventRepository playEventRepository;
     @Mock private GameRewardLedgerRepository rewardLedgerRepository;
 
     private ObjectMapper objectMapper;
     private GameAdventureCatalogService catalogService;
-    private GamePhysicalStatAdapter statAdapter;
     private GameRunService service;
 
     private GamePlayer player;
@@ -49,9 +47,8 @@ class GameRunServiceTest {
         objectMapper = new ObjectMapper();
         objectMapper.findAndRegisterModules();
         catalogService = new GameAdventureCatalogService(objectMapper);
-        statAdapter = new GamePhysicalStatAdapter(playerStatsRepository);
         service = new GameRunService(
-                catalogService, statAdapter, economyService,
+                catalogService, economyService,
                 playerRepository, gameWalletRepository,
                 playSessionRepository, playEventRepository,
                 objectMapper
@@ -132,8 +129,6 @@ class GameRunServiceTest {
                     player.setAccountLevel(GameAccountProgression.levelForTotalXp(player.getAccountXp()));
                     return player;
                 });
-        lenient().when(playerStatsRepository.findByStudentId(STUDENT_ID))
-                .thenReturn(Optional.empty());
     }
 
     @AfterEach
@@ -142,115 +137,109 @@ class GameRunServiceTest {
     }
 
     @Test
-    void progressInitialization_isIdempotentAndProvidesDefaultStats() {
+    void progressInitialization_isIdempotentAndHasNoCombatState() {
         ProgressResponse first = service.getProgress(STUDENT_ID);
-        assertEquals("adventure.1", first.catalogVersion());
+        assertEquals("adventure.2", first.catalogVersion());
         assertEquals(List.of("ch1_dojo"), first.unlockedChapterIds());
-        assertEquals(List.of("cuon360"), first.ownedUltimateIds());
-        assertEquals("cuon360", first.equippedUltimateId());
         assertEquals("tbot_classic", first.activeSkinId());
-        assertEquals("default_baseline", first.physicalSnapshot().source());
-        assertEquals(1.0, first.combatStats().damageMult());
-        assertEquals(100, first.combatStats().maxHp());
+        assertNull(first.activeRun());
 
         ProgressResponse second = service.getProgress(STUDENT_ID);
         assertEquals(first.revision(), second.revision());
     }
 
     @Test
-    void physicalStatAdapter_mapsBoundedStatsFromPlayerStats() {
-        GamePlayerStats statsEntity = new GamePlayerStats();
-        statsEntity.setId(UUID.randomUUID());
-        statsEntity.setStudentId(STUDENT_ID);
-        statsEntity.setPStr(100.0);
-        statsEntity.setPEnd(0.0);
-        statsEntity.setPSpd(100.0);
-        statsEntity.setPRef(100.0);
-        statsEntity.setPAcc(100.0);
-        when(playerStatsRepository.findByStudentId(STUDENT_ID))
-                .thenReturn(Optional.of(statsEntity));
-
-        PhysicalSnapshotDto snap = statAdapter.loadPhysicalSnapshot(STUDENT_ID);
-        CombatStatsDto stats = statAdapter.mapToCombatStats(snap);
-
-        assertEquals("stat_form", snap.source());
-        assertEquals(1.3, stats.damageMult());
-        assertEquals(95, stats.maxHp());
-        assertEquals(1.15, stats.speedMult());
-        assertEquals(0.92, stats.cadenceMult());
-        assertEquals(0.85, stats.climbRecoverMult());
+    void catalogHasNoBossOrCardData_andEveryChapterEndsWithAGatePlatform() {
+        CatalogResponse catalog = service.getCatalog();
+        assertEquals(6, catalog.chapters().size());
+        for (ChapterSpec ch : catalog.chapters()) {
+            PlatformSpec last = ch.platforms().get(ch.platforms().size() - 1);
+            assertEquals("checkpoint", last.kind());
+            assertTrue(ch.victoryCoins() > 0);
+        }
+        assertEquals(3, catalog.skins().size());
     }
 
     @Test
-    void skillOfferDeterminism_sameSeedProducesIdenticalChoices() {
-        RunBuildDto build = catalogService.createInitialBuild(100);
-        List<UpgradeOptionDto> a = catalogService.generateUpgradeChoices(123456L, build, true);
-        List<UpgradeOptionDto> b = catalogService.generateUpgradeChoices(123456L, build, true);
-        assertEquals(3, a.size());
-        assertEquals(a, b);
-    }
-
-    @Test
-    void fullRunLifecycle_climbOfferBossVictoryUnlocksNextChapterAndCreditsRewardsOnce() {
-        RunResponse run = service.startRun(STUDENT_ID, new StartRunRequest("ch1_dojo", "adventure.1"));
+    void checkpointAwardsPlatformCoinsOnceAndAcceptsRiskyRoutePlatforms() {
+        RunResponse run = service.startRun(STUDENT_ID, new StartRunRequest("ch1_dojo", "adventure.2"));
         assertEquals("CLIMBING", run.status());
         assertEquals(1, run.revision());
 
-        // Checkpoint awards platform coins idempotently
+        // ch1_r1 is the optional risky-route platform (bonus coins)
         CheckpointResponse cp1 = service.recordCheckpoint(STUDENT_ID, run.runId(),
-                new CheckpointRequest(1, List.of("ch1_p1", "ch1_p2"), 100.0, -240.0, 240.0, List.of()));
-        assertEquals(10, cp1.coinsDelta());
-        assertEquals(510, cp1.totalCoins());
+                new CheckpointRequest(1, List.of("ch1_p1", "ch1_p2", "ch1_r1"), 100.0, -310.0, 310.0, List.of()));
+        assertEquals(5 + 5 + 20, cp1.coinsDelta());
+        assertEquals(530, cp1.totalCoins());
 
-        // Re-submitting same platforms awards 0 additional coins
         CheckpointResponse cp2 = service.recordCheckpoint(STUDENT_ID, run.runId(),
-                new CheckpointRequest(2, List.of("ch1_p1", "ch1_p2"), 100.0, -240.0, 240.0, List.of()));
+                new CheckpointRequest(2, List.of("ch1_p1", "ch1_r1"), 100.0, -310.0, 310.0, List.of()));
         assertEquals(0, cp2.coinsDelta());
-        assertEquals(510, cp2.totalCoins());
+        assertEquals(530, cp2.totalCoins());
+    }
 
-        // Request & select skill offer
-        OfferResponse offer = service.requestOffer(STUDENT_ID, run.runId(),
-                new RequestOfferRequest(3, "climb_seal", "ch1_seal_1"));
-        assertEquals("PENDING", offer.status());
-        assertEquals(3, offer.choices().size());
+    @Test
+    void checkpointRejectsUnknownPlatformIds() {
+        RunResponse run = service.startRun(STUDENT_ID, new StartRunRequest("ch1_dojo", "adventure.2"));
+        ApiException ex = assertThrows(ApiException.class, () -> service.recordCheckpoint(STUDENT_ID, run.runId(),
+                new CheckpointRequest(1, List.of("ch9_nope"), 0.0, 0.0, 0.0, List.of())));
+        assertEquals(GameErrorCode.VERIFICATION_REJECTED, ex.getErrorCode());
+    }
 
-        String chosenId = offer.choices().get(0).id();
-        RunResponse afterSelect = service.selectOffer(STUDENT_ID, run.runId(), offer.offerId(),
-                new SelectOfferRequest(offer.runRevision(), chosenId));
-        assertTrue(afterSelect.activeBuild().appliedOfferIds().contains(offer.offerId().toString()));
+    @Test
+    void completeRun_unlocksNextChapterAndCreditsRewardsExactlyOnce() {
+        RunResponse run = service.startRun(STUDENT_ID, new StartRunRequest("ch1_dojo", "adventure.2"));
+        ChapterSpec ch1 = catalogService.findChapter("ch1_dojo").orElseThrow();
+        List<String> allPlatforms = ch1.platforms().stream().map(PlatformSpec::id).filter(id -> !id.equals("ch1_p0")).toList();
+        CheckpointResponse cp = service.recordCheckpoint(STUDENT_ID, run.runId(),
+                new CheckpointRequest(1, allPlatforms, 180.0, -1240.0, 1240.0, List.of()));
 
-        // Enter boss gate
-        RunResponse gateRun = service.enterBossGate(STUDENT_ID, run.runId(),
-                new BossGateRequest(afterSelect.revision()));
-        assertTrue(gateRun.gateUnlocked());
-        assertEquals("BOSS_GATE", gateRun.status());
+        CompleteRunResponse done = service.completeRun(STUDENT_ID, run.runId(), new CompleteRunRequest(cp.run().revision()));
+        assertTrue(done.completed());
+        assertEquals(ch1.victoryCoins(), done.rewardCoins());
+        assertEquals(ch1.victoryExp(), done.rewardExp());
+        assertEquals("ch2_bamboo", done.unlockedChapterId());
+        assertTrue(done.progress().unlockedChapterIds().contains("ch2_bamboo"));
+        assertTrue(done.progress().completedChapterIds().contains("ch1_dojo"));
+        assertNull(done.progress().activeRun());
 
-        // Start boss attempt
-        BossAttemptResponse attempt = service.startBossAttempt(STUDENT_ID, run.runId(),
-                new StartBossAttemptRequest(gateRun.revision(), "cuon360", null));
-        assertEquals("IN_PROGRESS", attempt.status());
+        // The run is closed; completing again is an invalid transition and cannot double-pay
+        int coinsAfter = gameWallet.getGoldG();
+        ApiException again = assertThrows(ApiException.class,
+                () -> service.completeRun(STUDENT_ID, run.runId(), null));
+        assertEquals(GameErrorCode.INVALID_STATE_TRANSITION, again.getErrorCode());
+        assertEquals(coinsAfter, gameWallet.getGoldG());
+    }
 
-        // Finish boss attempt with valid victory
-        BossFinishResponse finish = service.finishBossAttempt(STUDENT_ID, run.runId(), attempt.attemptId(),
-                new FinishBossAttemptRequest(
-                        attempt.runRevision(),
-                        "victory",
-                        32.5,
-                        560.0,
-                        List.of(new UltimateCastInput("cast-1", "cuon360", 156.0, 18.0)),
-                        List.of(0.72, 0.36),
-                        List.of(),
-                        null, null, null, null
-                ));
+    @Test
+    void completeRun_isRejectedWhenTheSummitPlatformWasNeverReached() {
+        RunResponse run = service.startRun(STUDENT_ID, new StartRunRequest("ch1_dojo", "adventure.2"));
+        service.recordCheckpoint(STUDENT_ID, run.runId(),
+                new CheckpointRequest(1, List.of("ch1_p1"), 100.0, -115.0, 115.0, List.of()));
+        ApiException ex = assertThrows(ApiException.class, () -> service.completeRun(STUDENT_ID, run.runId(), null));
+        assertEquals(GameErrorCode.VERIFICATION_REJECTED, ex.getErrorCode());
+        assertFalse(service.getProgress(STUDENT_ID).completedChapterIds().contains("ch1_dojo"));
+    }
 
-        assertTrue(finish.verified());
-        assertEquals("victory", finish.outcome());
-        assertEquals(60, finish.rewardCoins());
-        assertEquals(120, finish.rewardExp());
-        assertEquals(570, finish.newCoins());
-        assertEquals("ch2_bamboo", finish.unlockedChapterId());
-        assertTrue(finish.progress().unlockedChapterIds().contains("ch2_bamboo"));
-        assertTrue(finish.progress().completedChapterIds().contains("ch1_dojo"));
+    @Test
+    void startRun_closesLegacyBossRunsLeftOverFromBeforeTheRemoval() {
+        GamePlaySession legacy = new GamePlaySession();
+        legacy.setId(UUID.randomUUID());
+        legacy.setStudentId(STUDENT_ID);
+        legacy.setSessionType(GamePlaySession.TYPE_RUN);
+        legacy.setTargetId("ch1_dojo");
+        legacy.setStatus("BOSS_ARENA");
+        legacy.setStateVersion(3);
+        legacy.setStateJson("{}");
+        legacy.setStartedAt(java.time.Instant.now().minusSeconds(60));
+        legacy.setUpdatedAt(java.time.Instant.now());
+        sessions.put(legacy.getId(), legacy);
+
+        // A legacy boss run is not an active climbing run...
+        assertTrue(service.getActiveRun(STUDENT_ID).isEmpty());
+
+        service.startRun(STUDENT_ID, new StartRunRequest("ch1_dojo", "adventure.2"));
+        assertEquals("ABANDONED", legacy.getStatus());
     }
 
     @Test
@@ -261,108 +250,16 @@ class GameRunServiceTest {
         assertEquals("tbot_gold", unlocked.activeSkinId());
         assertEquals(380, unlocked.coins());
 
-        // Drain coins and try to unlock shadow skin (180G)
         gameWallet.setGoldG(50);
         ApiException ex = assertThrows(ApiException.class, () -> service.unlockSkin(STUDENT_ID, "tbot_shadow"));
         assertEquals(GameErrorCode.INSUFFICIENT_COINS, ex.getErrorCode());
     }
 
     @Test
-    void startedRunPhysicalSnapshotRemainsImmutableWhenStatFormGrows() {
-        GamePlayerStats statForm = new GamePlayerStats();
-        statForm.setId(UUID.randomUUID());
-        statForm.setStudentId(STUDENT_ID);
-        statForm.setPStr(50.0);
-        statForm.setPEnd(50.0);
-        statForm.setPSpd(50.0);
-        statForm.setPRef(50.0);
-        statForm.setPAcc(50.0);
-        statForm.setPInt(50.0);
-        when(playerStatsRepository.findByStudentId(STUDENT_ID))
-                .thenReturn(Optional.of(statForm));
-
+    void tutorialFlags_areMergedAndPersisted() {
         service.getProgress(STUDENT_ID);
-        RunResponse run1 = service.startRun(STUDENT_ID, new StartRunRequest("ch1_dojo", "adventure.1"));
-        assertEquals(50.0, run1.physicalSnapshot().strength(), 0.01);
-
-        // Simulate verified mission reward increasing STR from 50 -> 90 while run1 is active
-        statForm.setPStr(90.0);
-        statForm.setVersion(2);
-
-        RunResponse activeAfterGrowth = service.getActiveRun(STUDENT_ID).orElseThrow();
-        assertEquals(run1.runId(), activeAfterGrowth.runId());
-        assertEquals(50.0, activeAfterGrowth.physicalSnapshot().strength(), 0.01);
-
-        // Starting a new run picks up the updated 90.0 STR
-        RunResponse run2 = service.startRun(STUDENT_ID, new StartRunRequest("ch1_dojo", "adventure.1"));
-        assertNotEquals(run1.runId(), run2.runId());
-        assertEquals(90.0, run2.physicalSnapshot().strength(), 0.01);
-    }
-
-    @Test
-    void startRunPreGeneratesOffersAndFinishBossAttemptAutoCreatesAttemptAndReconstructsBuild() {
-        RunResponse run = service.startRun(STUDENT_ID, new StartRunRequest("ch1_dojo", "adventure.1"));
-        assertNotNull(run.pregeneratedOffers());
-        assertFalse(run.pregeneratedOffers().isEmpty());
-
-        PregeneratedOfferDto firstSealOffer = run.pregeneratedOffers().stream()
-                .filter(o -> "climb_seal".equals(o.sourceType()))
-                .findFirst()
-                .orElseThrow();
-        String chosenOptionId = firstSealOffer.choices().get(0).id();
-
-        UUID syntheticAttemptId = UUID.randomUUID();
-        BossFinishResponse finish = service.finishBossAttempt(
-                STUDENT_ID,
-                run.runId(),
-                syntheticAttemptId,
-                new FinishBossAttemptRequest(
-                        run.revision(),
-                        "victory",
-                        35.0,
-                        1800.0,
-                        List.of(),
-                        List.of(),
-                        List.of(),
-                        List.of(new OfferSelectionInput("climb_seal", firstSealOffer.sourceId(), chosenOptionId)),
-                        List.of(firstSealOffer.sourceId()),
-                        Map.of("boss_cleared", true),
-                        null
-                )
-        );
-
-        assertTrue(finish.verified());
-        assertEquals("victory", finish.outcome());
-        assertEquals(Boolean.TRUE, finish.progress().tutorialFlags().get("boss_cleared"));
-    }
-
-    @Test
-    void equipLoadout_validatesUnlockedSlotsOwnershipDuplicatesAndEmpty() {
-        service.getProgress(STUDENT_ID);
-
-        // Slot 1 only unlocked initially -> equipping 2 items throws VERIFICATION_REJECTED
-        ApiException overLimit = assertThrows(ApiException.class,
-                () -> service.equipLoadout(STUDENT_ID, new EquipLoadoutRequest(List.of("tolo", "side"))));
-        assertEquals(GameErrorCode.VERIFICATION_REJECTED, overLimit.getErrorCode());
-
-        // Empty loadout throws VERIFICATION_REJECTED
-        ApiException empty = assertThrows(ApiException.class,
-                () -> service.equipLoadout(STUDENT_ID, new EquipLoadoutRequest(List.of())));
-        assertEquals(GameErrorCode.VERIFICATION_REJECTED, empty.getErrorCode());
-
-        // Unlock slot 2 & slot 3 and set owned techniques via equippedLoadout
-        player.setUnlockedLoadoutSlots(3);
-        player.setEquippedLoadout("[\"tolo\",\"side\",\"spin\"]");
-
-        ApiException duplicate = assertThrows(ApiException.class,
-                () -> service.equipLoadout(STUDENT_ID, new EquipLoadoutRequest(List.of("tolo", "tolo"))));
-        assertEquals(GameErrorCode.VERIFICATION_REJECTED, duplicate.getErrorCode());
-
-        ApiException unowned = assertThrows(ApiException.class,
-                () -> service.equipLoadout(STUDENT_ID, new EquipLoadoutRequest(List.of("tolo", "axe_kick"))));
-        assertEquals(GameErrorCode.VERIFICATION_REJECTED, unowned.getErrorCode());
-
-        ProgressResponse updated = service.equipLoadout(STUDENT_ID, new EquipLoadoutRequest(List.of("tolo", "side", "spin")));
-        assertEquals(List.of("tolo", "side", "spin"), updated.equippedLoadout());
+        ProgressResponse updated = service.updateTutorialFlags(STUDENT_ID,
+                new TutorialFlagsRequest(Map.of("climbDone", true)));
+        assertEquals(Boolean.TRUE, updated.tutorialFlags().get("climbDone"));
     }
 }

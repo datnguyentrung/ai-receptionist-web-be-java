@@ -49,18 +49,6 @@ public class GamePlayer {
     private int accountLevel = 1;
 
     /**
-     * Ải cao nhất người chơi đã vượt qua.
-     */
-    @Column(name = "highest_stage_cleared", nullable = false)
-    private int highestStageCleared = 0;
-
-    /**
-     * Mã bộ thẻ đang được kích hoạt.
-     */
-    @Column(name = "active_deck_id")
-    private UUID activeDeckId;
-
-    /**
      * Danh hiệu đang hiển thị của người chơi.
      */
     @Column(name = "active_title", length = 80)
@@ -111,19 +99,6 @@ public class GamePlayer {
     private String completedChapterIds = "[]";
 
     /**
-     * Danh sách ID tuyệt kỹ đã sở hữu dạng JSON.
-     */
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "owned_ultimate_ids", nullable = false, columnDefinition = "jsonb")
-    private String ownedUltimateIds = "[\"cuon360\"]";
-
-    /**
-     * Mã tuyệt kỹ đang trang bị.
-     */
-    @Column(name = "equipped_ultimate_id", nullable = false, length = 64)
-    private String equippedUltimateId = "cuon360";
-
-    /**
      * Danh sách ID trang phục đã sở hữu dạng JSON.
      */
     @JdbcTypeCode(SqlTypes.JSON)
@@ -135,26 +110,6 @@ public class GamePlayer {
      */
     @Column(name = "active_skin_id", nullable = false, length = 64)
     private String activeSkinId = "tbot_classic";
-
-    /**
-     * Danh sách ID kỹ thuật đã sở hữu dạng JSON.
-     */
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "owned_technique_ids", nullable = false, columnDefinition = "jsonb")
-    private String ownedTechniqueIds = "[\"tolo\",\"bande\"]";
-
-    /**
-     * Danh sách kỹ thuật đang trang bị trong bộ kỹ năng dạng JSON.
-     */
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "equipped_loadout", nullable = false, columnDefinition = "jsonb")
-    private String equippedLoadout = "[\"tolo\",\"bande\"]";
-
-    /**
-     * Số lượng ô trang bị kỹ năng đã mở khóa.
-     */
-    @Column(name = "unlocked_loadout_slots", nullable = false)
-    private int unlockedLoadoutSlots = 2;
 
     /**
      * Các cờ trạng thái hướng dẫn đã xem dạng JSON.
@@ -176,27 +131,6 @@ public class GamePlayer {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "difficulty_unlocks", nullable = false, columnDefinition = "jsonb")
     private String difficultyUnlocks = "{}";
-
-    /**
-     * Danh sách các bộ thẻ của người chơi dạng JSON.
-     */
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "decks", nullable = false, columnDefinition = "jsonb")
-    private String decks = "[]";
-
-    /**
-     * Đội hình chiến đấu hiện tại dạng JSON.
-     */
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "formation", nullable = false, columnDefinition = "jsonb")
-    private String formation = "[]";
-
-    /**
-     * Lịch sử và số sao vượt ải dạng JSON.
-     */
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "stage_clears", nullable = false, columnDefinition = "jsonb")
-    private String stageClears = "{}";
 
     /**
      * Phiên bản bản ghi phục vụ khóa lạc quan.

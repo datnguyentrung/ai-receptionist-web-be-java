@@ -5,7 +5,6 @@ import com.dat.ai_receptionist_web.domain.Game.GameRewardLedger;
 import com.dat.ai_receptionist_web.dto.Game.GameMissionDtos.GetCharacterStatsAndFormResponse;
 import com.dat.ai_receptionist_web.dto.Game.GameMissionStatFormDtos.ActiveFormDto;
 import com.dat.ai_receptionist_web.dto.Game.GameMissionStatFormDtos.StatFormUpdateResult;
-import com.dat.ai_receptionist_web.dto.Game.GameRunDtos.PhysicalSnapshotDto;
 import com.dat.ai_receptionist_web.repository.Game.GamePlayerStatsRepository;
 import com.dat.ai_receptionist_web.repository.Game.GameRewardLedgerRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,7 +35,6 @@ class GameCharacterStatFormServiceTest {
 
     private GameStatFormProperties properties;
     private GameCharacterStatFormService service;
-    private GamePhysicalStatAdapter physicalStatAdapter;
 
     private GamePlayerStats storedStatForm;
     private List<LocalDate> storedRestDates;
@@ -50,7 +48,6 @@ class GameCharacterStatFormServiceTest {
                 properties,
                 jdbcTemplate
         );
-        physicalStatAdapter = new GamePhysicalStatAdapter(playerStatsRepository);
 
         storedStatForm = null;
         storedRestDates = new ArrayList<>();
@@ -113,33 +110,6 @@ class GameCharacterStatFormServiceTest {
         );
         assertEquals(4, res3.stats().axes().get("STR"));
         assertEquals(4, res3.stats().axes().get("SPD"));
-    }
-
-    @Test
-    void loadsPhysicalSnapshotFromConsolidatedPlayerStats() {
-        GamePlayerStats s = new GamePlayerStats();
-        s.setId(UUID.randomUUID());
-        s.setStudentId(STUDENT_ID);
-        s.setPStr(72);
-        s.setPEnd(64);
-        s.setPSpd(80);
-        s.setPRef(58);
-        s.setPAcc(58);
-        storedStatForm = s;
-
-        GetCharacterStatsAndFormResponse response = service.getCharacterStatsAndForm(STUDENT_ID);
-        assertEquals(72, response.stats().axes().get("STR"));
-        assertEquals(64, response.stats().axes().get("END"));
-        assertEquals(80, response.stats().axes().get("SPD"));
-        assertEquals(58, response.stats().axes().get("REF"));
-        assertEquals(58, response.stats().axes().get("ACC"));
-        assertEquals(0, response.stats().axes().get("INT"));
-
-        PhysicalSnapshotDto snapshot = physicalStatAdapter.loadPhysicalSnapshot(STUDENT_ID);
-        assertEquals(72.0, snapshot.strength(), 0.01);
-        assertEquals(64.0, snapshot.endurance(), 0.01);
-        assertEquals(80.0, snapshot.speed(), 0.01);
-        assertEquals(58.0, snapshot.agility(), 0.01);
     }
 
     @Test

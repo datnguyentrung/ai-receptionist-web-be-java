@@ -30,7 +30,6 @@ class GameSecurityAndVerificationTest {
     @Mock private GameProfileEconomyService economyService;
     @Mock private GamePlayerRepository playerRepository;
     @Mock private GameWalletRepository gameWalletRepository;
-    @Mock private GamePlayerStatsRepository playerStatsRepository;
     @Mock private GamePlaySessionRepository playSessionRepository;
     @Mock private GamePlayEventRepository playEventRepository;
     @Mock private GameRewardLedgerRepository rewardLedgerRepository;
@@ -45,9 +44,8 @@ class GameSecurityAndVerificationTest {
         ObjectMapper objectMapper = new ObjectMapper();
         objectMapper.findAndRegisterModules();
         GameAdventureCatalogService catalogService = new GameAdventureCatalogService(objectMapper);
-        GamePhysicalStatAdapter statAdapter = new GamePhysicalStatAdapter(playerStatsRepository);
         service = new GameRunService(
-                catalogService, statAdapter, economyService,
+                catalogService, economyService,
                 playerRepository, gameWalletRepository,
                 playSessionRepository, playEventRepository,
                 objectMapper
@@ -103,7 +101,6 @@ class GameSecurityAndVerificationTest {
                     }
                     return Optional.empty();
                 });
-        lenient().when(playerStatsRepository.findByStudentId(any())).thenReturn(Optional.empty());
     }
 
     @AfterEach
@@ -121,89 +118,37 @@ class GameSecurityAndVerificationTest {
     @Test
     void lockedChapter_cannotBeStarted() {
         ApiException ex = assertThrows(ApiException.class,
-                () -> service.startRun(STUDENT_1, new StartRunRequest("ch2_bamboo", "adventure.1")));
+                () -> service.startRun(STUDENT_1, new StartRunRequest("ch2_bamboo", "adventure.2")));
         assertEquals(GameErrorCode.CHAPTER_LOCKED, ex.getErrorCode());
     }
 
     @Test
     void bolaProtection_crossUserAccessDenied() {
-        RunResponse run = service.startRun(STUDENT_1, new StartRunRequest("ch1_dojo", "adventure.1"));
+        RunResponse run = service.startRun(STUDENT_1, new StartRunRequest("ch1_dojo", "adventure.2"));
+        CheckpointRequest cp = new CheckpointRequest(1, List.of("ch1_p1"), 1.0, -1.0, 1.0, List.of());
 
-        // Different user is denied
-        ApiException crossUser = assertThrows(ApiException.class,
-                () -> service.enterBossGate(STUDENT_2, run.runId(), new BossGateRequest(1)));
-        assertEquals(GameErrorCode.RUN_NOT_FOUND, crossUser.getErrorCode());
+        // Different user is denied for every run-scoped operation
+        assertEquals(GameErrorCode.RUN_NOT_FOUND,
+                assertThrows(ApiException.class, () -> service.recordCheckpoint(STUDENT_2, run.runId(), cp)).getErrorCode());
+        assertEquals(GameErrorCode.RUN_NOT_FOUND,
+                assertThrows(ApiException.class, () -> service.completeRun(STUDENT_2, run.runId(), null)).getErrorCode());
+        assertEquals(GameErrorCode.RUN_NOT_FOUND,
+                assertThrows(ApiException.class, () -> service.abandonRun(STUDENT_2, run.runId())).getErrorCode());
 
         // Same studentId across tenant contexts shares global game state
         TenantContext.setTenantId(TENANT_B);
-        RunResponse sameUser = service.enterBossGate(STUDENT_1, run.runId(), new BossGateRequest(1));
-        assertEquals("BOSS_GATE", sameUser.status());
-    }
-
-    @Test
-    void invalidSkillChoice_andDoubleSelectionAreRejected() {
-        RunResponse run = service.startRun(STUDENT_1, new StartRunRequest("ch1_dojo", "adventure.1"));
-        OfferResponse offer = service.requestOffer(STUDENT_1, run.runId(),
-                new RequestOfferRequest(1, "climb_seal", "ch1_seal_1"));
-
-        ApiException invalid = assertThrows(ApiException.class,
-                () -> service.selectOffer(STUDENT_1, run.runId(), offer.offerId(),
-                        new SelectOfferRequest(offer.runRevision(), "hacked_skill")));
-        assertEquals(GameErrorCode.INVALID_SKILL_CHOICE, invalid.getErrorCode());
-
-        RunResponse afterSelect = service.selectOffer(STUDENT_1, run.runId(), offer.offerId(),
-                new SelectOfferRequest(offer.runRevision(), offer.choices().get(0).id()));
-
-        ApiException doubleSelect = assertThrows(ApiException.class,
-                () -> service.selectOffer(STUDENT_1, run.runId(), offer.offerId(),
-                        new SelectOfferRequest(afterSelect.revision(), offer.choices().get(0).id())));
-        assertEquals(GameErrorCode.OFFER_ALREADY_SELECTED, doubleSelect.getErrorCode());
-    }
-
-    @Test
-    void unownedUltimate_isRejectedAtBossAttemptStart() {
-        RunResponse run = service.startRun(STUDENT_1, new StartRunRequest("ch1_dojo", "adventure.1"));
-        RunResponse gate = service.enterBossGate(STUDENT_1, run.runId(), new BossGateRequest(1));
-
-        ApiException ex = assertThrows(ApiException.class,
-                () -> service.startBossAttempt(STUDENT_1, run.runId(),
-                        new StartBossAttemptRequest(gate.revision(), "chan_khong_pha", null)));
-        assertEquals(GameErrorCode.ULTIMATE_NOT_OWNED, ex.getErrorCode());
-    }
-
-    @Test
-    void antiCheat_rejectsSpeedhackAndImpossibleDamageWithZeroRewards() {
-        RunResponse run = service.startRun(STUDENT_1, new StartRunRequest("ch1_dojo", "adventure.1"));
-        RunResponse gate = service.enterBossGate(STUDENT_1, run.runId(), new BossGateRequest(1));
-        BossAttemptResponse attempt1 = service.startBossAttempt(STUDENT_1, run.runId(),
-                new StartBossAttemptRequest(gate.revision(), "cuon360", null));
-
-        // Speedhack: 1.0s clear time
-        ApiException speedhack = assertThrows(ApiException.class,
-                () -> service.finishBossAttempt(STUDENT_1, run.runId(), attempt1.attemptId(),
-                        new FinishBossAttemptRequest(
-                                attempt1.runRevision(), "victory", 1.0, 560.0, List.of(), List.of(), List.of(), null, null, null, null)));
-        assertEquals(GameErrorCode.VERIFICATION_REJECTED, speedhack.getErrorCode());
-        verify(economyService, never()).applyLedgerMutation(any(), any(), anyInt(), any(), any());
-
-        // Impossible damage: 999999 damage in 10 seconds
-        BossAttemptResponse attempt2 = service.startBossAttempt(STUDENT_1, run.runId(),
-                new StartBossAttemptRequest(attempt1.runRevision(), "cuon360", null));
-        ApiException impossibleDmg = assertThrows(ApiException.class,
-                () -> service.finishBossAttempt(STUDENT_1, run.runId(), attempt2.attemptId(),
-                        new FinishBossAttemptRequest(
-                                attempt2.runRevision(), "victory", 10.0, 999999.0, List.of(), List.of(), List.of(), null, null, null, null)));
-        assertEquals(GameErrorCode.VERIFICATION_REJECTED, impossibleDmg.getErrorCode());
-        verify(economyService, never()).grantAccountXp(any(), anyInt());
+        CheckpointResponse sameUser = service.recordCheckpoint(STUDENT_1, run.runId(), cp);
+        assertEquals("CLIMBING", sameUser.run().status());
     }
 
     @Test
     void revisionConflict_rejectsStaleRevision() {
-        RunResponse run = service.startRun(STUDENT_1, new StartRunRequest("ch1_dojo", "adventure.1"));
-        service.enterBossGate(STUDENT_1, run.runId(), new BossGateRequest(1));
+        RunResponse run = service.startRun(STUDENT_1, new StartRunRequest("ch1_dojo", "adventure.2"));
+        service.recordCheckpoint(STUDENT_1, run.runId(),
+                new CheckpointRequest(1, List.of("ch1_p1"), 1.0, -1.0, 1.0, List.of()));
 
-        ApiException ex = assertThrows(ApiException.class,
-                () -> service.enterBossGate(STUDENT_1, run.runId(), new BossGateRequest(1)));
+        ApiException ex = assertThrows(ApiException.class, () -> service.recordCheckpoint(STUDENT_1, run.runId(),
+                new CheckpointRequest(1, List.of("ch1_p2"), 1.0, -1.0, 1.0, List.of())));
         assertEquals(GameErrorCode.REVISION_CONFLICT, ex.getErrorCode());
     }
 }

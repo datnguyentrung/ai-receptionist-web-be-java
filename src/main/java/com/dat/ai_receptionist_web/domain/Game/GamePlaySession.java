@@ -23,11 +23,6 @@ public class GamePlaySession {
     public static final String TYPE_RUN = "RUN";
 
     /**
-     * Loại phiên thử thách boss.
-     */
-    public static final String TYPE_BOSS_ATTEMPT = "BOSS_ATTEMPT";
-
-    /**
      * Loại phiên trận đấu.
      */
     public static final String TYPE_BATTLE = "BATTLE";
@@ -46,7 +41,7 @@ public class GamePlaySession {
     private UUID studentId;
 
     /**
-     * Loại phiên chơi ({@code RUN}, {@code BOSS_ATTEMPT}, {@code BATTLE}).
+     * Loại phiên chơi ({@code RUN}, {@code BATTLE}).
      */
     @Column(name = "session_type", nullable = false, length = 24)
     private String sessionType;
@@ -123,13 +118,6 @@ public class GamePlaySession {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "state_json", nullable = false, columnDefinition = "jsonb")
     private String stateJson = "{}";
-
-    /**
-     * Danh sách kỹ năng được đề xuất trong phiên dạng JSON.
-     */
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "skill_offers", nullable = false, columnDefinition = "jsonb")
-    private String skillOffersJson = "[]";
 
     /**
      * Thời điểm bắt đầu phiên chơi.

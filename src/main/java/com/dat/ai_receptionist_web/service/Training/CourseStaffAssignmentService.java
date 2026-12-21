@@ -1,5 +1,8 @@
 package com.dat.ai_receptionist_web.service.Training;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Training.CourseStaffAssignment;
 import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.dto.Training.CourseStaffAssignmentDTO;
@@ -25,6 +28,7 @@ import com.dat.ai_receptionist_web.service.Training.access.CourseStaffAssignment
 import com.dat.ai_receptionist_web.service.Training.access.TrainingAccessScope;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,6 +55,8 @@ public class CourseStaffAssignmentService {
 
     @Autowired(required = false)
     private NotificationEngine notificationEngine;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
     private final CourseScheduleLearningProgressService courseScheduleLearningProgressService;
 
     @Transactional(readOnly = true)
@@ -103,6 +109,13 @@ public class CourseStaffAssignmentService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            cacheManager = "redisCacheManager",
+            value = "courseStaffBrief",
+            key = "T(com.dat.ai_receptionist_web.util.CacheKeys).epochKey(T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId(), T(com.dat.ai_receptionist_web.cache.CacheDomain).STAFF, @cacheEpoch.currentEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).STAFF), 'brief', #root.target.hashScheduleIdsAndDate(#courseScheduleIds, #effectiveDate))",
+            condition = "@cacheFeatureFlags.isEnabled('training') and #courseScheduleIds != null and !#courseScheduleIds.isEmpty()",
+            unless = "#result == null"
+    )
     public Map<UUID, List<CourseStaffAssignmentDTO.BriefResponse>> getEffectiveBriefByCourseScheduleIds(
             Collection<UUID> courseScheduleIds,
             LocalDate effectiveDate
@@ -151,6 +164,7 @@ public class CourseStaffAssignmentService {
         entity.setNote(request.note());
         CourseStaffAssignment saved = repository.save(entity);
         publishStaffAssignmentEvent(NotificationEventCode.STAFF_ASSIGNMENT_CREATED, null, saved);
+        bumpStaffCrossDomains();
         return mapper.toResponse(saved);
     }
 
@@ -177,6 +191,7 @@ public class CourseStaffAssignmentService {
             default -> "UPDATED";
         };
         publishStaffAssignmentEvent(NotificationEventCode.STAFF_ASSIGNMENT_CHANGED, variant, saved);
+        bumpStaffCrossDomains();
         return mapper.toResponse(saved);
     }
 
@@ -196,7 +211,9 @@ public class CourseStaffAssignmentService {
                 context, courseSchedule.getCourse().getCourseId(), entity.getStartDate(), endDate);
         entity.setEndDate(endDate);
         entity.setAssignmentStatus(CourseStaffAssignmentStatus.ENDED);
-        return mapper.toResponse(repository.save(entity));
+        CourseStaffAssignment saved = repository.save(entity);
+        bumpStaffCrossDomains();
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -206,6 +223,30 @@ public class CourseStaffAssignmentService {
         accessPolicy.requireCanManagePeriod(
                 context, entity.getCourseSchedule().getCourse().getCourseId(), entity.getStartDate(), entity.getEndDate());
         repository.delete(entity);
+        bumpStaffCrossDomains();
+    }
+
+    public String hashScheduleIdsAndDate(Collection<UUID> ids, LocalDate effectiveDate) {
+        if (ids == null || ids.isEmpty()) {
+            return "empty";
+        }
+        String joined = ids.stream()
+                .filter(java.util.Objects::nonNull)
+                .map(UUID::toString)
+                .sorted()
+                .collect(Collectors.joining(","));
+        return com.dat.ai_receptionist_web.util.CacheKeys.hash(joined, effectiveDate);
+    }
+
+    private void bumpStaffCrossDomains() {
+        if (cacheInvalidator == null) {
+            return;
+        }
+        cacheInvalidator.bumpCurrentTenantEpochAfterCommit(
+                CacheDomain.STAFF,
+                CacheDomain.SCHEDULE,
+                CacheDomain.SESSION
+        );
     }
 
     private CourseStaffAssignment findAccessible(

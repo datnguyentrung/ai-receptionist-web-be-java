@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Marketing;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Marketing.*;
 import com.dat.ai_receptionist_web.dto.Marketing.*;
 import com.dat.ai_receptionist_web.dto.PageResponse;
@@ -27,6 +29,8 @@ public class MarketingContentService {
     private int providerQuota=20;
     private final MarketingSocialAccountService accounts;
     private final MarketingContentContributorService contributors;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
     public PageResponse<MarketingContentDTO.Response> list(MarketingContentFilter f,Pageable page) {
         return query(f,page,false);
     }
@@ -74,6 +78,7 @@ public class MarketingContentService {
             entity.setThumbnailUrl(prepared.thumbnailUrl());
             repository.saveAndFlush(entity);
             contributors.replace(entity,prepared.request().contributors());
+            bumpMarketingEpoch();
             return mapper.toResponse(entity);
         });
     }
@@ -107,6 +112,7 @@ public class MarketingContentService {
             apply(e,r);
             e.setThumbnailUrl(prepared.thumbnailUrl());
             contributors.replace(e,r.contributors());
+            bumpMarketingEpoch();
             return mapper.toResponse(e);
         });
     }
@@ -202,6 +208,7 @@ public class MarketingContentService {
                 e.setPrimaryUser(access.user(r.primaryUserId()));
                 e.setPrimaryPerson(access.person(r.primaryUserId(), r.primaryPersonId()));
             }
+            bumpMarketingEpoch();
             return mapper.toResponse(e);
         });
     }
@@ -212,6 +219,7 @@ public class MarketingContentService {
         var e = repository.lock(access.tenant(), id).orElseThrow(MarketingAccessService::missing);
         e.setStatus(MarketingContentStatus.DELETED);
         e.setNextSyncAt(null);
+        bumpMarketingEpoch();
     }
 
     @Transactional
@@ -220,7 +228,14 @@ public class MarketingContentService {
         var e=repository.lock(access.tenant(),id).orElseThrow(MarketingAccessService::missing);
         e.setStatus(r.status());
         if(r.status()!=MarketingContentStatus.PUBLISHED)e.setNextSyncAt(null);
+        bumpMarketingEpoch();
         return mapper.toResponse(e);
+    }
+
+    private void bumpMarketingEpoch() {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.MARKETING);
+        }
     }
     private void validatePeople(MarketingContentDTO.CreateRequest r) {
         if(r.title()!=null&&r.title().length()>MarketingContentDTO.TITLE_MAX_LENGTH)

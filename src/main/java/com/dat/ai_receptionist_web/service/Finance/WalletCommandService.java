@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Finance;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Catalog.*;
 import com.dat.ai_receptionist_web.domain.Finance.*;
 import com.dat.ai_receptionist_web.domain.Security.User;
@@ -57,6 +59,8 @@ public class WalletCommandService {
     private com.dat.ai_receptionist_web.repository.Crm.LeadRepository leadRepository;
     @Autowired(required = false)
     private com.dat.ai_receptionist_web.service.Marketing.MarketingReferralEventService marketingReferralEventService;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     /**
      * Tác dụng: Chuyển đổi dữ liệu sang kiểu kết quả phù hợp cho lớp đang xử lý.
@@ -133,6 +137,7 @@ public class WalletCommandService {
         wallet.setBalance(after);
         publishPurchaseSucceeded(wallet, transaction, purchase, enrollment, plan);
         publishReferralPaidEnrollmentIfApplicable(wallet, transaction, purchase, enrollment);
+        bumpEnrollmentSessionPlan();
         return walletCommandMapper.toTransactionResponse(transaction, purchase, enrollment);
     }
 
@@ -290,6 +295,17 @@ public class WalletCommandService {
         LocalDate today = LocalDate.now();
         if (enrollment.getEndDate().isAfter(today)) {
             enrollment.setEndDate(today);
+        }
+        bumpEnrollmentSessionPlan();
+    }
+
+    private void bumpEnrollmentSessionPlan() {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(
+                    CacheDomain.ENROLLMENT,
+                    CacheDomain.SESSION,
+                    CacheDomain.PLAN
+            );
         }
     }
 

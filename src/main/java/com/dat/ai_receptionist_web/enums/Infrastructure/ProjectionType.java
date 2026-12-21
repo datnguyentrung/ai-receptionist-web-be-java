@@ -17,9 +17,9 @@ public enum ProjectionType {
      */
     LEADERBOARD_MEMBER,
     /**
-     * Bộ nhớ đệm kết quả kiểm tra thể lực.
+     * Thử lại vô hiệu hóa bộ nhớ đệm (epoch bump) cho các domain bảo mật.
      */
-    FITNESS_RECORDS_CACHE,
+    CACHE_INVALIDATION,
     /**
      * Tạo thông báo từ sự kiện nghiệp vụ.
      */

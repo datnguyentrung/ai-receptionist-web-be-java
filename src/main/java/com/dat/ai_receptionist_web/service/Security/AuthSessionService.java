@@ -100,7 +100,7 @@ public class AuthSessionService {
                 .orElseThrow(() -> new ApiException(CoreErrorCode.USER_PERSON_NOT_FOUND)));
         authSessionMapper.updateEntity(request, session);
         AuthSession saved = sessionRepository.save(session);
-        evictSessionAfterCommit(saved.getAuthSessionId(), saved.getUser().getUserId());
+        evictSessionAfterCommit(saved.getAuthSessionId(), saved.getUser().getUserId(), saved.isRevoked());
         return authSessionMapper.toResponse(saved);
     }
 
@@ -171,7 +171,7 @@ public class AuthSessionService {
         }
         session.setRefreshTokenHash(RefreshTokenUtil.sha256(rawNewToken));
         session.setExpiresAt(LocalDateTime.now().plusSeconds(refreshTokenValidity));
-        evictSessionAfterCommit(session.getAuthSessionId(), session.getUser().getUserId());
+        evictSessionAfterCommit(session.getAuthSessionId(), session.getUser().getUserId(), false);
         return session;
     }
 
@@ -237,7 +237,7 @@ public class AuthSessionService {
 
         List<LoginRes.TenantRes> availableTenants = tenants(userId);
         LoginRes.TenantRes activeTenant = toTenantRes(tenant);
-        evictSessionAfterCommit(sessionId, userId);
+        evictSessionAfterCommit(sessionId, userId, false);
         return new TenantSwitchResult(activeTenant, availableTenants, activeContext, availableContexts);
     }
 
@@ -261,7 +261,7 @@ public class AuthSessionService {
                 .findByUserPersonIdAndTenantIdAndUser_UserIdAndActiveTrue(userPersonId, tenantId, userId)
                 .orElseThrow(() -> new ApiException(SecurityErrorCode.PERSON_CONTEXT_NOT_OWNED));
         session.setActiveUserPerson(target);
-        evictSessionAfterCommit(sessionId, userId);
+        evictSessionAfterCommit(sessionId, userId, false);
         List<LoginRes.UserContextRes> available = contexts(userId, tenantId);
         return new ContextSwitchResult(toLoginContext(target), available);
     }
@@ -326,13 +326,17 @@ public class AuthSessionService {
         if (!session.isRevoked()) {
             session.setRevoked(true);
             session.setRevokedAt(LocalDateTime.now());
-            evictSessionAfterCommit(session.getAuthSessionId(), session.getUser().getUserId());
+            evictSessionAfterCommit(session.getAuthSessionId(), session.getUser().getUserId(), true);
         }
     }
 
-    private void evictSessionAfterCommit(UUID sessionId, UUID userId) {
+    private void evictSessionAfterCommit(UUID sessionId, UUID userId, boolean revoked) {
         if (authAccessStateCacheService != null) {
-            authAccessStateCacheService.evictSessionAfterCommit(sessionId, userId);
+            if (revoked) {
+                authAccessStateCacheService.evictRevokedSessionAfterCommit(sessionId, userId);
+            } else {
+                authAccessStateCacheService.evictSessionAfterCommit(sessionId, userId, false);
+            }
         }
     }
 

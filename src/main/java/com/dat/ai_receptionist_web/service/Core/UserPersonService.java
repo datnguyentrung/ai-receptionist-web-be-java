@@ -14,9 +14,12 @@ import com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificati
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode;
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients;
+import com.dat.ai_receptionist_web.service.Security.AuthAccessStateCacheService;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +32,8 @@ public class UserPersonService {
     private final UserRepository userRepository;
     private final PersonRepository personRepository;
     private final NotificationEngine notificationEngine;
+    @Autowired(required = false)
+    private AuthAccessStateCacheService authAccessStateCacheService;
 
     /**
      * Tác dụng: Lấy danh sách bản ghi theo điều kiện phân trang.
@@ -66,6 +71,7 @@ public class UserPersonService {
         entity.setRelationshipType(request.relationshipType());
         entity.setActive(request.active());
         UserPerson saved = repository.save(entity);
+        evictUserSessionsAfterCommit(saved.getUser() != null ? saved.getUser().getUserId() : null);
         if (saved.isActive()) {
             publishLinkageChanged(saved, "LINKED");
         }
@@ -76,10 +82,16 @@ public class UserPersonService {
     public UserPersonDTO.Response update(UUID id, UserPersonDTO.UpdateRequest request) {
         var entity = find(id);
         boolean wasActive = entity.isActive();
+        UUID oldUserId = entity.getUser() != null ? entity.getUser().getUserId() : null;
         entity.setUser(userRepository.findById(request.userId()).orElseThrow(() -> new ApiException(SecurityErrorCode.USER_NOT_FOUND)));
         entity.setPerson(personRepository.findById(request.personId()).orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND)));
         mapper.updateEntity(request, entity);
         UserPerson saved = repository.save(entity);
+        UUID newUserId = saved.getUser() != null ? saved.getUser().getUserId() : null;
+        if (oldUserId != null && !Objects.equals(oldUserId, newUserId)) {
+            evictUserSessionsAfterCommit(oldUserId);
+        }
+        evictUserSessionsAfterCommit(newUserId);
         if (wasActive != saved.isActive()) {
             publishLinkageChanged(saved, saved.isActive() ? "LINKED" : "REVOKED");
         }
@@ -90,9 +102,17 @@ public class UserPersonService {
     public void delete(UUID id) {
         var entity = find(id);
         boolean wasActive = entity.isActive();
+        UUID userId = entity.getUser() != null ? entity.getUser().getUserId() : null;
         entity.setActive(false);
+        evictUserSessionsAfterCommit(userId);
         if (wasActive) {
             publishLinkageChanged(entity, "REVOKED");
+        }
+    }
+
+    private void evictUserSessionsAfterCommit(UUID userId) {
+        if (authAccessStateCacheService != null && userId != null) {
+            authAccessStateCacheService.evictUserSessionsAfterCommit(userId);
         }
     }
 

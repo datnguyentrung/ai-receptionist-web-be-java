@@ -1,5 +1,8 @@
 package com.dat.ai_receptionist_web.service.Training.session;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Catalog.Course;
 import com.dat.ai_receptionist_web.domain.Catalog.CourseSchedule;
 import com.dat.ai_receptionist_web.domain.Core.Branch;
@@ -44,6 +47,7 @@ import com.dat.ai_receptionist_web.service.Training.access.TrainingAccessScope;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -99,9 +103,18 @@ public class ClassSessionService {
     private com.dat.ai_receptionist_web.repository.Training.LeaveRequestRepository leaveRequestRepository;
     @Autowired(required = false)
     private com.dat.ai_receptionist_web.repository.Core.PersonRepository personRepository;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
     private final SessionAttendanceRepository sessionAttendanceRepository;
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            cacheManager = "redisCacheManager",
+            value = "classSessionList",
+            key = "'tenant:' + T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId() + ':session:' + @cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).SESSION, T(com.dat.ai_receptionist_web.cache.CacheDomain).RBAC) + ':list:' + T(com.dat.ai_receptionist_web.util.CacheKeys).hash(T(com.dat.ai_receptionist_web.util.CacheKeys).pageable(#pageable), #root.target.viewerScopeKey())",
+            condition = "@cacheFeatureFlags.isEnabled('training') and #pageable != null and #pageable.isPaged() and #pageable.pageNumber <= 5",
+            unless = "#result == null"
+    )
     public PageResponse<ClassSessionDTO.SimpleResponse> list(Pageable pageable) {
         AccessContext context = currentAccessContextResolver.current();
         TrainingAccessScope scope = accessPolicy.resolveReadScope(context);
@@ -266,6 +279,7 @@ public class ClassSessionService {
 
         createBookingsForEnrollments(saved, targetEnrollments);
         publishSessionCreated(saved, targetEnrollments, activeStaff, context.activePersonId());
+        bumpSessionDomain();
 
         return mapper.toResponse(saved);
     }
@@ -398,6 +412,7 @@ public class ClassSessionService {
                     : (timeChanged ? "TIME_CHANGED" : "LOCATION_CHANGED");
             publishSessionDetailsChanged(saved, variant);
         }
+        bumpSessionDomain();
         return mapper.toResponse(saved);
     }
 
@@ -427,6 +442,7 @@ public class ClassSessionService {
         publishSessionStatusChanged(entity, "CANCELLED");
         publishMakeupSessionAffected(entity);
         repository.delete(entity);
+        bumpSessionDomain();
     }
 
     private void ensureNoDependentData(UUID sessionId) {
@@ -560,7 +576,9 @@ public class ClassSessionService {
         ClassSession entity = findAccessible(id, context, accessPolicy.resolveWriteScope(context));
         accessPolicy.requireCanManage(context, entity.getCourse().getCourseId(), entity.getSessionDate());
         entity.setAttendanceReopenedUntil(request.attendanceReopenedUntil());
-        return mapper.toResponse(repository.save(entity));
+        ClassSession saved = repository.save(entity);
+        bumpSessionDomain();
+        return mapper.toResponse(saved);
     }
 
     private ClassSession findAccessible(
@@ -613,6 +631,13 @@ public class ClassSessionService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            cacheManager = "redisCacheManager",
+            value = "classSessionCalendar",
+            key = "'tenant:' + T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId() + ':session:' + @cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).SESSION, T(com.dat.ai_receptionist_web.cache.CacheDomain).RBAC) + ':calendar:' + T(com.dat.ai_receptionist_web.util.CacheKeys).hash(#fromDate, #toDate, #root.target.viewerScopeKey())",
+            condition = "@cacheFeatureFlags.isEnabled('training') and #fromDate != null and #toDate != null",
+            unless = "#result == null"
+    )
     public List<ClassSessionDTO.CalendarResponse> getCalendar(LocalDate fromDate,
                                                               LocalDate toDate) {
         validateCalendarRange(
@@ -1113,6 +1138,27 @@ public class ClassSessionService {
                 course.getTenantId(), keyword, pageable);
         return PageResponse.of(page, p -> new ClassSessionDTO.SessionCoachOption(
                 p.getPersonId(), p.getFullName(), p.getPersonCode(), null));
+    }
+
+    public String viewerScopeKey() {
+        if (currentAccessContextResolver == null) {
+            return "anon";
+        }
+        AccessContext context = currentAccessContextResolver.current();
+        if (context == null) {
+            return "anon";
+        }
+        return context.userId() + ":" + context.activePersonId() + ":" + context.relationshipType()
+                + ":" + context.roleCodes().stream().sorted().collect(Collectors.joining(","))
+                + ":" + com.dat.ai_receptionist_web.util.CacheKeys.hash(
+                        context.permissionCodes().stream().sorted().toArray());
+    }
+
+    private void bumpSessionDomain() {
+        if (cacheInvalidator == null) {
+            return;
+        }
+        cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.SESSION);
     }
 
     private record SessionPrimaryCoachKey(UUID courseId, LocalDate sessionDate, UUID classSessionId) {

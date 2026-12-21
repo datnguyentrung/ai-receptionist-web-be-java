@@ -1,6 +1,8 @@
 package com.dat.ai_receptionist_web.service.Training;
 
 import com.dat.ai_receptionist_web.domain.Catalog.Course;
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Training.ClassSession;
 import com.dat.ai_receptionist_web.domain.Training.CourseStaffAssignment;
@@ -142,6 +144,8 @@ public class SessionAttendanceService {
      * Gọi thông báo khi ghi nhận điểm danh hoặc cập nhật đánh giá.
      */
     private final NotificationEngine notificationEngine;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     /**
      * Lấy danh sách bản ghi điểm danh theo bộ lọc, phân trang và phạm vi đọc của người dùng hiện tại.
@@ -312,6 +316,7 @@ public class SessionAttendanceService {
         SessionAttendance saved = repository.save(entity);
         // Gọi dịch vụ thông báo sau khi lưu bản ghi.
         publishAttendanceRecorded(saved);
+        bumpSessionDomain();
         return new CreatedAttendance(
                 saved,
                 context
@@ -343,6 +348,7 @@ public class SessionAttendanceService {
         // Gọi cả hai loại thông báo sau khi lưu theo luồng cập nhật tổng quát.
         publishAttendanceRecorded(saved);
         publishEvaluationUpdated(saved);
+        bumpSessionDomain();
         return mapper.toResponse(
                 saved,
                 allowedActions(
@@ -416,7 +422,9 @@ public class SessionAttendanceService {
                 .filter(entity -> evaluationChangedIds.contains(entity.getSessionAttendanceId()))
                 .forEach(this::publishEvaluationUpdated);
         // Lưu toàn bộ entity và chuyển kết quả sang DTO theo quyền truy cập hiện tại.
-        return repository.saveAll(entities).stream()
+        List<SessionAttendance> savedEntities = repository.saveAll(entities);
+        bumpSessionDomain();
+        return savedEntities.stream()
                 .map(this::toResponseForCurrentAccess)
                 .toList();
     }
@@ -457,6 +465,7 @@ public class SessionAttendanceService {
         if (saved.getAttendanceStatus() == AttendanceStatus.ABSENT) {
             checkConsecutiveAbsence(saved);
         }
+        bumpSessionDomain();
         return toResponseForCurrentAccess(saved);
     }
 
@@ -486,6 +495,7 @@ public class SessionAttendanceService {
         }
         // Flush dữ liệu trước khi đọc các trường kết quả, bao gồm thời điểm cập nhật.
         SessionAttendance saved = repository.saveAndFlush(entity);
+        bumpSessionDomain();
         // Lời gọi thông báo đánh giá đang bị vô hiệu hóa trong code hiện tại; giữ nguyên.
 //        attendanceNotificationService.notifyEvaluationUpdated(saved);
         return new SessionAttendanceDTO.EvaluationUpdateResult(
@@ -509,6 +519,7 @@ public class SessionAttendanceService {
         requireCanManageSession(context, entity.getClassSession());
         accessPolicy.requireCanDelete(entity);
         repository.delete(entity);
+        bumpSessionDomain();
     }
 
     /**
@@ -558,6 +569,7 @@ public class SessionAttendanceService {
         // Chỉ thực hiện lưu khi có bản ghi mới.
         if (!newAttendances.isEmpty()) {
             repository.saveAll(newAttendances);
+            bumpSessionDomain();
         }
         // Đọc lại toàn bộ bản ghi của buổi tập, gồm dữ liệu cũ và mới.
         return repository.findByClassSession_ClassSessionId(session.getClassSessionId())
@@ -588,6 +600,13 @@ public class SessionAttendanceService {
             accessPolicy.requireCanDelete(entity);
         }
         repository.deleteAll(entities);
+        bumpSessionDomain();
+    }
+
+    private void bumpSessionDomain() {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.SESSION);
+        }
     }
 
     /**
@@ -1082,7 +1101,9 @@ public class SessionAttendanceService {
     ) {
         try {
             // Flush ngay để thử ghi dữ liệu và phát hiện lỗi toàn vẹn tại đây.
-            return repository.saveAndFlush(entity);
+            SessionAttendance saved = repository.saveAndFlush(entity);
+            bumpSessionDomain();
+            return saved;
         } catch (DataIntegrityViolationException exception) {
             // Thử đọc lại bản ghi hiện có bằng hàm do bên gọi truyền vào.
             return existingAfterConflict.get();

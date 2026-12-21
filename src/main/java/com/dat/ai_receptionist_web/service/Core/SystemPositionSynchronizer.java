@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Core;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.repository.Core.PositionRepository;
 import com.dat.ai_receptionist_web.domain.Core.Position;
 import lombok.extern.slf4j.Slf4j;
@@ -45,6 +47,8 @@ public class SystemPositionSynchronizer implements ApplicationRunner {
 
     private final PositionRepository positionRepository;
     private final TransactionTemplate transactionTemplate;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     public SystemPositionSynchronizer(PositionRepository positionRepository) {
         this(positionRepository, null);
@@ -73,6 +77,7 @@ public class SystemPositionSynchronizer implements ApplicationRunner {
         List<Position> positions = positionRepository.findByUpperCodes(
                 SYSTEM_POSITIONS.stream().map(SystemPositionSpec::code).toList());
         int createdCount = 0;
+        boolean upserted = false;
         for (SystemPositionSpec spec : SYSTEM_POSITIONS) {
             if (positions.stream().noneMatch(p -> spec.code().equalsIgnoreCase(p.getCode()))) {
                 createdCount++;
@@ -82,7 +87,7 @@ public class SystemPositionSynchronizer implements ApplicationRunner {
                     && p.isActive())) {
                 continue;
             }
-            // Fixed legacy ids are only meaningful for the default tenant; other tenants get fresh ids\r
+            // Fixed legacy ids are only meaningful for the default tenant; other tenants get fresh ids
             // (position_id is globally unique and RLS hides other tenants' rows from the SQL guard).
             UUID positionId = TenantContext.DEFAULT_TENANT_ID.equals(tenantId) ? spec.id() : UUID.randomUUID();
             positionRepository.upsertSystemPosition(
@@ -91,6 +96,10 @@ public class SystemPositionSynchronizer implements ApplicationRunner {
                     spec.code(),
                     spec.name(),
                     spec.description());
+            upserted = true;
+        }
+        if (upserted && cacheInvalidator != null) {
+            cacheInvalidator.bumpEpochAfterCommit(tenantId, CacheDomain.POSITION);
         }
         return createdCount;
     }

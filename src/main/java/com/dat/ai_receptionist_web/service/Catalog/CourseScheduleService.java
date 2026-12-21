@@ -1,5 +1,8 @@
 package com.dat.ai_receptionist_web.service.Catalog;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Catalog.CourseSchedule;
 import com.dat.ai_receptionist_web.domain.Catalog.Course;
 import com.dat.ai_receptionist_web.dto.Catalog.CourseScheduleDTO;
@@ -19,6 +22,8 @@ import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentSchedule
 import com.dat.ai_receptionist_web.service.Training.CourseScheduleLearningProgressService;
 import com.dat.ai_receptionist_web.service.Training.CourseStaffAssignmentService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,7 +51,17 @@ public class CourseScheduleService {
     private final CourseScheduleTypeChangeService typeChangeService;
     private final com.dat.ai_receptionist_web.service.Core.PersonFaceImageUrlResolver faceImageUrlResolver;
 
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
+
     @Transactional(readOnly = true)
+    @Cacheable(
+            cacheManager = "redisCacheManager",
+            value = "courseScheduleList",
+            key = "'tenant:' + T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId() + ':schedule:' + @cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).SCHEDULE, T(com.dat.ai_receptionist_web.cache.CacheDomain).SESSION) + ':list:' + T(com.dat.ai_receptionist_web.util.CacheKeys).pageable(#pageable)",
+            condition = "@cacheFeatureFlags.isEnabled('training') and #pageable != null",
+            unless = "#result == null"
+    )
     public PageResponse<CourseScheduleDTO.SimpleResponse> list(Pageable pageable) {
         var schedules = repository.findAllDetailed(pageable);
         Map<UUID, com.dat.ai_receptionist_web.dto.Training.ClassSessionDTO.LearningProgress> progressByScheduleId =
@@ -58,6 +73,13 @@ public class CourseScheduleService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            cacheManager = "redisCacheManager",
+            value = "courseScheduleDetail",
+            key = "T(com.dat.ai_receptionist_web.util.CacheKeys).epochKey(T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId(), T(com.dat.ai_receptionist_web.cache.CacheDomain).SCHEDULE, @cacheEpoch.currentEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).SCHEDULE), 'get', T(com.dat.ai_receptionist_web.util.CacheKeys).hash(#id, T(com.dat.ai_receptionist_web.util.CacheKeys).businessToday()))",
+            condition = "@cacheFeatureFlags.isEnabled('training') and #id != null",
+            unless = "#result == null"
+    )
     public CourseScheduleDTO.Response get(UUID id) {
         return toResponseWithStaff(find(id));
     }
@@ -69,7 +91,9 @@ public class CourseScheduleService {
                 .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_NOT_FOUND)));
         apply(schedule, request.branchId(), request.weekday(), request.startTime(), request.endTime(),
                 request.startDate(), request.endDate(), request.status(), request.sessionType());
-        return toResponseWithStaff(repository.save(schedule));
+        CourseScheduleDTO.Response response = toResponseWithStaff(repository.save(schedule));
+        bumpScheduleCrossDomains();
+        return response;
     }
 
     @Transactional
@@ -97,7 +121,9 @@ public class CourseScheduleService {
                 throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
                         "Hãy lưu thay đổi ngày, giờ hoặc trạng thái riêng trước khi đổi loại buổi học.");
             }
-            return mutationResponse(typeChangeService.change(schedule, request.sessionType(), request.effectiveFrom()).getCourseScheduleId());
+            CourseScheduleDTO.Response response = mutationResponse(typeChangeService.change(schedule, request.sessionType(), request.effectiveFrom()).getCourseScheduleId());
+            bumpScheduleCrossDomains();
+            return response;
         }
         if (request.effectiveFrom() != null) {
             throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
@@ -105,7 +131,9 @@ public class CourseScheduleService {
         }
         apply(schedule, request.branchId(), request.weekday(), request.startTime(), request.endTime(),
                 request.startDate(), request.endDate(), request.status(), request.sessionType());
-        return mutationResponse(repository.save(schedule).getCourseScheduleId());
+        CourseScheduleDTO.Response response = mutationResponse(repository.save(schedule).getCourseScheduleId());
+        bumpScheduleCrossDomains();
+        return response;
     }
 
     private CourseScheduleDTO.Response mutationResponse(UUID id) {
@@ -138,14 +166,29 @@ public class CourseScheduleService {
                     "A course schedule with related sessions, enrollments, or staff assignments cannot be deleted");
         }
         repository.delete(schedule);
+        bumpScheduleCrossDomains();
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            cacheManager = "redisCacheManager",
+            value = "courseScheduleList",
+            key = "T(com.dat.ai_receptionist_web.util.CacheKeys).epochKey(T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId(), T(com.dat.ai_receptionist_web.cache.CacheDomain).SCHEDULE, @cacheEpoch.currentEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).SCHEDULE), 'byCourse', T(com.dat.ai_receptionist_web.util.CacheKeys).hash(#courseId, T(com.dat.ai_receptionist_web.util.CacheKeys).businessToday()))",
+            condition = "@cacheFeatureFlags.isEnabled('training') and #courseId != null",
+            unless = "#result == null"
+    )
     public List<CourseScheduleDTO.Response> findResponsesByCourseId(UUID courseId) {
         return toResponsesWithStaff(repository.findDetailedByCourseId(courseId));
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            cacheManager = "redisCacheManager",
+            value = "courseScheduleList",
+            key = "T(com.dat.ai_receptionist_web.util.CacheKeys).epochKey(T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId(), T(com.dat.ai_receptionist_web.cache.CacheDomain).SCHEDULE, @cacheEpoch.currentEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).SCHEDULE), 'byCourses', #root.target.hashIds(#courseIds))",
+            condition = "@cacheFeatureFlags.isEnabled('training') and #courseIds != null and !#courseIds.isEmpty()",
+            unless = "#result == null"
+    )
     public Map<UUID, List<CourseScheduleDTO.SimpleResponse>> findSimpleResponsesByCourseIds(
             List<UUID> courseIds
     ) {
@@ -179,6 +222,27 @@ public class CourseScheduleService {
                 request.startDate(), request.endDate(), request.status(), request.sessionType());
             repository.save(schedule);
         }
+        bumpScheduleCrossDomains();
+    }
+
+    public String hashIds(Collection<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return "empty";
+        }
+        return com.dat.ai_receptionist_web.util.CacheKeys.hash(
+                ids.stream().filter(java.util.Objects::nonNull).map(UUID::toString).sorted().toArray());
+    }
+
+    private void bumpScheduleCrossDomains() {
+        if (cacheInvalidator == null) {
+            return;
+        }
+        cacheInvalidator.bumpCurrentTenantEpochAfterCommit(
+                CacheDomain.SCHEDULE,
+                CacheDomain.SESSION,
+                CacheDomain.ENROLLMENT,
+                CacheDomain.STAFF
+        );
     }
 
     private CourseScheduleDTO.Response toResponseWithStaff(CourseSchedule schedule) {

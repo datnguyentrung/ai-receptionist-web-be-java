@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Security;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Security.Permission;
 import com.dat.ai_receptionist_web.domain.Security.Role;
 import com.dat.ai_receptionist_web.domain.Security.RolePermission;
@@ -10,17 +12,17 @@ import com.dat.ai_receptionist_web.repository.Security.PermissionRepository;
 import com.dat.ai_receptionist_web.repository.Security.RolePermissionRepository;
 import com.dat.ai_receptionist_web.repository.Security.RoleRepository;
 import org.junit.jupiter.api.Test;
-import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
+import java.util.UUID;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -28,20 +30,16 @@ import static org.mockito.Mockito.*;
 class RolePermissionServiceCacheTest {
 
     @Test
-    void createEvictsRoleListCache() {
+    void createBumpsRbacEpochAfterCommit() {
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(CachingTestConfiguration.class)) {
-            CacheManager cacheManager = context.getBean(CacheManager.class);
-            Cache cache = cacheManager.getCache("roleList");
-            assertThat(cache).isNotNull();
-            cache.put("page:0:size:20:sort:code,ASC,NATIVE,false", "cached");
-
+            CacheInvalidator cacheInvalidator = context.getBean(CacheInvalidator.class);
             RoleRepository roleRepository = context.getBean(RoleRepository.class);
             PermissionRepository permissionRepository = context.getBean(PermissionRepository.class);
             RolePermissionRepository rolePermissionRepository = context.getBean(RolePermissionRepository.class);
             RolePermissionMapper mapper = context.getBean(RolePermissionMapper.class);
             RolePermissionService service = context.getBean(RolePermissionService.class);
 
-            Role role = new Role(java.util.UUID.randomUUID(), "GUARDIAN", "Guardian", "Guardian role", 1);
+            Role role = new Role(UUID.randomUUID(), "GUARDIAN", "Guardian", "Guardian role", 1);
             Permission permission = Permission.builder()
                     .permissionId(1)
                     .code("STUDENT_ENROLLMENT_READ")
@@ -63,7 +61,7 @@ class RolePermissionServiceCacheTest {
 
             service.create(new RolePermissionDTO.CreateRequest("GUARDIAN", 1));
 
-            assertThat(cache.get("page:0:size:20:sort:code,ASC,NATIVE,false")).isNull();
+            verify(cacheInvalidator).bumpEpochAfterCommit(any(UUID.class), eq(CacheDomain.RBAC));
         }
     }
 
@@ -73,6 +71,11 @@ class RolePermissionServiceCacheTest {
         @Bean(name = "redisCacheManager")
         CacheManager redisCacheManager() {
             return new ConcurrentMapCacheManager("roleList");
+        }
+
+        @Bean
+        CacheInvalidator cacheInvalidator() {
+            return mock(CacheInvalidator.class);
         }
 
         @Bean
@@ -100,15 +103,18 @@ class RolePermissionServiceCacheTest {
                 RoleRepository roleRepository,
                 PermissionRepository permissionRepository,
                 RolePermissionRepository rolePermissionRepository,
-                RolePermissionMapper rolePermissionMapper
+                RolePermissionMapper rolePermissionMapper,
+                CacheInvalidator cacheInvalidator
         ) {
-            return new RolePermissionService(
+            RolePermissionService service = new RolePermissionService(
                     roleRepository,
                     permissionRepository,
                     rolePermissionRepository,
                     rolePermissionMapper,
                     mock(PlatformOwnerService.class)
             );
+            ReflectionTestUtils.setField(service, "cacheInvalidator", cacheInvalidator);
+            return service;
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Security;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Security.Permission;
 import com.dat.ai_receptionist_web.enums.Security.PermissionDefinition;
@@ -11,8 +13,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.cache.Cache;
-import org.springframework.cache.CacheManager;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -32,7 +32,7 @@ public class PermissionSynchronizer implements ApplicationRunner {
     private final TenantRepository tenantRepository;
     private final TransactionTemplate transactionTemplate;
     @Autowired(required = false)
-    private CacheManager cacheManager;
+    private CacheInvalidator cacheInvalidator;
 
     public PermissionSynchronizer(
             PermissionRepository permissionRepository,
@@ -78,12 +78,8 @@ public class PermissionSynchronizer implements ApplicationRunner {
     }
 
     private void evictPermissionListCache() {
-        if (cacheManager == null) {
-            return;
-        }
-        Cache cache = cacheManager.getCache("permissionList");
-        if (cache != null) {
-            cache.clear();
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpGlobalEpochAfterCommit(CacheDomain.PERMISSION, CacheDomain.RBAC);
         }
     }
 

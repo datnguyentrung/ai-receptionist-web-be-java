@@ -1,5 +1,10 @@
 package com.dat.ai_receptionist_web.service.Security;
 
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.cache.CacheMetrics;
+import com.dat.ai_receptionist_web.cache.RedisCircuitBreaker;
+import com.dat.ai_receptionist_web.context.TenantContext;
+import com.dat.ai_receptionist_web.service.Projection.ProjectionOutboxService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.AfterEach;
@@ -8,9 +13,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -31,6 +39,7 @@ class AuthAccessStateCacheServiceTest {
     @Mock StringRedisTemplate redisTemplate;
     @Mock ValueOperations<String, String> valueOps;
     @Mock SetOperations<String, String> setOps;
+    @Mock CacheMetrics cacheMetrics;
 
     AuthAccessStateCacheService cacheService;
     ObjectMapper objectMapper;
@@ -39,17 +48,21 @@ class AuthAccessStateCacheServiceTest {
     void setUp() {
         objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
         cacheService = new AuthAccessStateCacheService(redisTemplate, objectMapper);
+        ReflectionTestUtils.setField(cacheService, "cacheMetrics", cacheMetrics);
     }
 
     @AfterEach
     void tearDown() {
+        TenantContext.clear();
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.clearSynchronization();
         }
+        TransactionSynchronizationManager.setActualTransactionActive(false);
     }
 
     @Test
-    void putsAndGetsCachedAccessState() throws Exception {
+    @SuppressWarnings("unchecked")
+    void putsViaLuaScriptAndGetsCachedAccessState() throws Exception {
         UUID sessionId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
         UUID tenantId = UUID.randomUUID();
@@ -57,13 +70,23 @@ class AuthAccessStateCacheServiceTest {
                 false, LocalDateTime.now().plusMinutes(10), tenantId,
                 "ACTIVE", "ACTIVE", null, null, null, true, "ACTIVE", 3L, Map.of("MANAGER", 7L)
         );
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(), any(), any(), any())).thenReturn(1L);
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
-        when(redisTemplate.opsForSet()).thenReturn(setOps);
 
         cacheService.put(sessionId, userId, state);
 
-        verify(valueOps).set(eq("auth:access-state:" + sessionId + ":" + userId), anyString(), any(Duration.class));
-        verify(setOps).add("auth:user-sessions:" + userId, sessionId.toString());
+        verify(redisTemplate).execute(
+                any(RedisScript.class),
+                eq(List.of(
+                        "auth:access-state:" + sessionId + ":" + userId,
+                        "auth:revoked:" + sessionId,
+                        "auth:user-sessions:" + userId
+                )),
+                anyString(),
+                anyString(),
+                eq(sessionId.toString()),
+                eq(String.valueOf(Duration.ofDays(1).toSeconds()))
+        );
 
         String json = objectMapper.writeValueAsString(state);
         when(valueOps.get("auth:access-state:" + sessionId + ":" + userId)).thenReturn(json);
@@ -72,22 +95,49 @@ class AuthAccessStateCacheServiceTest {
         assertThat(loaded).isPresent();
         assertThat(loaded.get().authorizationVersion()).isEqualTo(3L);
         assertThat(loaded.get().rolePermissionVersions()).containsEntry("MANAGER", 7L);
+        verify(cacheMetrics).recordHit(AuthAccessStateCacheService.CACHE_NAME);
+    }
+
+    @Test
+    void returnsEmptyAndRecordsMissWhenAbsent() {
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        when(valueOps.get(anyString())).thenReturn(null);
+
+        assertThat(cacheService.get(UUID.randomUUID(), UUID.randomUUID())).isEmpty();
+        verify(cacheMetrics).recordMiss(AuthAccessStateCacheService.CACHE_NAME);
     }
 
     @Test
     void returnsEmptySilentlyWhenRedisFails() {
         when(redisTemplate.opsForValue()).thenThrow(new RuntimeException("Redis down"));
         assertThat(cacheService.get(UUID.randomUUID(), UUID.randomUUID())).isEmpty();
+        verify(cacheMetrics).recordError(AuthAccessStateCacheService.CACHE_NAME, "get");
     }
 
     @Test
-    void evictsUserSessionsOnlyAfterTransactionCommits() {
+    void evictSessionSetsTombstoneDeletesStateAndRemovesFromUserSet() {
+        UUID sessionId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        when(redisTemplate.opsForSet()).thenReturn(setOps);
+
+        cacheService.evictSessionNow(sessionId, userId);
+
+        verify(valueOps).set("auth:revoked:" + sessionId, "1", Duration.ofMinutes(5));
+        verify(redisTemplate).delete("auth:access-state:" + sessionId + ":" + userId);
+        verify(setOps).remove("auth:user-sessions:" + userId, sessionId.toString());
+        verify(cacheMetrics).recordInvalidateSuccess(AuthAccessStateCacheService.CACHE_NAME);
+    }
+
+    @Test
+    void evictsUserSessionsWithoutTombstoneOnlyAfterTransactionCommits() {
         UUID userId = UUID.randomUUID();
         UUID s1 = UUID.randomUUID();
         when(redisTemplate.opsForSet()).thenReturn(setOps);
         when(setOps.members("auth:user-sessions:" + userId)).thenReturn(Set.of(s1.toString()));
 
         TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
         cacheService.evictUserSessionsAfterCommit(userId);
 
         verify(redisTemplate, never()).delete(anyCollection());
@@ -96,9 +146,121 @@ class AuthAccessStateCacheServiceTest {
             sync.afterCommit();
         }
 
+        verify(valueOps, never()).set(anyString(), anyString(), any(Duration.class));
         verify(redisTemplate).delete(List.of(
                 "auth:user-sessions:" + userId,
                 "auth:access-state:" + s1 + ":" + userId
         ));
+        verify(cacheMetrics).recordInvalidateSuccess(AuthAccessStateCacheService.CACHE_NAME);
+    }
+
+    @Test
+    void evictNonRevokedSessionDeletesStateWithoutSettingTombstone() {
+        UUID sessionId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        when(redisTemplate.opsForSet()).thenReturn(setOps);
+
+        cacheService.evictSessionNow(sessionId, userId, false);
+
+        verify(valueOps, never()).set(anyString(), anyString(), any(Duration.class));
+        verify(redisTemplate).delete("auth:access-state:" + sessionId + ":" + userId);
+        verify(setOps).remove("auth:user-sessions:" + userId, sessionId.toString());
+        verify(cacheMetrics).recordInvalidateSuccess(AuthAccessStateCacheService.CACHE_NAME);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void evictRevokedSessionFailureEnqueuesOutboxRetry() {
+        UUID tenantId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        TenantContext.setTenantId(tenantId);
+
+        ProjectionOutboxService outbox = mock(ProjectionOutboxService.class);
+        ObjectProvider<ProjectionOutboxService> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(outbox);
+        ReflectionTestUtils.setField(cacheService, "projectionOutboxServiceProvider", provider);
+
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        doThrow(new RuntimeException("Redis down"))
+                .when(valueOps).set(eq("auth:revoked:" + sessionId), eq("1"), any(Duration.class));
+
+        cacheService.evictSessionNow(sessionId, userId, true);
+
+        verify(cacheMetrics).recordInvalidateFailure(AuthAccessStateCacheService.CACHE_NAME);
+        verify(outbox).enqueueAuthRevokeInvalidation(tenantId, sessionId, userId, true);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void evictRevokedSessionFailureSubmitsRetryAsyncViaCacheInvalidator() {
+        UUID tenantId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        TenantContext.setTenantId(tenantId);
+
+        ProjectionOutboxService outbox = mock(ProjectionOutboxService.class);
+        ObjectProvider<ProjectionOutboxService> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(outbox);
+        CacheInvalidator cacheInvalidator = mock(CacheInvalidator.class);
+        doAnswer(inv -> {
+            ((Runnable) inv.getArgument(2)).run();
+            return null;
+        }).when(cacheInvalidator).submitRetryAsync(eq(tenantId), eq("auth_revoke"), any(Runnable.class));
+        ReflectionTestUtils.setField(cacheService, "projectionOutboxServiceProvider", provider);
+        ReflectionTestUtils.setField(cacheService, "cacheInvalidator", cacheInvalidator);
+
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        doThrow(new RuntimeException("Redis down"))
+                .when(valueOps).set(eq("auth:revoked:" + sessionId), eq("1"), any(Duration.class));
+
+        cacheService.evictSessionNow(sessionId, userId, true);
+
+        verify(cacheInvalidator).submitRetryAsync(eq(tenantId), eq("auth_revoke"), any(Runnable.class));
+        verify(outbox).enqueueAuthRevokeInvalidation(tenantId, sessionId, userId, true);
+    }
+
+    @Test
+    void evictRevokedSessionFailureWithoutTenantIdLogsFailureMetric() {
+        UUID sessionId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        TenantContext.clear();
+
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        doThrow(new RuntimeException("Redis down"))
+                .when(valueOps).set(eq("auth:revoked:" + sessionId), eq("1"), any(Duration.class));
+
+        cacheService.evictSessionNow(sessionId, userId, true);
+
+        verify(cacheMetrics).recordInvalidateFailure("auth_revoke_missing_tenant");
+    }
+
+    @Test
+    void evictSessionForRetryThrowsInsteadOfSwallowing() {
+        UUID sessionId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        doThrow(new RuntimeException("Redis down"))
+                .when(valueOps).set(eq("auth:revoked:" + sessionId), eq("1"), any(Duration.class));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> cacheService.evictSessionForRetry(sessionId, userId, true))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("Redis down");
+    }
+
+    @Test
+    void putWithExpiredStateDoesNotConsumeCircuitBreakerProbe() {
+        RedisCircuitBreaker breaker = mock(RedisCircuitBreaker.class);
+        ReflectionTestUtils.setField(cacheService, "circuitBreaker", breaker);
+
+        var expiredState = new AuthAccessStateCacheService.CachedAccessState(
+                false, LocalDateTime.now().minusSeconds(1), UUID.randomUUID(),
+                "ACTIVE", "ACTIVE", null, null, null, true, "ACTIVE", 1L, Map.of()
+        );
+
+        cacheService.put(UUID.randomUUID(), UUID.randomUUID(), expiredState);
+
+        verify(breaker, never()).allowRequest();
     }
 }

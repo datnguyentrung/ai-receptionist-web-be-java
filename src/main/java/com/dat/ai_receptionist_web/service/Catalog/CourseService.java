@@ -1,5 +1,8 @@
 package com.dat.ai_receptionist_web.service.Catalog;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Catalog.Course;
 import com.dat.ai_receptionist_web.dto.Catalog.CourseDTO;
 import com.dat.ai_receptionist_web.dto.Catalog.CourseScheduleDTO;
@@ -19,6 +22,7 @@ import com.dat.ai_receptionist_web.service.Training.scheduling.CourseSessionPlan
 import com.dat.ai_receptionist_web.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -43,13 +47,25 @@ public class CourseService {
     private final ClassSessionRepository classSessionRepository;
     @Autowired(required = false)
     private CurrentAccessContextResolver accessContextResolver;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            value = "courseList",
+            condition = "@cacheFeatureFlags.isEnabled('reference') && (#pageable == null || #pageable.isUnpaged() || #pageable.pageNumber <= 5)",
+            key = "@cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).COURSE, T(com.dat.ai_receptionist_web.cache.CacheDomain).ENROLLMENT) + ':' + T(com.dat.ai_receptionist_web.util.CacheKeys).hash(T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId(), null, null, T(com.dat.ai_receptionist_web.util.CacheKeys).businessToday()) + ':' + T(com.dat.ai_receptionist_web.util.CacheKeys).pageable(#pageable)",
+            cacheManager = "redisCacheManager")
     public PageResponse<CourseDTO.SimpleResponse> list(Pageable pageable) {
         return list(null, null, pageable);
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            value = "courseList",
+            condition = "@cacheFeatureFlags.isEnabled('reference') && (#pageable == null || #pageable.isUnpaged() || #pageable.pageNumber <= 5)",
+            key = "@cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).COURSE, T(com.dat.ai_receptionist_web.cache.CacheDomain).ENROLLMENT) + ':' + T(com.dat.ai_receptionist_web.util.CacheKeys).hash(T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId(), #search == null ? null : #search.trim(), #status, T(com.dat.ai_receptionist_web.util.CacheKeys).businessToday()) + ':' + T(com.dat.ai_receptionist_web.util.CacheKeys).pageable(#pageable)",
+            cacheManager = "redisCacheManager")
     public PageResponse<CourseDTO.SimpleResponse> list(String search, CourseStatus status, Pageable pageable) {
         Page<Course> courses = repository.findList(search == null ? null : search.trim(), status, pageable);
         List<UUID> courseIds = courses.getContent().stream()
@@ -64,6 +80,11 @@ public class CourseService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            value = "courseDetail",
+            condition = "@cacheFeatureFlags.isEnabled('reference')",
+            key = "@cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).COURSE, T(com.dat.ai_receptionist_web.cache.CacheDomain).PLAN, T(com.dat.ai_receptionist_web.cache.CacheDomain).SCHEDULE, T(com.dat.ai_receptionist_web.cache.CacheDomain).ENROLLMENT, T(com.dat.ai_receptionist_web.cache.CacheDomain).RBAC) + ':' + T(com.dat.ai_receptionist_web.util.CacheKeys).hash(T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId(), #id, T(com.dat.ai_receptionist_web.util.CacheKeys).businessToday(), T(com.dat.ai_receptionist_web.util.SecurityUtil).getCurrentUserId().orElse(null), T(com.dat.ai_receptionist_web.util.SecurityUtil).getJwt().isPresent() ? T(com.dat.ai_receptionist_web.util.SecurityUtil).getJwt().get().getClaim('authorizationVersion') : null)",
+            cacheManager = "redisCacheManager")
     public CourseDTO.Response get(UUID id) {
         Course course = find(id);
         return toResponseWithStaff(course);
@@ -81,6 +102,7 @@ public class CourseService {
         if (saved.getStatus() == CourseStatus.ACTIVE) {
             planningService.maintainGenerationHorizon();
         }
+        bumpCourseDomains();
         return toResponseWithStaff(saved);
     }
 
@@ -100,6 +122,7 @@ public class CourseService {
         if (saved.getStatus() == CourseStatus.ACTIVE) {
             planningService.maintainGenerationHorizon();
         }
+        bumpCourseDomains();
         return toResponseWithStaff(saved);
     }
 
@@ -108,6 +131,19 @@ public class CourseService {
         Course entity = find(id);
         if (trainingPlans.existsByCourse_CourseId(id)) throw new ApiException(CatalogErrorCode.TRAINING_PLAN_IN_USE);
         entity.setStatus(CourseStatus.CANCELLED);
+        bumpCourseDomains();
+    }
+
+    private void bumpCourseDomains() {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(
+                    CacheDomain.COURSE,
+                    CacheDomain.PLAN,
+                    CacheDomain.SCHEDULE,
+                    CacheDomain.ENROLLMENT,
+                    CacheDomain.SESSION
+            );
+        }
     }
 
     private Course find(UUID id) {

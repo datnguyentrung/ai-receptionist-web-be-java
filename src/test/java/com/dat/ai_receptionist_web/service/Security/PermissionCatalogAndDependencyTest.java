@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Security;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Security.Permission;
 import com.dat.ai_receptionist_web.dto.Security.PermissionDTO;
 import com.dat.ai_receptionist_web.enums.Security.PermissionClassification;
@@ -10,9 +12,6 @@ import com.dat.ai_receptionist_web.repository.Security.RolePermissionRepository;
 import com.dat.ai_receptionist_web.repository.Security.RoleRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.DefaultApplicationArguments;
-import org.springframework.cache.Cache;
-import org.springframework.cache.CacheManager;
-import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -143,13 +142,11 @@ class PermissionCatalogAndDependencyTest {
         when(permissionRepo.findAll()).thenReturn(List.of());
         PermissionSynchronizer sync = new PermissionSynchronizer(
                 permissionRepo, mock(RolePermissionRepository.class), mock(RoleRepository.class));
-        CacheManager cacheManager = new ConcurrentMapCacheManager("permissionList");
-        Cache cache = Objects.requireNonNull(cacheManager.getCache("permissionList"));
-        cache.put("stale-key", "stale-val");
-        ReflectionTestUtils.setField(sync, "cacheManager", cacheManager);
+        CacheInvalidator cacheInvalidator = mock(CacheInvalidator.class);
+        ReflectionTestUtils.setField(sync, "cacheInvalidator", cacheInvalidator);
 
         sync.run(new DefaultApplicationArguments());
 
-        assertThat(cache.get("stale-key")).isNull();
+        verify(cacheInvalidator).bumpGlobalEpochAfterCommit(CacheDomain.PERMISSION, CacheDomain.RBAC);
     }
 }

@@ -1,5 +1,8 @@
 package com.dat.ai_receptionist_web.service.Catalog;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Catalog.*;
 import com.dat.ai_receptionist_web.dto.*;
 import com.dat.ai_receptionist_web.dto.Catalog.*;
@@ -18,6 +21,7 @@ import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextR
 import com.dat.ai_receptionist_web.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,8 +42,15 @@ public class TrainingPlanService {
     private final TrainingPlanAddonMapper addonMapper;
     @Autowired(required = false)
     private CurrentAccessContextResolver accessContextResolver;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            value = "trainingPlanList",
+            condition = "@cacheFeatureFlags.isEnabled('reference') && (#pageable == null || #pageable.isUnpaged() || #pageable.pageNumber <= 5)",
+            key = "@cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).PLAN, T(com.dat.ai_receptionist_web.cache.CacheDomain).COURSE) + ':' + T(com.dat.ai_receptionist_web.util.CacheKeys).hash(T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId(), #status, #level, #courseId) + ':' + T(com.dat.ai_receptionist_web.util.CacheKeys).pageable(#pageable)",
+            cacheManager = "redisCacheManager")
     public PageResponse<TrainingPlanDTO.SimpleResponse> list(
             TrainingPlanStatus status,
             ScheduleLevel level,
@@ -58,6 +69,11 @@ public class TrainingPlanService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            value = "trainingPlanDetail",
+            condition = "@cacheFeatureFlags.isEnabled('reference')",
+            key = "@cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).PLAN, T(com.dat.ai_receptionist_web.cache.CacheDomain).COURSE, T(com.dat.ai_receptionist_web.cache.CacheDomain).RBAC) + ':' + T(com.dat.ai_receptionist_web.util.CacheKeys).hash(T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId(), #id, T(com.dat.ai_receptionist_web.util.SecurityUtil).getCurrentUserId().orElse(null), T(com.dat.ai_receptionist_web.util.SecurityUtil).getJwt().isPresent() ? T(com.dat.ai_receptionist_web.util.SecurityUtil).getJwt().get().getClaim('authorizationVersion') : null)",
+            cacheManager = "redisCacheManager")
     public TrainingPlanDTO.SimpleResponse get(UUID id) {
         TrainingPlanDTO.SimpleResponse base = mapper.toSimpleResponse(find(id));
         if (base == null) {
@@ -86,7 +102,9 @@ public class TrainingPlanService {
                 request,
                 entity
         );
-        return detail(plans.save(entity));
+        TrainingPlan saved = plans.save(entity);
+        bumpPlanDomains();
+        return detail(saved);
     }
 
     @Transactional
@@ -102,6 +120,7 @@ public class TrainingPlanService {
         )) throw new ApiException(CatalogErrorCode.TRAINING_PLAN_CONFIGURATION_LOCKED);
         entity.setCourse(course(request.courseId()));
         mapper.updateEntity(request, entity);
+        bumpPlanDomains();
         return detail(entity);
     }
 
@@ -114,6 +133,16 @@ public class TrainingPlanService {
             throw new ApiException(CatalogErrorCode.TRAINING_PLAN_IN_USE);
         addons.deleteAll(as);
         plans.delete(plan);
+        bumpPlanDomains();
+    }
+
+    private void bumpPlanDomains() {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(
+                    CacheDomain.PLAN,
+                    CacheDomain.ENROLLMENT
+            );
+        }
     }
 
     TrainingPlan find(UUID id) {

@@ -24,10 +24,27 @@ public final class TransactionAfterCommitExecutor {
         TransactionSynchronizationManager.registerSynchronization(new CommitCallback(key, action));
     }
 
+    public static void afterRollback(Runnable action) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()
+                || !TransactionSynchronizationManager.isActualTransactionActive()) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new RollbackCallback(action));
+    }
+
     private record CommitCallback(String key, Runnable action) implements TransactionSynchronization {
         @Override
         public void afterCommit() {
             action.run();
+        }
+    }
+
+    private record RollbackCallback(Runnable action) implements TransactionSynchronization {
+        @Override
+        public void afterCompletion(int status) {
+            if (status == TransactionSynchronization.STATUS_ROLLED_BACK) {
+                action.run();
+            }
         }
     }
 }

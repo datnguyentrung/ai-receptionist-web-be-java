@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Marketing;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Marketing.*;
 import com.dat.ai_receptionist_web.dto.Marketing.MarketingSocialAccountDTO;
 import com.dat.ai_receptionist_web.dto.PageResponse;
@@ -25,6 +27,8 @@ public class MarketingSocialAccountService {
     private final org.springframework.transaction.support.TransactionTemplate transactions;
     private final org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate jdbc;
     private final com.dat.ai_receptionist_web.service.Security.RateLimitingService limiter;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
     @org.springframework.beans.factory.annotation.Value("${marketing.sync.provider-requests-per-minute:20}")
     private int providerQuota=20;
     public PageResponse<MarketingSocialAccountDTO.Response> list(String keyword,MarketingPlatform platform,UUID teamId,
@@ -49,6 +53,7 @@ public class MarketingSocialAccountService {
         apply(e,r);
         repository.saveAndFlush(e);
         if(r.accessToken()!=null&&!r.accessToken().isBlank())e.setAccessTokenEncrypted(cipher.encrypt(access.tenant(),e.getMarketingSocialAccountId(),r.accessToken()));
+        bumpMarketingEpoch();
         return mapper.toResponse(e);
     }
     @Transactional
@@ -58,6 +63,7 @@ public class MarketingSocialAccountService {
         var e=find(id);
         if(e.getPlatform()!=r.platform()||!e.getExternalAccountId().equals(r.externalAccountId()))throw MarketingAccessService.invalid("Connected account identity is immutable");
         apply(e,r);
+        bumpMarketingEpoch();
         return mapper.toResponse(e);
     }
     @Transactional
@@ -66,7 +72,13 @@ public class MarketingSocialAccountService {
         var e=find(id);
         e.setActive(active);
         reschedule(e);
+        bumpMarketingEpoch();
         return mapper.toResponse(e);
+    }
+    private void bumpMarketingEpoch() {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.MARKETING);
+        }
     }
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public MarketingSocialAccountDTO.Verification verify(UUID id) {

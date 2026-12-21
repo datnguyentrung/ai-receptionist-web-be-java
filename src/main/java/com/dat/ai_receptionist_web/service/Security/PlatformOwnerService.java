@@ -5,20 +5,80 @@ import com.dat.ai_receptionist_web.error.code.SecurityErrorCode;
 import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import com.dat.ai_receptionist_web.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PlatformOwnerService {
     public static final String SYSTEM_ADMIN_ROLE_CODE = "SYSTEM_ADMIN";
+    static final String NONE_SENTINEL = "__NONE__";
+    static final Duration CACHE_TTL = Duration.ofMinutes(5);
 
     private final UserRepository userRepository;
+    @Autowired(required = false)
+    private StringRedisTemplate redisTemplate;
+    @Value("${app.cache.env:default}")
+    private String cacheEnv = "default";
+    @Value("${app.cache.schema-version:1}")
+    private int schemaVersion = 1;
 
     public Optional<UUID> findPlatformOwnerUserId() {
-        return userRepository.findPlatformOwnerUserId();
+        String key = cacheKey();
+        if (redisTemplate != null) {
+            try {
+                String cached = redisTemplate.opsForValue().get(key);
+                if (cached != null) {
+                    if (NONE_SENTINEL.equals(cached)) {
+                        return Optional.empty();
+                    }
+                    if (!cached.isBlank()) {
+                        return Optional.of(UUID.fromString(cached));
+                    }
+                }
+            } catch (Exception ex) {
+                log.warn("Failed to read platform owner cache key={}: {}", key, ex.getMessage());
+            }
+        }
+
+        Optional<UUID> ownerId = userRepository.findPlatformOwnerUserId();
+        if (redisTemplate != null) {
+            try {
+                redisTemplate.opsForValue().set(
+                        key,
+                        ownerId.map(UUID::toString).orElse(NONE_SENTINEL),
+                        CACHE_TTL
+                );
+            } catch (Exception ex) {
+                log.warn("Failed to write platform owner cache key={}: {}", key, ex.getMessage());
+            }
+        }
+        return ownerId;
+    }
+
+    public void evictPlatformOwnerCache() {
+        if (redisTemplate == null) {
+            return;
+        }
+        String key = cacheKey();
+        try {
+            redisTemplate.delete(key);
+        } catch (Exception ex) {
+            log.warn("Failed to evict platform owner cache key={}: {}", key, ex.getMessage());
+        }
+    }
+
+    String cacheKey() {
+        String env = (cacheEnv == null || cacheEnv.isBlank()) ? "default" : cacheEnv;
+        return env + ":v" + schemaVersion + ":g:platform-owner:user-id";
     }
 
     public boolean isPlatformOwner(UUID userId) {

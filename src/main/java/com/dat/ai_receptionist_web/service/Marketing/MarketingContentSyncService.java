@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Marketing;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Marketing.*;
 import com.dat.ai_receptionist_web.enums.Marketing.*;
 import com.dat.ai_receptionist_web.repository.Marketing.*;
@@ -29,6 +31,8 @@ public class MarketingContentSyncService {
     private final MarketingManualSyncPolicy manualSync;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine notificationEngine;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
     @Value("${marketing.sync.batch-size:25}")
     private int batchSize;
     @Value("${marketing.sync.provider-requests-per-minute:20}")
@@ -57,9 +61,15 @@ public class MarketingContentSyncService {
     }
     public void poll() {
         var ids=transactions.execute(tx->contents.findDueSyncIds(access.tenant(),LocalDateTime.now(),Math.max(1,Math.min(batchSize,100))));
-        if(ids==null)return;
+        if(ids==null||ids.isEmpty())return;
+        boolean updated=false;
         for(UUID id:ids) {
-            syncContent(id);
+            if(syncContentInternal(id)) {
+                updated=true;
+            }
+        }
+        if(updated && cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.MARKETING);
         }
     }
     public void triggerAsync(UUID id) {
@@ -73,8 +83,13 @@ public class MarketingContentSyncService {
         });
     }
     public void syncContent(UUID id) {
+        if(syncContentInternal(id) && cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.MARKETING);
+        }
+    }
+    private boolean syncContentInternal(UUID id) {
         Claim claim=transactions.execute(tx->claim(id));
-        if(claim==null)return;
+        if(claim==null)return false;
         MarketingMetricProvider.Metrics result=null;
         MarketingMetricProvider.Failure failure=null;
         try {
@@ -99,6 +114,7 @@ public class MarketingContentSyncService {
         var metrics=result;
         var error=failure;
         transactions.executeWithoutResult(tx->finish(claim,metrics,error));
+        return true;
     }
     private Claim claim(UUID id) {
         var c=contents.lock(access.tenant(),id).orElse(null);

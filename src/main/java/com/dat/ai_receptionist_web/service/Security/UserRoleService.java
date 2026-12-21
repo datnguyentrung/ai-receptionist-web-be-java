@@ -1,5 +1,6 @@
 package com.dat.ai_receptionist_web.service.Security;
 
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Security.*;
 import com.dat.ai_receptionist_web.dto.PageResponse;
@@ -30,6 +31,8 @@ public class UserRoleService {
 
     @Autowired(required = false)
     private AuthAccessStateCacheService authAccessStateCacheService;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
     @Autowired(required = false)
     private com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine notificationEngine;
     private final UserRoleMapper userRoleMapper;
@@ -248,6 +251,9 @@ public class UserRoleService {
     private void evictUserAfterCommit(UUID userId) {
         if (authAccessStateCacheService != null) {
             authAccessStateCacheService.evictUserSessionsAfterCommit(userId);
+        }
+        if (cacheInvalidator != null && platformOwnerService != null && platformOwnerService.isPlatformOwner(userId)) {
+            cacheInvalidator.afterCommit(platformOwnerService::evictPlatformOwnerCache);
         }
     }
 

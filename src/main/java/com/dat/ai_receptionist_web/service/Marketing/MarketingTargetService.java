@@ -1,5 +1,9 @@
 package com.dat.ai_receptionist_web.service.Marketing;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.cache.CachedLoader;
+import com.dat.ai_receptionist_web.cache.TenantCacheEpoch;
 import com.dat.ai_receptionist_web.domain.Marketing.*;
 import com.dat.ai_receptionist_web.dto.Marketing.*;
 import com.dat.ai_receptionist_web.dto.Marketing.MarketingAnalyticsDTO.*;
@@ -7,30 +11,43 @@ import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.mapper.Marketing.MarketingTargetMapper;
 import com.dat.ai_receptionist_web.repository.Marketing.*;
 import com.dat.ai_receptionist_web.enums.Marketing.*;
+import com.dat.ai_receptionist_web.util.CacheKeys;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
 import java.time.*;
 import java.util.*;
+import java.util.function.Supplier;
 import static com.dat.ai_receptionist_web.service.Marketing.MarketingAccessService.*;
 @Service
+@Slf4j
 @RequiredArgsConstructor
-@Transactional(readOnly=true)
 public class MarketingTargetService {
+    private static final String CACHE_NAME = "marketingAnalytics";
+    private static final String[] CACHE_FLAGS = {"marketing"};
     private final MarketingTargetRepository repository;
     private final MarketingTargetMapper mapper;
     private final MarketingAnalyticsRepository analytics;
     private final MarketingAccessService access;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @Autowired(required = false)
     private com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine notificationEngine;
+    @Autowired(required = false)
+    private CachedLoader cachedLoader;
+    @Autowired(required = false)
+    private TenantCacheEpoch cacheEpoch;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
     public PageResponse<MarketingTargetDTO.Response> list(Pageable page) {
         return PageResponse.of(repository.findAll(access.scoped(),access.page(page,Set.of("periodStart","periodEnd","targetType",
         "scope"))),mapper::toResponse);
     }
     public TargetStatistics statistics() {
-        return analytics.targetStatistics(access.tenant(),access.administrator()?null:access.actor());
+        String scope = viewerScopeHash();
+        return cached("targetStats", scope, () -> analytics.targetStatistics(access.tenant(), access.administrator() ? null : access.actor()), TargetStatistics.class);
     }
     public MarketingTargetDTO.Response get(UUID id) {
         return mapper.toResponse(find(id));
@@ -41,6 +58,7 @@ public class MarketingTargetService {
         var e=new MarketingTarget();
         apply(e,r);
         MarketingTarget saved = repository.save(e);
+        bumpMarketingEpoch();
         publishTargetNotification(saved, com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode.MARKETING_TARGET_ASSIGNED, "MK01:" + saved.getMarketingTargetId());
         return mapper.toResponse(saved);
     }
@@ -54,6 +72,7 @@ public class MarketingTargetService {
         LocalDate oldStart = e.getPeriodStart();
         LocalDate oldEnd = e.getPeriodEnd();
         apply(e,r);
+        bumpMarketingEpoch();
         if (oldVal != e.getTargetValue() || oldType != e.getTargetType() || !Objects.equals(oldStart, e.getPeriodStart()) || !Objects.equals(oldEnd, e.getPeriodEnd())) {
             publishTargetNotification(e, com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode.MARKETING_TARGET_CHANGED, "MK02:" + e.getMarketingTargetId() + ":" + System.currentTimeMillis());
         }
@@ -97,6 +116,7 @@ public class MarketingTargetService {
         var e=find(id);
         if(!e.getPeriodStart().isAfter(LocalDate.now()))throw conflict("Started KPI must be retained");
         repository.delete(e);
+        bumpMarketingEpoch();
     }
     public List<MarketingTargetDTO.Response> effective(UUID userId,LocalDate date) {
         access.requireAnalyticsScope(null,userId);
@@ -121,23 +141,34 @@ public class MarketingTargetService {
                     actual == null ? null : 100.0 * actual / target.getTargetValue());
         }).toList();
     }
+    @SuppressWarnings("unchecked")
     public PageResponse<Progress> progress(UUID teamId,Pageable page) {
         if(teamId!=null)access.team(teamId,false);
-        Specification<MarketingTarget> s=access.scoped();
-        if(teamId!=null)s=s.and((r,q,b)->b.equal(r.get("marketingTeam").get("marketingTeamId"),teamId));
-        var rows=repository.findAll(s,access.page(page,Set.of("periodStart","periodEnd","targetType","scope")));
-        return PageResponse.of(new org.springframework.data.domain.PageImpl<>(progressRows(rows.getContent(),null),rows.getPageable(),
-        rows.getTotalElements()));
+        var normalizedPage=access.page(page,Set.of("periodStart","periodEnd","targetType","scope"));
+        String argsHash=CacheKeys.hash(viewerScopeHash(),teamId,CacheKeys.pageable(normalizedPage));
+        return cached("targetProgress",argsHash,()-> {
+            Specification<MarketingTarget> s=access.scoped();
+            if(teamId!=null)s=s.and((r,q,b)->b.equal(r.get("marketingTeam").get("marketingTeamId"),teamId));
+            var rows=repository.findAll(s,normalizedPage);
+            return PageResponse.of(new org.springframework.data.domain.PageImpl<>(progressRows(rows.getContent(),null),rows.getPageable(),
+            rows.getTotalElements()));
+        },PageResponse.class);
     }
+    @SuppressWarnings("unchecked")
     public List<Progress> applicable(LocalDate date,UUID teamId,UUID userId) {
         if(userId!=null)return userProgress(userId,date);
-        Specification<MarketingTarget> s=access.<MarketingTarget>scoped().and((r,q,b)->b.and(b.lessThanOrEqualTo(r.get("periodStart"),
-        date),b.greaterThan(r.get("periodEnd"),date),b.equal(r.get("scope"),teamId==null?MarketingTargetScope.TENANT:MarketingTargetScope.TEAM)));
         if(teamId!=null) {
             access.team(teamId,false);
-            s=s.and((r,q,b)->b.equal(r.get("marketingTeam").get("marketingTeamId"),teamId));
         }
-        return progressRows(repository.findAll(s,PageRequest.of(0,100)).getContent(),null);
+        String argsHash=CacheKeys.hash(viewerScopeHash(),date,teamId);
+        return cached("targetApplicable",argsHash,()-> {
+            Specification<MarketingTarget> s=access.<MarketingTarget>scoped().and((r,q,b)->b.and(b.lessThanOrEqualTo(r.get("periodStart"),
+            date),b.greaterThan(r.get("periodEnd"),date),b.equal(r.get("scope"),teamId==null?MarketingTargetScope.TENANT:MarketingTargetScope.TEAM)));
+            if(teamId!=null) {
+                s=s.and((r,q,b)->b.equal(r.get("marketingTeam").get("marketingTeamId"),teamId));
+            }
+            return progressRows(repository.findAll(s,PageRequest.of(0,100)).getContent(),null);
+        },List.class);
     }
     private List<MarketingTarget> effectiveEntities(UUID userId,LocalDate date) {
         var d=date==null?LocalDate.now():date;
@@ -213,5 +244,27 @@ public class MarketingTargetService {
         e.setPeriodStart(r.periodStart());
         e.setPeriodEnd(r.periodEnd());
         e.setTargetValue(r.targetValue());
+    }
+
+    private void bumpMarketingEpoch() {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.MARKETING);
+        }
+    }
+
+    private String viewerScopeHash() {
+        return CacheKeys.hash(access.administrator() ? "ADMIN" : access.actor());
+    }
+
+    private <T> T cached(String op, String argsHash, Supplier<T> loader, Class<T> type) {
+        if (cachedLoader == null) {
+            return loader.get();
+        }
+        UUID tenantId = access.tenant();
+        String baseKey = "tenant:%s:%s:%s:%s".formatted(tenantId, CacheDomain.MARKETING.key(), op, argsHash);
+        Supplier<String> epochSupplier = cacheEpoch == null
+                ? () -> TenantCacheEpoch.UNAVAILABLE_TOKEN
+                : () -> cacheEpoch.compositeEpoch(tenantId, CacheDomain.MARKETING);
+        return cachedLoader.load(CACHE_FLAGS, CACHE_NAME, epochSupplier, baseKey, loader, type);
     }
 }

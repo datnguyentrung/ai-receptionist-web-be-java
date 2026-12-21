@@ -1,5 +1,8 @@
 package com.dat.ai_receptionist_web.service.Core;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Core.Position;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.dto.Core.PositionDTO;
@@ -10,6 +13,8 @@ import com.dat.ai_receptionist_web.mapper.Core.PositionMapper;
 import com.dat.ai_receptionist_web.repository.Core.PositionRepository;
 import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,8 +32,15 @@ public class PositionService {
     private final PositionRepository repository;
     private final PositionMapper mapper;
     private final PersonRepository personRepository;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            value = "positionList",
+            condition = "@cacheFeatureFlags.isEnabled('reference') && (#pageable == null || #pageable.isUnpaged() || #pageable.pageNumber <= 5)",
+            key = "@cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).POSITION, T(com.dat.ai_receptionist_web.cache.CacheDomain).PERSON) + ':' + T(com.dat.ai_receptionist_web.util.CacheKeys).pageable(#pageable)",
+            cacheManager = "redisCacheManager")
     public PageResponse<PositionDTO.SimpleResponse> list(Pageable pageable) {
         var positions = repository.findAll(pageable);
         Map<UUID, Long> personCounts = getPersonCounts(positions.getContent().stream()
@@ -40,6 +52,11 @@ public class PositionService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            value = "positionDetail",
+            condition = "@cacheFeatureFlags.isEnabled('reference')",
+            key = "@cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).POSITION, T(com.dat.ai_receptionist_web.cache.CacheDomain).PERSON) + ':' + T(com.dat.ai_receptionist_web.util.CacheKeys).detailKey(T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId(), T(com.dat.ai_receptionist_web.cache.CacheDomain).POSITION, #id)",
+            cacheManager = "redisCacheManager")
     public PositionDTO.Response get(UUID id) {
         Position position = find(id);
         return mapper.toResponse(position, repository.countPersonsByPositionId(position.getPositionId()));
@@ -50,7 +67,9 @@ public class PositionService {
         requireUniqueCode(request.code());
         Position position = mapper.toEntity(request);
         position.setCode(normalizeCode(request.code()));
-        return mapper.toResponse(repository.save(position), 0L);
+        Position saved = repository.save(position);
+        bumpPositionDomains();
+        return mapper.toResponse(saved, 0L);
     }
 
     @Transactional
@@ -63,6 +82,7 @@ public class PositionService {
         mapper.updateEntity(request, position);
         position.setCode(normalizedCode);
         Position saved = repository.save(position);
+        bumpPositionDomains();
         return mapper.toResponse(saved, repository.countPersonsByPositionId(saved.getPositionId()));
     }
 
@@ -70,6 +90,7 @@ public class PositionService {
     public void delete(UUID id) {
         Position position = find(id);
         position.setActive(false);
+        bumpPositionDomains();
     }
 
     @Transactional
@@ -82,6 +103,17 @@ public class PositionService {
         }
         people.forEach(person -> person.setPosition(position));
         personRepository.saveAll(people);
+        bumpPositionDomains();
+    }
+
+    private void bumpPositionDomains() {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(
+                    CacheDomain.POSITION,
+                    CacheDomain.PERSON,
+                    CacheDomain.STAFF
+            );
+        }
     }
 
     private Position find(UUID id) {

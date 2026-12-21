@@ -1,5 +1,8 @@
 package com.dat.ai_receptionist_web.service.Training;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Training.ClassSession;
 import com.dat.ai_receptionist_web.domain.Training.StudentEnrollmentSchedule;
 import com.dat.ai_receptionist_web.domain.Training.StudentSessionBooking;
@@ -8,6 +11,7 @@ import com.dat.ai_receptionist_web.enums.Training.BookingStatus;
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentScheduleRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentSessionBookingRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -28,6 +32,9 @@ public class RecurringBookingMaterializer {
     private final StudentEnrollmentScheduleRepository scheduleRepository;
     private final StudentSessionBookingRepository bookingRepository;
     private final com.dat.ai_receptionist_web.repository.Training.ClassSessionRepository classSessionRepository;
+
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     @org.springframework.transaction.annotation.Transactional
     public void materialize(Collection<ClassSession> sessions) {
@@ -75,6 +82,9 @@ public class RecurringBookingMaterializer {
             }
         }
         bookingRepository.saveAll(bookings);
+        if (!bookings.isEmpty() && cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.ENROLLMENT, CacheDomain.SESSION);
+        }
     }
 
     private boolean isEffectiveOn(StudentEnrollmentSchedule assignment, LocalDate date) {

@@ -1,5 +1,8 @@
 package com.dat.ai_receptionist_web.service.Catalog;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Catalog.CourseSchedule;
 import com.dat.ai_receptionist_web.domain.Finance.EnrollmentAddonPurchase;
 import com.dat.ai_receptionist_web.domain.Training.*;
@@ -13,6 +16,7 @@ import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleRepository;
 import com.dat.ai_receptionist_web.repository.Finance.EnrollmentAddonPurchaseRepository;
 import com.dat.ai_receptionist_web.repository.Training.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.*;
@@ -31,6 +35,9 @@ public class CourseScheduleTypeChangeService {
     private final SessionAttendanceRepository attendance;
     private final CourseStaffAssignmentRepository staff;
     private final EnrollmentAddonPurchaseRepository addons;
+
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     public CourseScheduleDTO.TypeChangePolicy policy(CourseSchedule schedule) {
         long enrollmentCount = links.countByCourseSchedule_CourseScheduleId(schedule.getCourseScheduleId());
@@ -108,6 +115,14 @@ public class CourseScheduleTypeChangeService {
                     future.stream().map(ClassSession::getClassSessionId).toList(),
                     target.getCourseScheduleId(),
                     type.name());
+        }
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(
+                    CacheDomain.SCHEDULE,
+                    CacheDomain.SESSION,
+                    CacheDomain.ENROLLMENT,
+                    CacheDomain.STAFF
+            );
         }
         return target;
     }

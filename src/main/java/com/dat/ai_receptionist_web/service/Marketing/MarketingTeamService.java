@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Marketing;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Marketing.MarketingTeam;
 import com.dat.ai_receptionist_web.dto.Marketing.MarketingTeamDTO;
 import com.dat.ai_receptionist_web.dto.PageResponse;
@@ -19,6 +21,8 @@ public class MarketingTeamService {
     private final MarketingTeamRepository repository;
     private final MarketingTeamMapper mapper;
     private final MarketingAccessService access;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
     public PageResponse<MarketingTeamDTO.Response> list(String keyword, MarketingTeamStatus status, Pageable page) {
         Specification<MarketingTeam> s=access.scoped();
         if(keyword!=null&&!keyword.isBlank())s=s.and((r,q,b)->b.like(b.lower(r.get("name")),"%"+keyword.toLowerCase(Locale.ROOT)+"%"));
@@ -36,19 +40,28 @@ public class MarketingTeamService {
         var e=new MarketingTeam();
         e.setName(r.name().trim());
         e.setDescription(r.description());
-        return mapper.toResponse(repository.save(e));
+        MarketingTeam saved = repository.save(e);
+        bumpMarketingEpoch();
+        return mapper.toResponse(saved);
     }
     @Transactional
     public MarketingTeamDTO.Response update(UUID id,MarketingTeamDTO.CreateRequest r) {
         var e=access.team(id,false);
         e.setName(r.name().trim());
         e.setDescription(r.description());
+        bumpMarketingEpoch();
         return mapper.toResponse(e);
     }
     @Transactional
     public MarketingTeamDTO.Response status(UUID id,MarketingTeamDTO.StatusRequest r) {
         var e=access.team(id,false);
         e.setStatus(r.status());
+        bumpMarketingEpoch();
         return mapper.toResponse(e);
+    }
+    private void bumpMarketingEpoch() {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.MARKETING);
+        }
     }
 }

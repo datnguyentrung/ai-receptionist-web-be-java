@@ -44,6 +44,8 @@ public class SystemUserSynchronizer implements ApplicationRunner {
     private final UserService userService;
     private final UserRoleService userRoleService;
     private final TransactionTemplate transactionTemplate;
+    @Autowired(required = false)
+    private PlatformOwnerService platformOwnerService;
 
     public SystemUserSynchronizer(
             BootstrapUserProperties bootstrapUserProperties,
@@ -91,6 +93,10 @@ public class SystemUserSynchronizer implements ApplicationRunner {
                 ),
                 () -> new SyncResult(0, 0, 0, 0, 0)
         );
+
+        if (platformOwnerService != null && (result.usersCreated() > 0 || result.roleAssignments() > 0)) {
+            platformOwnerService.evictPlatformOwnerCache();
+        }
 
         log.info(
                 "System user sync completed: total={}, created={}, personsCreated={}, contextsCreated={}, contextsActivated={}, roleAssignments={}",

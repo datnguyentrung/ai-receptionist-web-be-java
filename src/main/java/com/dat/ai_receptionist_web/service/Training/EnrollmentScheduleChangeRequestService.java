@@ -1,5 +1,8 @@
 package com.dat.ai_receptionist_web.service.Training;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Catalog.CourseSchedule;
 import com.dat.ai_receptionist_web.domain.Security.User;
 import com.dat.ai_receptionist_web.domain.Training.EnrollmentScheduleChangeRequest;
@@ -44,6 +47,8 @@ public class EnrollmentScheduleChangeRequestService {
 
     @Autowired(required = false)
     private NotificationEngine notificationEngine;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     @Transactional(readOnly = true)
     public List<EnrollmentScheduleChangeRequestDTO.ScheduleOption> options(UUID currentScheduleId, LocalDate effectiveFrom) {
@@ -100,6 +105,9 @@ public class EnrollmentScheduleChangeRequestService {
         entity.setReviewedAt(LocalDateTime.now());
         entity.setReviewNote(request == null ? null : request.note());
         publishScheduleChangeReviewed(entity, "APPROVED");
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.ENROLLMENT, CacheDomain.SESSION);
+        }
         return response(entity);
     }
 

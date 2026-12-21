@@ -1,27 +1,66 @@
 package com.dat.ai_receptionist_web.service.Report;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CachedLoader;
+import com.dat.ai_receptionist_web.cache.TenantCacheEpoch;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.dto.Report.YearlySummaryDTO;
 import com.dat.ai_receptionist_web.dto.Training.SessionAttendanceDTO;
 import com.dat.ai_receptionist_web.enums.Report.ExamEligibility;
 import com.dat.ai_receptionist_web.repository.Training.SessionAttendanceQueryRepository.AttendanceStatsRow;
 import com.dat.ai_receptionist_web.repository.Training.SessionAttendanceRepository;
+import com.dat.ai_receptionist_web.util.CacheKeys;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class PersonYearlySummaryService {
+    private static final String CACHE_NAME = "personYearlySummary";
+    private static final String CLOSED_CACHE_NAME = "personYearlySummaryClosed";
+    private static final String[] CACHE_FLAGS = {"analytics"};
     private final SessionAttendanceRepository attendanceRepository;
+    @Autowired(required = false)
+    private CachedLoader cachedLoader;
+    @Autowired(required = false)
+    private TenantCacheEpoch cacheEpoch;
 
-    @Transactional(readOnly = true)
     public YearlySummaryDTO.Response yearlySummary(UUID personId, int year) {
+        UUID tenantId = TenantContext.getTenantIdOrNull();
+        if (tenantId == null || cachedLoader == null) {
+            return computeYearlySummary(personId, year);
+        }
+        LocalDate today = CacheKeys.businessToday();
+        boolean closedYear = year < today.getYear();
+        String cacheName = closedYear ? CLOSED_CACHE_NAME : CACHE_NAME;
+        String argsHash = closedYear
+                ? CacheKeys.hash(personId, year)
+                : CacheKeys.hash(personId, year, today);
+        String baseKey = "tenant:%s:%s:personYearlySummary:%s".formatted(tenantId, CacheDomain.SESSION.key(), argsHash);
+        java.util.function.Supplier<String> epochSupplier = cacheEpoch == null
+                ? () -> TenantCacheEpoch.UNAVAILABLE_TOKEN
+                : () -> cacheEpoch.compositeEpoch(tenantId, CacheDomain.SESSION, CacheDomain.ENROLLMENT);
+
+        return cachedLoader.load(
+                CACHE_FLAGS,
+                cacheName,
+                epochSupplier,
+                baseKey,
+                () -> computeYearlySummary(personId, year),
+                YearlySummaryDTO.Response.class
+        );
+    }
+
+    private YearlySummaryDTO.Response computeYearlySummary(UUID personId, int year) {
         List<YearlySummaryDTO.QuarterSummary> quarters = IntStream.rangeClosed(1, 4)
                 .mapToObj(quarter -> summary(personId, year, quarter)).toList();
         return new YearlySummaryDTO.Response(year, quarters);

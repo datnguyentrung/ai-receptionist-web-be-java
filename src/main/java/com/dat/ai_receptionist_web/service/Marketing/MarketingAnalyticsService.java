@@ -1,22 +1,39 @@
 package com.dat.ai_receptionist_web.service.Marketing;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CachedLoader;
+import com.dat.ai_receptionist_web.cache.TenantCacheEpoch;
 import com.dat.ai_receptionist_web.dto.Marketing.MarketingAnalyticsDTO.*;
 import com.dat.ai_receptionist_web.repository.Marketing.MarketingAnalyticsRepository;
+import com.dat.ai_receptionist_web.util.CacheKeys;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.function.Supplier;
 @Service
+@Slf4j
 @RequiredArgsConstructor
-@Transactional(readOnly=true)
 public class MarketingAnalyticsService {
+    private static final String CACHE_NAME = "marketingAnalytics";
+    private static final String ALERTS_CACHE_NAME = "marketingAlerts";
+    private static final String[] CACHE_FLAGS = {"marketing", "analytics"};
     private final MarketingAnalyticsRepository repository;
     private final MarketingAccessService access;
     private final MarketingTargetService targets;
     private final jakarta.persistence.EntityManager entityManager;
     private final MarketingContentService contents;
+    @Autowired(required = false)
+    private CachedLoader cachedLoader;
+    @Autowired(required = false)
+    private TenantCacheEpoch cacheEpoch;
+    @Autowired(required = false)
+    private PlatformTransactionManager transactionManager;
     @org.springframework.beans.factory.annotation.Value("${marketing.alerts.accept-minutes:30}")
     private int acceptMinutes;
     @org.springframework.beans.factory.annotation.Value("${marketing.alerts.follow-up-hours:24}")
@@ -43,6 +60,10 @@ public class MarketingAnalyticsService {
     }
     public Overview overview(Filter request) {
         var f=normalize(request);
+        String argsHash=CacheKeys.hash(viewerScopeHash(),filterHash(f),CacheKeys.businessToday());
+        return cached(CACHE_NAME,"overview",argsHash,()->computeOverview(f),Overview.class);
+    }
+    private Overview computeOverview(Filter f) {
         var p=repository.params(access.tenant(),f.fromDate(),f.toDate(),f);
         Recruitment previous=null;
         Content previousContent=null;
@@ -65,31 +86,47 @@ public class MarketingAnalyticsService {
     }
     public Recruitment recruitment(Filter request) {
         var f=normalize(request);
-        return repository.recruitment(repository.params(access.tenant(),f.fromDate(),f.toDate(),f));
+        return cached(CACHE_NAME,"recruitment",CacheKeys.hash(viewerScopeHash(),filterHash(f)),
+                ()->repository.recruitment(repository.params(access.tenant(),f.fromDate(),f.toDate(),f)),Recruitment.class);
     }
+    @SuppressWarnings("unchecked")
     public List<Bucket> trends(Filter request,boolean sources) {
         var f=normalize(request);
         String group=sources?"source":"WEEKLY".equals(f.granularity())?"week":"MONTHLY".equals(f.granularity())?"month":"day";
-        return repository.recruitmentBuckets(repository.params(access.tenant(),f.fromDate(),f.toDate(),f),group);
+        return cached(CACHE_NAME,"trends",CacheKeys.hash(viewerScopeHash(),filterHash(f),group),
+                ()->repository.recruitmentBuckets(repository.params(access.tenant(),f.fromDate(),f.toDate(),f),group),List.class);
     }
+    @SuppressWarnings("unchecked")
     public List<Bucket> intakeChannels(Filter request) {
         var f=normalize(request);
-        return repository.recruitmentBuckets(repository.params(access.tenant(),f.fromDate(),f.toDate(),f),"intake");
+        return cached(CACHE_NAME,"intakeChannels",CacheKeys.hash(viewerScopeHash(),filterHash(f)),
+                ()->repository.recruitmentBuckets(repository.params(access.tenant(),f.fromDate(),f.toDate(),f),"intake"),List.class);
     }
+    @SuppressWarnings("unchecked")
     public List<Bucket> tbotAssistance(Filter request) {
         var f=normalize(request);
-        return repository.recruitmentBuckets(repository.params(access.tenant(),f.fromDate(),f.toDate(),f),"assistance");
+        return cached(CACHE_NAME,"tbotAssistance",CacheKeys.hash(viewerScopeHash(),filterHash(f)),
+                ()->repository.recruitmentBuckets(repository.params(access.tenant(),f.fromDate(),f.toDate(),f),"assistance"),List.class);
     }
+    @SuppressWarnings("unchecked")
     public List<PlatformContent> platforms(Filter request) {
         var f=normalize(request);
-        return repository.platforms(repository.params(access.tenant(),f.fromDate(),f.toDate(),f));
+        return cached(CACHE_NAME,"platforms",CacheKeys.hash(viewerScopeHash(),filterHash(f)),
+                ()->repository.platforms(repository.params(access.tenant(),f.fromDate(),f.toDate(),f)),List.class);
     }
     public Referral referral(Filter request) {
         var f=normalize(request);
-        return repository.referral(repository.params(access.tenant(),f.fromDate(),f.toDate(),f));
+        return cached(CACHE_NAME,"referral",CacheKeys.hash(viewerScopeHash(),filterHash(f)),
+                ()->repository.referral(repository.params(access.tenant(),f.fromDate(),f.toDate(),f)),Referral.class);
     }
+    @SuppressWarnings("unchecked")
     public List<Alert> alerts(Filter request) {
         var f=normalize(request);
+        String argsHash=CacheKeys.hash(viewerScopeHash(),filterHash(f),CacheKeys.businessToday(),
+                acceptMinutes,followUpHours,reassignHours,trialHours,declinePercentage,minimumComparisonSample);
+        return cached(ALERTS_CACHE_NAME,"alerts",argsHash,()->computeAlerts(f),List.class);
+    }
+    private List<Alert> computeAlerts(Filter f) {
         var params=repository.params(access.tenant(),f.fromDate(),f.toDate(),f);
         var result=repository.alerts(params,acceptMinutes,followUpHours,reassignHours,trialHours);
         long days=ChronoUnit.DAYS.between(f.fromDate(),f.toDate());
@@ -120,22 +157,26 @@ public class MarketingAnalyticsService {
         return performance(request,teams,metric,com.dat.ai_receptionist_web.enums.Marketing.MarketingTargetType.PAID_ENROLLMENT,
         com.dat.ai_receptionist_web.enums.Marketing.MarketingTargetPeriod.MONTHLY,pageable);
     }
+    @SuppressWarnings("unchecked")
     public com.dat.ai_receptionist_web.dto.PageResponse<Performance> performance(Filter request,boolean teams,String metric,
     com.dat.ai_receptionist_web.enums.Marketing.MarketingTargetType kpiType,com.dat.ai_receptionist_web.enums.Marketing.MarketingTargetPeriod kpiPeriod,
     org.springframework.data.domain.Pageable pageable) {
         var f=normalize(request);
         if(teams&&f.teamId()==null&&!access.administrator())throw new org.springframework.security.access.AccessDeniedException("Choose an authorized team for comparison");
         var page=access.page(pageable,Set.of());
-        var result=repository.performance(repository.params(access.tenant(),
-        f.fromDate(),f.toDate(),f),teams,metric,kpiType.name(),kpiPeriod.name(),page);
-        if(!teams&&!result.isEmpty()) {
-            var ids=result.getContent().stream().map(Performance::subjectId).filter(Objects::nonNull).toList();
-            if(!ids.isEmpty()) {
-                var names=resolveUserNames(access.tenant(),ids);
-                result=result.map(p->p.withSubjectName(names.get(p.subjectId())));
+        String argsHash=CacheKeys.hash(viewerScopeHash(),filterHash(f),teams,metric,kpiType,kpiPeriod,CacheKeys.pageable(page));
+        return cached(CACHE_NAME,"performance",argsHash,()-> {
+            var result=repository.performance(repository.params(access.tenant(),
+            f.fromDate(),f.toDate(),f),teams,metric,kpiType.name(),kpiPeriod.name(),page);
+            if(!teams&&!result.isEmpty()) {
+                var ids=result.getContent().stream().map(Performance::subjectId).filter(Objects::nonNull).toList();
+                if(!ids.isEmpty()) {
+                    var names=resolveUserNames(access.tenant(),ids);
+                    result=result.map(p->p.withSubjectName(names.get(p.subjectId())));
+                }
             }
-        }
-        return com.dat.ai_receptionist_web.dto.PageResponse.of(result);
+            return com.dat.ai_receptionist_web.dto.PageResponse.of(result);
+        },com.dat.ai_receptionist_web.dto.PageResponse.class);
     }
     private Map<UUID,String> resolveUserNames(UUID tenantId,List<UUID> userIds) {
         Map<UUID,String> names=new HashMap<>();
@@ -170,12 +211,15 @@ public class MarketingAnalyticsService {
     }
     public Summary summary(Filter request) {
         var f=normalize(request);
-        LocalDate today=LocalDate.now();
-        LocalDate weekStart=today.with(java.time.DayOfWeek.MONDAY);
-        Filter weeklyFilter=new Filter(weekStart,today.plusDays(1),f.teamId(),f.userId(),f.branchId(),
-            f.platform(),f.acquisitionSource(),f.granularity(),false,f.intakeChannel(),f.tbotAssisted());
-        var topPerf=performance(f,false,"PAID_ENROLLMENT",org.springframework.data.domain.PageRequest.of(0,3)).getContent();
-        return new Summary(overview(f),overview(weeklyFilter),trends(f,true),alerts(f),topPerf);
+        LocalDate today=CacheKeys.businessToday();
+        String argsHash=CacheKeys.hash(viewerScopeHash(),filterHash(f),today);
+        return cached(CACHE_NAME,"summary",argsHash,()-> {
+            LocalDate weekStart=today.with(java.time.DayOfWeek.MONDAY);
+            Filter weeklyFilter=new Filter(weekStart,today.plusDays(1),f.teamId(),f.userId(),f.branchId(),
+                f.platform(),f.acquisitionSource(),f.granularity(),false,f.intakeChannel(),f.tbotAssisted());
+            var topPerf=performance(f,false,"PAID_ENROLLMENT",org.springframework.data.domain.PageRequest.of(0,3)).getContent();
+            return new Summary(overview(f),overview(weeklyFilter),trends(f,true),alerts(f),topPerf);
+        },Summary.class);
     }
     public Overview user(UUID id,Filter request) {
         return overview(withUser(request,id));
@@ -188,17 +232,21 @@ public class MarketingAnalyticsService {
         return new Filter(f.fromDate(),f.toDate(),id,f.userId(),f.branchId(),f.platform(),f.acquisitionSource(),
         f.granularity(),f.comparePreviousPeriod(),f.intakeChannel(),f.tbotAssisted());
     }
+    @SuppressWarnings("unchecked")
     public List<ReferralBucket> referralTrends(Filter request) {
         var f=normalize(request);
-        return repository.referralTrends(repository.params(access.tenant(),f.fromDate(),f.toDate(),f),f.granularity());
+        return cached(CACHE_NAME,"referralTrends",CacheKeys.hash(viewerScopeHash(),filterHash(f)),
+                ()->repository.referralTrends(repository.params(access.tenant(),f.fromDate(),f.toDate(),f),f.granularity()),List.class);
     }
     public ContentPerformance contentPerformance(Filter request) {
         var f=normalize(request);
-        var p=repository.params(access.tenant(),f.fromDate(),f.toDate(),f);
-        var filter=new com.dat.ai_receptionist_web.dto.Marketing.MarketingContentFilter(null,f.platform(),null,null,null,
-        f.teamId(),f.userId(),null,null,f.fromDate().atStartOfDay(),f.toDate().atStartOfDay());
-        return new ContentPerformance(repository.content(p),repository.platforms(p),contents.ranking(filter,org.springframework.data.domain.PageRequest.of(0,
-        5)).getContent());
+        return cached(CACHE_NAME,"contentPerformance",CacheKeys.hash(viewerScopeHash(),filterHash(f)),()-> {
+            var p=repository.params(access.tenant(),f.fromDate(),f.toDate(),f);
+            var filter=new com.dat.ai_receptionist_web.dto.Marketing.MarketingContentFilter(null,f.platform(),null,null,null,
+            f.teamId(),f.userId(),null,null,f.fromDate().atStartOfDay(),f.toDate().atStartOfDay());
+            return new ContentPerformance(repository.content(p),repository.platforms(p),contents.ranking(filter,org.springframework.data.domain.PageRequest.of(0,
+            5)).getContent());
+        },ContentPerformance.class);
     }
     public UserPerformance userDetail(UUID id,Filter f) {
         var result=user(id,f);
@@ -215,25 +263,62 @@ public class MarketingAnalyticsService {
             throw new org.springframework.security.access.AccessDeniedException("Staff outside permitted scope");
         }
         if (analyticsVisible) access.historicalUser(id);
-        var staff = repository.staffProfile(tenant, id, actor, administrator, canReadRoster, analyticsVisible);
-        if (!analyticsVisible) return new StaffCurrent(staff, null, null);
-
-        var today = LocalDate.now();
-        var yearStart = today.withDayOfYear(1);
-        var filter = staffFilter(id, yearStart, today.plusDays(1));
-        var params = repository.params(tenant, filter.fromDate(), filter.toDate(), filter);
-        return new StaffCurrent(staff, new StaffKpi(today, targets.staffProgressForAuthorizedUser(id, today)),
-                new StaffTrend(today.getYear(), repository.staffMonths(params)));
+        var today = CacheKeys.businessToday();
+        String argsHash = CacheKeys.hash(viewerScopeHash(), id, canReadPerformance, canReadRoster, today);
+        return cached(CACHE_NAME, "staffCurrent", argsHash, () -> {
+            var staff = repository.staffProfile(tenant, id, actor, administrator, canReadRoster, analyticsVisible);
+            if (!analyticsVisible) return new StaffCurrent(staff, null, null);
+            var yearStart = today.withDayOfYear(1);
+            var filter = staffFilter(id, yearStart, today.plusDays(1));
+            var params = repository.params(tenant, filter.fromDate(), filter.toDate(), filter);
+            return new StaffCurrent(staff, new StaffKpi(today, targets.staffProgressForAuthorizedUser(id, today)),
+                    new StaffTrend(today.getYear(), repository.staffMonths(params)));
+        }, StaffCurrent.class);
     }
 
     public StaffReport staffReport(UUID id, LocalDate fromDate, LocalDate toDate) {
         var filter = normalize(staffFilter(id, fromDate, toDate));
-        var params = repository.params(access.tenant(), filter.fromDate(), filter.toDate(), filter);
-        return new StaffReport(filter.fromDate(), filter.toDate(), repository.staffRecruitment(params),
-                repository.staffContent(params), repository.staffReferral(params));
+        return cached(CACHE_NAME, "staffReport", CacheKeys.hash(viewerScopeHash(), id, filterHash(filter)), () -> {
+            var params = repository.params(access.tenant(), filter.fromDate(), filter.toDate(), filter);
+            return new StaffReport(filter.fromDate(), filter.toDate(), repository.staffRecruitment(params),
+                    repository.staffContent(params), repository.staffReferral(params));
+        }, StaffReport.class);
     }
 
     private Filter staffFilter(UUID id, LocalDate fromDate, LocalDate toDate) {
         return new Filter(fromDate, toDate, null, id, null, null, null, null, false, null, null);
+    }
+
+    String viewerScopeHash() {
+        return CacheKeys.hash(access.administrator() ? "ADMIN" : access.actor());
+    }
+
+    static String filterHash(Filter f) {
+        return CacheKeys.hash(
+                f.fromDate(), f.toDate(), f.teamId(), f.userId(), f.branchId(),
+                f.platform(), f.acquisitionSource(), f.granularity(),
+                f.comparePreviousPeriod(), f.intakeChannel(), f.tbotAssisted());
+    }
+
+    private <T> T cached(String cacheName, String op, String argsHash, Supplier<T> loader, Class<T> type) {
+        Supplier<T> readOnlyLoader = () -> inReadOnlyTx(loader);
+        if (cachedLoader == null) {
+            return readOnlyLoader.get();
+        }
+        UUID tenantId = access.tenant();
+        String baseKey = "tenant:%s:%s:%s:%s".formatted(tenantId, CacheDomain.MARKETING.key(), op, argsHash);
+        Supplier<String> epochSupplier = cacheEpoch == null
+                ? () -> TenantCacheEpoch.UNAVAILABLE_TOKEN
+                : () -> cacheEpoch.compositeEpoch(tenantId, CacheDomain.MARKETING);
+        return cachedLoader.load(CACHE_FLAGS, cacheName, epochSupplier, baseKey, readOnlyLoader, type);
+    }
+
+    private <T> T inReadOnlyTx(Supplier<T> loader) {
+        if (transactionManager == null) {
+            return loader.get();
+        }
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        tx.setReadOnly(true);
+        return tx.execute(status -> loader.get());
     }
 }

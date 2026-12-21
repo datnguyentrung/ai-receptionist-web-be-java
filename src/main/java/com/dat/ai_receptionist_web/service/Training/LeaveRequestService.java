@@ -1,5 +1,8 @@
 package com.dat.ai_receptionist_web.service.Training;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Security.User;
 import com.dat.ai_receptionist_web.domain.Training.ClassSession;
@@ -73,6 +76,8 @@ public class LeaveRequestService {
     private final NotificationEngine notificationEngine;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.dat.ai_receptionist_web.repository.Training.CourseStaffAssignmentRepository courseStaffAssignmentRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     @Transactional(readOnly = true)
     public PageResponse<LeaveRequestDTO.SimpleResponse> list(LeaveRequestStatus status, Pageable pageable) {
@@ -349,6 +354,7 @@ public class LeaveRequestService {
             boolean forfeited = request.getMakeupClassSession() == null && request.isAcceptForfeit();
             notificationEngine.publish(LeaveRequestApprovedCommand.from(request, forfeited));
         }
+        bumpEnrollmentAndSession();
         return mapper.toResponse(request);
     }
 
@@ -402,7 +408,15 @@ public class LeaveRequestService {
                     null
             ));
         }
+        bumpEnrollmentAndSession();
         return mapper.toResponse(request);
+    }
+
+    private void bumpEnrollmentAndSession() {
+        if (cacheInvalidator == null) {
+            return;
+        }
+        cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.ENROLLMENT, CacheDomain.SESSION);
     }
 
     private void publishLeaveSubmitted(LeaveRequest request) {

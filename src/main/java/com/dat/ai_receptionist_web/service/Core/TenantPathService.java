@@ -1,19 +1,21 @@
 package com.dat.ai_receptionist_web.service.Core;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Core.Tenant;
 import com.dat.ai_receptionist_web.enums.Core.TenantStatus;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.GeneralErrorCode;
 import com.dat.ai_receptionist_web.error.code.SecurityErrorCode;
 import com.dat.ai_receptionist_web.repository.Core.TenantRepository;
+import com.dat.ai_receptionist_web.service.Notification.TransactionAfterCommitExecutor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Locale;
 import java.util.Set;
@@ -33,6 +35,8 @@ public class TenantPathService {
     private final TenantRepository tenantRepository;
     private final TenantPathCacheService tenantPathCacheService;
     private final CacheManager cacheManager;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     public String normalizeAndValidate(String rawPath) {
         if (rawPath == null) {
@@ -92,20 +96,37 @@ public class TenantPathService {
     }
 
     public void syncCacheAfterCommit(String oldPath, String newPath, TenantPathCacheService.PublicTenantDto dto) {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpGlobalEpochAfterCommit(CacheDomain.TENANT_CFG);
+            if ((oldPath != null && !oldPath.isBlank()) || (newPath != null && !newPath.isBlank())) {
+                cacheInvalidator.afterCommit(() -> {
+                    if (oldPath != null && !oldPath.isBlank()) {
+                        tenantPathCacheService.evictNegativeCache(oldPath);
+                    }
+                    if (newPath != null && !newPath.isBlank()) {
+                        tenantPathCacheService.evictNegativeCache(newPath);
+                    }
+                });
+            }
+            return;
+        }
+
         Runnable task = () -> {
             try {
                 Cache cache = cacheManager.getCache(TenantPathCacheService.CACHE_NAME);
-                if (cache == null) {
-                    return;
+                if (cache != null) {
+                    if (oldPath != null && !oldPath.isBlank()) {
+                        cache.evict(oldPath);
+                    }
+                    if (newPath != null && !newPath.isBlank()) {
+                        cache.evict(newPath);
+                    }
                 }
                 if (oldPath != null && !oldPath.isBlank()) {
-                    cache.evict(oldPath);
+                    tenantPathCacheService.evictNegativeCache(oldPath);
                 }
                 if (newPath != null && !newPath.isBlank()) {
-                    cache.evict(newPath);
-                    if (dto != null && dto.status() == TenantStatus.ACTIVE) {
-                        cache.put(newPath, dto);
-                    }
+                    tenantPathCacheService.evictNegativeCache(newPath);
                 }
             } catch (RuntimeException ex) {
                 log.warn("Failed to sync tenantByPath cache for oldPath={}, newPath={}: {}",
@@ -113,22 +134,15 @@ public class TenantPathService {
             } finally {
                 try {
                     Cache activeTenants = cacheManager.getCache(TenantPathCacheService.ACTIVE_TENANT_CACHE);
-                    if (activeTenants != null) activeTenants.evict(TenantPathCacheService.ACTIVE_TENANT_KEY);
+                    if (activeTenants != null) {
+                        activeTenants.evict(TenantPathCacheService.ACTIVE_TENANT_KEY);
+                    }
                 } catch (RuntimeException ex) {
                     log.warn("Failed to evict active job tenants", ex);
                 }
             }
         };
 
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    task.run();
-                }
-            });
-        } else {
-            task.run();
-        }
+        TransactionAfterCommitExecutor.afterSuccessfulCommit(task);
     }
 }

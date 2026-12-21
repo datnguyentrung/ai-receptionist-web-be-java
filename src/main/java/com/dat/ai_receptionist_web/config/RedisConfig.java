@@ -1,7 +1,13 @@
 package com.dat.ai_receptionist_web.config;
 
-import lombok.extern.slf4j.Slf4j;
+import com.dat.ai_receptionist_web.cache.CacheMetrics;
+import com.dat.ai_receptionist_web.cache.CircuitBreakingCacheManager;
+import com.dat.ai_receptionist_web.cache.RedisCircuitBreaker;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import io.lettuce.core.ClientOptions;
+import io.lettuce.core.SocketOptions;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.cache.Cache;
@@ -17,17 +23,14 @@ import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
-import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
+import org.springframework.scheduling.annotation.EnableAsync;
 import tools.jackson.databind.DefaultTyping;
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
-import org.springframework.scheduling.annotation.EnableAsync;
-import io.lettuce.core.ClientOptions;
-import io.lettuce.core.SocketOptions;
 
 import java.time.Duration;
 import java.util.HashMap;
@@ -51,10 +54,10 @@ public class RedisConfig implements CachingConfigurer {
     @Value("${spring.data.redis.password}")
     private String redisPassword;
 
-    @Value("${spring.data.redis.connect-timeout:10s}")
+    @Value("${spring.data.redis.connect-timeout:2s}")
     private Duration redisConnectTimeout;
 
-    @Value("${spring.data.redis.timeout:10s}")
+    @Value("${spring.data.redis.timeout:2s}")
     private Duration redisCommandTimeout;
 
     @Value("${spring.data.redis.ssl.enabled:false}")
@@ -62,6 +65,28 @@ public class RedisConfig implements CachingConfigurer {
 
     @Value("${spring.data.redis.ssl.disable-peer-verification:true}")
     private boolean redisDisablePeerVerification;
+
+    @Value("${app.cache.env:default}")
+    private String cacheEnv = "default";
+
+    @Value("${app.cache.schema-version:1}")
+    private int cacheSchemaVersion = 1;
+
+    @Value("${app.cache.default-ttl:1h}")
+    private Duration defaultCacheTtl = Duration.ofHours(1);
+
+    private CacheMetrics cacheMetrics;
+    private RedisCircuitBreaker circuitBreaker;
+
+    @Autowired(required = false)
+    void setCacheMetrics(CacheMetrics cacheMetrics) {
+        this.cacheMetrics = cacheMetrics;
+    }
+
+    @Autowired(required = false)
+    void setCircuitBreaker(RedisCircuitBreaker circuitBreaker) {
+        this.circuitBreaker = circuitBreaker;
+    }
 
     @Bean
     public LettuceConnectionFactory lettuceConnectionFactory() {
@@ -106,29 +131,27 @@ public class RedisConfig implements CachingConfigurer {
 
     @Bean
     public RedisSerializer<Object> redisValueSerializer() {
+        BasicPolymorphicTypeValidator ptv = BasicPolymorphicTypeValidator.builder()
+                .allowIfSubType("com.dat.ai_receptionist_web.")
+                .allowIfSubType("java.util.")
+                .allowIfSubType("java.time.")
+                .allowIfSubType("java.math.")
+                .allowIfSubType(Long.class)
+                .allowIfSubType(Integer.class)
+                .allowIfSubType(Double.class)
+                .allowIfSubType(Boolean.class)
+                .allowIfSubType(String.class)
+                .build();
+
         return GenericJacksonJsonRedisSerializer.builder()
                 .customize(mapper -> mapper.activateDefaultTyping(
-                        BasicPolymorphicTypeValidator.builder().allowIfBaseType(Object.class).build(),
+                        ptv,
                         DefaultTyping.NON_FINAL,
                         JsonTypeInfo.As.WRAPPER_ARRAY))
                 // Cache values are deserialized as Object; force the writer to use the
                 // same root type so immutable lists also retain their collection type id.
                 .writer((mapper, value) -> mapper.writerFor(Object.class).writeValueAsBytes(value))
                 .build();
-    }
-
-    @Bean
-    public RedisTemplate<String, Object> redisTemplate(RedisSerializer<Object> redisValueSerializer) {
-        RedisTemplate<String, Object> template = new RedisTemplate<>();
-        template.setConnectionFactory(lettuceConnectionFactory());
-
-        template.setKeySerializer(new StringRedisSerializer());
-        template.setValueSerializer(redisValueSerializer);
-        template.setHashKeySerializer(new StringRedisSerializer());
-        template.setHashValueSerializer(redisValueSerializer);
-
-        template.afterPropertiesSet();
-        return template;
     }
 
     @Bean
@@ -147,11 +170,14 @@ public class RedisConfig implements CachingConfigurer {
 
     @Bean
     public RedisCacheConfiguration cacheConfiguration(RedisSerializer<Object> redisValueSerializer) {
+        String env = (cacheEnv == null || cacheEnv.isBlank()) ? "default" : cacheEnv.trim();
+        String globalPrefix = env + ":v" + cacheSchemaVersion + ":c:";
+        Duration baseDefaultTtl = defaultCacheTtl == null ? Duration.ofHours(1) : defaultCacheTtl;
+
         return RedisCacheConfiguration.defaultCacheConfig()
-                .entryTtl(Duration.ofDays(7)) // TTL mặc định 7 ngày
+                .entryTtl((key, value) -> CacheTtlConfig.withJitter(baseDefaultTtl))
                 .disableCachingNullValues()
-                // Thêm prefix "app_name:" hoặc để default "::" tùy bạn, ở đây mình config dùng dấu ":" cho đẹp
-                .computePrefixWith(cacheName -> cacheName + ":")
+                .computePrefixWith(cacheName -> globalPrefix + cacheName + ":")
                 .serializeKeysWith(RedisSerializationContext.SerializationPair.fromSerializer(new StringRedisSerializer()))
                 .serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(redisValueSerializer));
     }
@@ -162,71 +188,86 @@ public class RedisConfig implements CachingConfigurer {
             @Override
             @SuppressWarnings("NullableProblems")
             public void handleCacheGetError(RuntimeException exception, Cache cache, Object key) {
-                log.error("⚠️ Redis GET error (Key: {}): {}", key, exception.getMessage());
+                String cacheName = cache == null ? "unknown" : cache.getName();
+                if (cacheMetrics != null) {
+                    cacheMetrics.recordError(cacheName, "get");
+                }
+                if (circuitBreaker != null) {
+                    circuitBreaker.recordFailure();
+                }
+                log.warn("Redis GET error cache={} key={}: {}", cacheName, key, exception.getMessage());
             }
 
             @Override
             @SuppressWarnings("NullableProblems")
             public void handleCachePutError(RuntimeException exception, Cache cache, Object key, Object value) {
-                log.error("⚠️ Redis PUT error (Key: {}): {}", key, exception.getMessage());
+                String cacheName = cache == null ? "unknown" : cache.getName();
+                if (cacheMetrics != null) {
+                    cacheMetrics.recordError(cacheName, "put");
+                }
+                if (circuitBreaker != null) {
+                    circuitBreaker.recordFailure();
+                }
+                log.warn("Redis PUT error cache={} key={}: {}", cacheName, key, exception.getMessage());
             }
 
             @Override
             @SuppressWarnings("NullableProblems")
             public void handleCacheEvictError(RuntimeException exception, Cache cache, Object key) {
-                log.error("⚠️ Redis EVICT error (Key: {}): {}", key, exception.getMessage());
+                String cacheName = cache == null ? "unknown" : cache.getName();
+                if (cacheMetrics != null) {
+                    cacheMetrics.recordError(cacheName, "evict");
+                }
+                if (circuitBreaker != null) {
+                    circuitBreaker.recordFailure();
+                }
+                log.error("Redis EVICT error cache={} key={}: {}", cacheName, key, exception.getMessage());
             }
 
             @Override
             @SuppressWarnings("NullableProblems")
             public void handleCacheClearError(RuntimeException exception, Cache cache) {
-                log.error("⚠️ Redis CLEAR error: {}", exception.getMessage());
+                String cacheName = cache == null ? "unknown" : cache.getName();
+                if (cacheMetrics != null) {
+                    cacheMetrics.recordError(cacheName, "clear");
+                }
+                if (circuitBreaker != null) {
+                    circuitBreaker.recordFailure();
+                }
+                log.error("Redis CLEAR error cache={}: {}", cacheName, exception.getMessage());
             }
         };
     }
 
     @Bean(name = "redisCacheManager")
     @Primary
-    public RedisCacheManager redisCacheManager(
+    public CacheManager redisCacheManager(
             LettuceConnectionFactory connectionFactory,
-            CacheTtlConfig ttlConfig,
             RedisCacheConfiguration cacheConfiguration,
-            @org.springframework.beans.factory.annotation.Value("${app.background.active-tenant-cache-ttl:60s}") Duration activeTenantTtl,
-            @org.springframework.beans.factory.annotation.Value("${app.background.notification-policy-cache-ttl:60s}") Duration policyTtl
+            @Value("${app.background.active-tenant-cache-ttl:60s}") Duration activeTenantTtl,
+            @Value("${app.background.notification-policy-cache-ttl:60s}") Duration policyTtl
     ) {
-
-        // 1. Lấy cấu hình mặc định (dùng JSON serializer và TTL 7 ngày mà bạn đã setup)
         RedisCacheConfiguration defaultConfig = cacheConfiguration;
-
-        // 2. Map riêng từng TTL cho từng loại Tên Cache (Tên khai báo trong //@Cacheable)
         Map<String, RedisCacheConfiguration> specificCacheConfigs = new HashMap<>();
 
-        // ===== NHÓM 1: DỮ LIỆU ĐỘNG (Thay đổi liên tục) -> TTL: 1 NGÀY =====
-        // Các detail thường chứa Sĩ số, Phân công... nên cho chết sớm để update
-        specificCacheConfigs.put("coachDetail", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
-        specificCacheConfigs.put("coachDetailByCode", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
-        specificCacheConfigs.put("courseScheduleDetail", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
-        specificCacheConfigs.put("studentEnrollmentsById", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
-        specificCacheConfigs.put("studentEnrollmentsByCode", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
-        specificCacheConfigs.put("studentEnrollmentsByClass", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
-        specificCacheConfigs.put("singleEnrollment", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
-        specificCacheConfigs.put("activeJobTenants", defaultConfig.entryTtl(activeTenantTtl));
-        specificCacheConfigs.put("tenantNotificationPolicies", defaultConfig.entryTtl(policyTtl));
-        specificCacheConfigs.put("tenantByPath", defaultConfig.entryTtl(ttlConfig.randomOneDay()));
-        specificCacheConfigs.put("fcmTokensByRole", defaultConfig.entryTtl(ttlConfig.randomOneHour()));
+        specificCacheConfigs.put("activeJobTenants", withJitteredTtl(defaultConfig, activeTenantTtl));
+        specificCacheConfigs.put("tenantNotificationPolicies", withJitteredTtl(defaultConfig, policyTtl));
+        specificCacheConfigs.put("tenantByPath", withJitteredTtl(defaultConfig, Duration.ofMinutes(10)));
+        specificCacheConfigs.put("permissionList", withJitteredTtl(defaultConfig, Duration.ofHours(6)));
+        specificCacheConfigs.put("roleList", withJitteredTtl(defaultConfig, Duration.ofHours(1)));
+        specificCacheConfigs.put("deviceSummary", withJitteredTtl(defaultConfig, Duration.ofSeconds(60)));
+        specificCacheConfigs.put("marketingAnalytics", withJitteredTtl(defaultConfig, Duration.ofSeconds(90)));
+        specificCacheConfigs.put("marketingAlerts", withJitteredTtl(defaultConfig, Duration.ofSeconds(60)));
+        specificCacheConfigs.put("classSessionList", withJitteredTtl(defaultConfig, Duration.ofSeconds(60)));
+        specificCacheConfigs.put("classSessionCalendar", withJitteredTtl(defaultConfig, Duration.ofSeconds(60)));
+        specificCacheConfigs.put("personYearlySummary", withJitteredTtl(defaultConfig, Duration.ofSeconds(120)));
+        specificCacheConfigs.put("personYearlySummaryClosed", withJitteredTtl(defaultConfig, Duration.ofHours(1)));
 
-        // ===== NHÓM 2: DỮ LIỆU ÍT ĐỔI (Thông tin cơ bản) -> TTL: 1 TUẦN =====
-        specificCacheConfigs.put("coach", defaultConfig.entryTtl(ttlConfig.randomOneWeek()));
-        specificCacheConfigs.put("coachByCode", defaultConfig.entryTtl(ttlConfig.randomOneWeek()));
-        specificCacheConfigs.put("courseSchedule", defaultConfig.entryTtl(ttlConfig.randomOneWeek()));
-        specificCacheConfigs.put("permissionList", defaultConfig.entryTtl(ttlConfig.randomOneWeek()));
-        specificCacheConfigs.put("roleList", defaultConfig.entryTtl(ttlConfig.randomOneWeek()));
-
-        // 3. Build CacheManager
-        return RedisCacheManager.builder(connectionFactory)
-                .cacheDefaults(defaultConfig) // Nếu quên cấu hình tên nào, nó sẽ dùng mặc định 7 ngày
-                .withInitialCacheConfigurations(specificCacheConfigs) // Nạp cấu hình riêng vào
+        RedisCacheManager delegate = RedisCacheManager.builder(connectionFactory)
+                .cacheDefaults(defaultConfig)
+                .withInitialCacheConfigurations(specificCacheConfigs)
                 .build();
+        return new CircuitBreakingCacheManager(delegate, circuitBreaker);
     }
 
     @Bean
@@ -239,5 +280,9 @@ public class RedisConfig implements CachingConfigurer {
             log.info("Spring cache annotations explicitly use CacheManager [redisCacheManager] = {}",
                     redisCacheManager == null ? "<missing>" : redisCacheManager.getClass().getName());
         };
+    }
+
+    private static RedisCacheConfiguration withJitteredTtl(RedisCacheConfiguration baseConfig, Duration baseTtl) {
+        return baseConfig.entryTtl((key, value) -> CacheTtlConfig.withJitter(baseTtl));
     }
 }

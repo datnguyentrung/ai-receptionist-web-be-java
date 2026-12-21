@@ -20,10 +20,19 @@ public class CacheTtlConfig {
     @Value("${cache.ttl.one-month-seconds}")
     private long oneMonthSeconds;
 
+    public static Duration withJitter(Duration base) {
+        if (base == null || base.isZero() || base.isNegative()) {
+            return base;
+        }
+        long baseMillis = base.toMillis();
+        long maxJitterMillis = Math.max(1L, baseMillis / 10L);
+        long jitterMillis = ThreadLocalRandom.current().nextLong(0L, maxJitterMillis + 1L);
+        return Duration.ofMillis(baseMillis + jitterMillis);
+    }
+
     public Duration randomOneHour() {
-        // 1 giờ + random 0-5 phút
-        long extra = ThreadLocalRandom.current().nextLong(0, 300);
-        return Duration.ofSeconds(3600 + extra);
+        // 1 giờ + random 0-10%
+        return withJitter(Duration.ofHours(1));
     }
 
     public Duration randomOneDay() {

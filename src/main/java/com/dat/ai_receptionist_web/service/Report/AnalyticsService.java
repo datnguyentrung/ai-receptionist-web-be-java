@@ -1,5 +1,9 @@
 package com.dat.ai_receptionist_web.service.Report;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CachedLoader;
+import com.dat.ai_receptionist_web.cache.TenantCacheEpoch;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.dto.Analytics.StudentMovementAnalyticsDTO;
 import com.dat.ai_receptionist_web.enums.Core.Gender;
 import com.dat.ai_receptionist_web.enums.Training.AgeGroup;
@@ -9,32 +13,70 @@ import com.dat.ai_receptionist_web.enums.Training.MovementType;
 import com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus;
 import com.dat.ai_receptionist_web.repository.Report.AnalyticsRepository;
 import com.dat.ai_receptionist_web.repository.Report.AnalyticsRepository.MovementFact;
+import com.dat.ai_receptionist_web.util.CacheKeys;
 
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.Year;
 import java.time.YearMonth;
-import java.time.Period;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
+import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class AnalyticsService {
+    private static final String CACHE_NAME = "analytics";
+    private static final String[] CACHE_FLAGS = {"analytics"};
     private final AnalyticsRepository repository;
+    @Autowired(required = false)
+    private CachedLoader cachedLoader;
+    @Autowired(required = false)
+    private TenantCacheEpoch cacheEpoch;
 
     public StudentMovementAnalyticsDTO.Response studentMovements(StudentMovementAnalyticsDTO.Request request) {
-        YearMonth fromMonth = request.fromMonth() == null ? YearMonth.now().minusYears(1) : request.fromMonth();
-        YearMonth toMonth = request.toMonth() == null ? YearMonth.now() : request.toMonth();
+        YearMonth todayMonth = YearMonth.from(CacheKeys.businessToday());
+        YearMonth fromMonth = request.fromMonth() == null ? todayMonth.minusYears(1) : request.fromMonth();
+        YearMonth toMonth = request.toMonth() == null ? todayMonth : request.toMonth();
         if (fromMonth.isAfter(toMonth)) throw new IllegalArgumentException("fromMonth must not be after toMonth");
+
+        UUID tenantId = TenantContext.getTenantIdOrNull();
+        if (tenantId == null || cachedLoader == null) {
+            return computeStudentMovements(request, fromMonth, toMonth);
+        }
+
+        String genders = request.genders() == null ? "" : String.join(",", new TreeSet<>(request.genders()));
+        String argsHash = CacheKeys.hash(fromMonth, toMonth, genders, request.minAge(), request.maxAge());
+        String baseKey = "tenant:%s:%s:studentMovements:%s".formatted(tenantId, CacheDomain.ENROLLMENT.key(), argsHash);
+        java.util.function.Supplier<String> epochSupplier = cacheEpoch == null
+                ? () -> TenantCacheEpoch.UNAVAILABLE_TOKEN
+                : () -> cacheEpoch.compositeEpoch(tenantId, CacheDomain.ENROLLMENT, CacheDomain.PERSON);
+
+        return cachedLoader.load(
+                CACHE_FLAGS,
+                CACHE_NAME,
+                epochSupplier,
+                baseKey,
+                () -> computeStudentMovements(request, fromMonth, toMonth),
+                StudentMovementAnalyticsDTO.Response.class
+        );
+    }
+
+    private StudentMovementAnalyticsDTO.Response computeStudentMovements(
+            StudentMovementAnalyticsDTO.Request request,
+            YearMonth fromMonth,
+            YearMonth toMonth
+    ) {
         LocalDate from = fromMonth.atDay(1);
         LocalDate to = toMonth.atEndOfMonth();
         List<MovementFact> facts = new ArrayList<>(repository.findStudentMovements(

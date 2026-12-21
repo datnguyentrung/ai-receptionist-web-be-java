@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Crm;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Crm.Lead;
@@ -45,6 +47,8 @@ public class TrialRegistrationService {
     private com.dat.ai_receptionist_web.service.Notification.engine.NotificationScheduleCoordinator scheduleCoordinator;
     @Autowired(required = false)
     private LeadLifecycleService leadLifecycleService;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     @Transactional(readOnly = true)
     public PageResponse<TrialRegistrationDTO.SimpleResponse> list(
@@ -75,6 +79,7 @@ public class TrialRegistrationService {
         if (leadLifecycleService != null && saved.getLead() != null) {
             leadLifecycleService.syncFromTrialChange(tenantId, saved.getLead().getLeadId());
         }
+        bumpLeadAndMarketing(tenantId);
         if (notificationEngine != null
                 && saved.getStatus() == com.dat.ai_receptionist_web.enums.Crm.TrialRegistrationStatus.BOOKED
                 && saved.getCoachPerson() != null
@@ -114,6 +119,7 @@ public class TrialRegistrationService {
         if (leadLifecycleService != null && saved.getLead() != null) {
             leadLifecycleService.syncFromTrialChange(tenantId, saved.getLead().getLeadId());
         }
+        bumpLeadAndMarketing(tenantId);
         publishTrialUpdateNotifications(saved, oldStatus, oldSessionId, oldTimeLabel);
         if (scheduleCoordinator != null && saved.getCoachFeedback() != null && !saved.getCoachFeedback().isBlank()) {
             scheduleCoordinator.stopReminder(NotificationEventCode.TRIAL_FEEDBACK_REQUIRED, saved.getTrialRegistrationId());
@@ -196,6 +202,13 @@ public class TrialRegistrationService {
         repository.flush();
         if (leadLifecycleService != null && leadId != null) {
             leadLifecycleService.syncFromTrialChange(tenantId, leadId);
+        }
+        bumpLeadAndMarketing(tenantId);
+    }
+
+    private void bumpLeadAndMarketing(UUID tenantId) {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.LEAD, CacheDomain.MARKETING);
         }
     }
 

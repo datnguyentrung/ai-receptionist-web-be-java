@@ -1,5 +1,9 @@
 package com.dat.ai_receptionist_web.service.Crm;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.cache.CachedLoader;
+import com.dat.ai_receptionist_web.cache.TenantCacheEpoch;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Crm.Lead;
 import com.dat.ai_receptionist_web.domain.Security.User;
@@ -18,7 +22,9 @@ import com.dat.ai_receptionist_web.service.Notification.engine.GenericNotificati
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine;
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode;
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationRecipients;
+import com.dat.ai_receptionist_web.util.CacheKeys;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -27,8 +33,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class LeadService {
+    private static final String REFERRERS_CACHE_NAME = "leadReferrers";
+    private static final String[] REFERRERS_CACHE_FLAGS = {"analytics"};
     private final LeadRepository repository;
     private final TrialRegistrationRepository trialRegistrationRepository;
     private final TenantMembershipRepository memberships;
@@ -39,6 +48,12 @@ public class LeadService {
     private NotificationEngine notificationEngine;
     @Autowired(required = false)
     private com.dat.ai_receptionist_web.service.Notification.engine.NotificationScheduleCoordinator scheduleCoordinator;
+    @Autowired(required = false)
+    private CachedLoader cachedLoader;
+    @Autowired(required = false)
+    private TenantCacheEpoch cacheEpoch;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     @Transactional(readOnly = true)
     public PageResponse<LeadDTO.SimpleResponse> list(LeadDTO.ListFilter filter, Pageable pageable) {
@@ -52,10 +67,29 @@ public class LeadService {
         );
     }
 
-    @Transactional(readOnly = true)
+    @SuppressWarnings("unchecked")
     public PageResponse<LeadDTO.ReferrerOption> listReferrers(String search, Pageable pageable) {
         UUID tenantId = com.dat.ai_receptionist_web.context.TenantContext.requireTenantId();
         String normalizedSearch = search == null || search.isBlank() ? null : search.trim();
+        if (cachedLoader == null) {
+            return queryReferrers(tenantId, normalizedSearch, pageable);
+        }
+        String argsHash = CacheKeys.hash(normalizedSearch, CacheKeys.pageable(pageable));
+        String baseKey = "tenant:%s:%s:referrers:%s".formatted(tenantId, CacheDomain.LEAD.key(), argsHash);
+        java.util.function.Supplier<String> epochSupplier = cacheEpoch == null
+                ? () -> TenantCacheEpoch.UNAVAILABLE_TOKEN
+                : () -> cacheEpoch.compositeEpoch(tenantId, CacheDomain.LEAD);
+        return cachedLoader.load(
+                REFERRERS_CACHE_FLAGS,
+                REFERRERS_CACHE_NAME,
+                epochSupplier,
+                baseKey,
+                () -> queryReferrers(tenantId, normalizedSearch, pageable),
+                PageResponse.class
+        );
+    }
+
+    private PageResponse<LeadDTO.ReferrerOption> queryReferrers(UUID tenantId, String normalizedSearch, Pageable pageable) {
         return PageResponse.of(
                 memberships.findActiveReferrersInTenant(tenantId, normalizedSearch, pageable),
                 tm -> {
@@ -103,6 +137,7 @@ public class LeadService {
         repository.save(entity);
         repository.flush();
         if(request.referralJourneyToken()!=null)referrals.recordLead(entity,request.referralJourneyToken());
+        bumpLeadAndMarketing(tenant);
         publishLeadCreated(entity);
         return mapper.toResponse(entity);
     }
@@ -138,6 +173,7 @@ public class LeadService {
         if(request.marketingContentId()!=null)referrals.prepareLead(entity,null,null,request.marketingContentId());
         Lead saved = repository.save(entity);
         Lead effective = saved != null ? saved : entity;
+        bumpLeadAndMarketing(com.dat.ai_receptionist_web.context.TenantContext.requireTenantId());
         publishLeadAssignedIfChanged(effective, oldAssigneeId);
         if (scheduleCoordinator != null && (effective.getLastContactedAt() != null
                 || effective.getStatus() == com.dat.ai_receptionist_web.enums.Crm.LeadStatus.CONVERTED
@@ -156,6 +192,7 @@ public class LeadService {
         entity.setAssignedPerson(person(assignedPersonId));
         Lead saved = repository.save(entity);
         Lead effective = saved != null ? saved : entity;
+        bumpLeadAndMarketing(com.dat.ai_receptionist_web.context.TenantContext.requireTenantId());
         publishLeadAssignedIfChanged(effective, oldAssigneeId);
         return mapper.toResponse(effective);
     }
@@ -192,6 +229,13 @@ public class LeadService {
             throw new ApiException(CrmErrorCode.LEAD_IN_USE);
         }
         repository.delete(entity);
+        bumpLeadAndMarketing(com.dat.ai_receptionist_web.context.TenantContext.requireTenantId());
+    }
+
+    private void bumpLeadAndMarketing(UUID tenantId) {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.LEAD, CacheDomain.MARKETING);
+        }
     }
 
     private Lead find(UUID id) {

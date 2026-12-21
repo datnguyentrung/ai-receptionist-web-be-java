@@ -1,5 +1,10 @@
 package com.dat.ai_receptionist_web.service.Iot;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.cache.CachedLoader;
+import com.dat.ai_receptionist_web.cache.TenantCacheEpoch;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Iot.DeviceEvent;
 import com.dat.ai_receptionist_web.domain.Iot.ManagedDevice;
 import com.dat.ai_receptionist_web.dto.Iot.DeviceDTO;
@@ -12,6 +17,8 @@ import com.dat.ai_receptionist_web.service.Notification.engine.command.DeviceAle
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
@@ -23,8 +30,11 @@ import java.time.LocalDateTime;
 import java.util.*;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class DeviceService {
+    private static final String SUMMARY_CACHE_NAME = "deviceSummary";
+    private static final String[] SUMMARY_CACHE_FLAGS = {"analytics"};
     private static final int HEARTBEAT_TIMEOUT_SECONDS = 120;
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Set<String> TYPES = Set.of("FOG_GATEWAY", "KIOSK", "ESP32");
@@ -35,6 +45,12 @@ public class DeviceService {
     private final NotificationRepository notificationRepository;
     private final NotificationRecipientRepository notificationRecipientRepository;
     private final ObjectMapper objectMapper;
+    @Autowired(required = false)
+    private CachedLoader cachedLoader;
+    @Autowired(required = false)
+    private TenantCacheEpoch cacheEpoch;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     @Transactional
     public DeviceDTO.Response create(DeviceDTO.CreateRequest r) {
@@ -46,7 +62,7 @@ public class DeviceService {
                 .groupCode(r.groupCode()).areaLabel(r.areaLabel()).locationLabel(r.locationLabel())
                 .hardwareVersion(r.hardwareVersion()).firmwareVersion(r.firmwareVersion()).desiredConfig("{}")
                 .lastReportedState("{}").lastHealth("UNKNOWN").desiredConfigVersion(1).registryVersion(1).build();
-        d = devices.save(d); event(d, "LIFECYCLE", "REGISTERED", "INFO", null, "Device registered"); return response(d);
+        d = devices.save(d); event(d, "LIFECYCLE", "REGISTERED", "INFO", null, "Device registered"); bumpDeviceEpoch(); return response(d);
     }
 
     @Transactional
@@ -61,6 +77,7 @@ public class DeviceService {
         d.setGroupCode(r.groupCode()); d.setAreaLabel(r.areaLabel()); d.setLocationLabel(r.locationLabel());
         touchGatewayById(oldGatewayId); touchGateway(d);
         event(d, "CONFIG", "UPDATED", "INFO", null, "Device assignment updated");
+        bumpDeviceEpoch();
         return response(d);
     }
 
@@ -80,6 +97,7 @@ public class DeviceService {
         }
         devices.delete(d);
         touchGatewayById(parentGateway);
+        bumpDeviceEpoch();
     }
 
     @Transactional
@@ -123,18 +141,18 @@ public class DeviceService {
         String previous = d.getLifecycleStatus(); d.setLifecycleStatus(target);
         if ("ACTIVE".equals(target)) d.setActivatedAt(LocalDateTime.now());
         if ("DECOMMISSIONED".equals(target)) revokeInternal(d, "Device decommissioned");
-        event(d, "LIFECYCLE", target, "INFO", null, previous + " -> " + target + note(r.note())); touchGateway(d); return response(d);
+        event(d, "LIFECYCLE", target, "INFO", null, previous + " -> " + target + note(r.note())); touchGateway(d); bumpDeviceEpoch(); return response(d);
     }
 
     @Transactional
-    public void revoke(UUID id) { ManagedDevice d = get(id); if (!"DECOMMISSIONED".equals(d.getLifecycleStatus())) { revokeInternal(d, "Credential revoked by administrator"); d.setLifecycleStatus("SUSPENDED"); touchGateway(d); } }
+    public void revoke(UUID id) { ManagedDevice d = get(id); if (!"DECOMMISSIONED".equals(d.getLifecycleStatus())) { revokeInternal(d, "Credential revoked by administrator"); d.setLifecycleStatus("SUSPENDED"); touchGateway(d); bumpDeviceEpoch(); } }
 
     @Transactional
     public void configuration(UUID id, DeviceDTO.ConfigurationRequest r) {
         ManagedDevice d = get(id); if (r.expectedConfigVersion() != d.getDesiredConfigVersion()) throw new IllegalStateException("Configuration changed by another administrator");
         try { objectMapper.readTree(r.desiredConfig()); } catch (Exception e) { throw new IllegalArgumentException("desiredConfig must be valid JSON", e); }
         d.setDesiredConfig(r.desiredConfig()); d.setDesiredConfigVersion(d.getDesiredConfigVersion() + 1);
-        event(d, "CONFIG", "UPDATED", "INFO", null, "Device configuration updated"); touchGateway(d);
+        event(d, "CONFIG", "UPDATED", "INFO", null, "Device configuration updated"); touchGateway(d); bumpDeviceEpoch();
     }
 
     @Transactional
@@ -178,7 +196,41 @@ public class DeviceService {
 
     @Transactional public void acknowledge(UUID id, UUID actor) { DeviceEvent e = event(id); if (!"ALERT".equals(e.getEventKind()) || !"OPEN".equals(e.getAlertStatus())) throw new IllegalArgumentException("Alert cannot be acknowledged"); e.setAlertStatus("ACKNOWLEDGED"); e.setAcknowledgedAt(LocalDateTime.now()); e.setAcknowledgedByUserId(actor); }
     @Transactional public void resolve(UUID id, UUID actor, String note) { if (note == null || note.isBlank()) throw new IllegalArgumentException("Resolution note is required"); DeviceEvent e = event(id); if (!"ALERT".equals(e.getEventKind()) || "RESOLVED".equals(e.getAlertStatus())) throw new IllegalArgumentException("Alert cannot be resolved"); e.setAlertStatus("RESOLVED"); e.setResolvedAt(LocalDateTime.now()); e.setResolvedByUserId(actor); e.setResolutionNote(note.trim()); }
-    @Transactional(readOnly = true) public Map<String, Long> summary() { List<ManagedDevice> all = devices.findAll(); return Map.of("total", (long) all.size(), "online", all.stream().filter(d -> "ONLINE".equals(connectivity(d))).count(), "offline", all.stream().filter(d -> "OFFLINE".equals(connectivity(d))).count(), "attention", all.stream().filter(d -> "MAINTENANCE".equals(d.getLifecycleStatus()) || "FAULT".equals(d.getLastHealth())).count()); }
+    @SuppressWarnings("unchecked")
+    public Map<String, Long> summary() {
+        UUID tenantId = TenantContext.getTenantIdOrNull();
+        if (tenantId == null || cachedLoader == null) {
+            return computeSummary();
+        }
+        String baseKey = "tenant:%s:%s:summary:all".formatted(tenantId, CacheDomain.DEVICE.key());
+        java.util.function.Supplier<String> epochSupplier = cacheEpoch == null
+                ? () -> TenantCacheEpoch.UNAVAILABLE_TOKEN
+                : () -> cacheEpoch.compositeEpoch(tenantId, CacheDomain.DEVICE);
+        return cachedLoader.load(
+                SUMMARY_CACHE_FLAGS,
+                SUMMARY_CACHE_NAME,
+                epochSupplier,
+                baseKey,
+                this::computeSummary,
+                Map.class
+        );
+    }
+
+    private Map<String, Long> computeSummary() {
+        List<ManagedDevice> all = devices.findAll();
+        return new HashMap<>(Map.of(
+                "total", (long) all.size(),
+                "online", all.stream().filter(d -> "ONLINE".equals(connectivity(d))).count(),
+                "offline", all.stream().filter(d -> "OFFLINE".equals(connectivity(d))).count(),
+                "attention", all.stream().filter(d -> "MAINTENANCE".equals(d.getLifecycleStatus()) || "FAULT".equals(d.getLastHealth())).count()
+        ));
+    }
+
+    private void bumpDeviceEpoch() {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.DEVICE);
+        }
+    }
     @Transactional(readOnly = true) public List<DeviceDTO.Response> list() { return devices.findAll().stream().map(this::response).toList(); }
     @Transactional(readOnly = true) public List<DeviceDTO.EventResponse> listEvents() { return events.findAll().stream().sorted(Comparator.comparing(DeviceEvent::getOccurredAt).reversed()).map(e -> new DeviceDTO.EventResponse(e.getDeviceEventId(), e.getDeviceId(), e.getEventKind(), e.getEventCode(), e.getSeverity(), e.getAlertStatus(), e.getMessage(), e.getOccurredAt(), e.getResolutionNote())).toList(); }
     @Transactional(readOnly = true) public DeviceDTO.Response detail(UUID id) { return response(get(id)); }

@@ -1,5 +1,8 @@
 package com.dat.ai_receptionist_web.service.Training;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Training.StudentSessionBooking;
 import com.dat.ai_receptionist_web.dto.Training.StudentSessionBookingDTO;
 import com.dat.ai_receptionist_web.enums.Training.BookingSource;
@@ -16,6 +19,7 @@ import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextR
 import com.dat.ai_receptionist_web.service.Training.access.StudentEnrollmentAccessPolicy;
 import com.dat.ai_receptionist_web.service.Training.access.TrainingAccessScope;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +37,9 @@ public class StudentSessionBookingService {
     private final EnrollmentQuotaService quotaService;
     private final CurrentAccessContextResolver currentAccessContextResolver;
     private final StudentEnrollmentAccessPolicy accessPolicy;
+
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     @Transactional(readOnly = true)
     public List<StudentSessionBookingDTO.Response> list(UUID enrollmentId) {
@@ -100,6 +107,9 @@ public class StudentSessionBookingService {
         }
         booking.setStatus(BookingStatus.CANCELLED);
         booking.setCancelledAt(LocalDateTime.now());
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.ENROLLMENT, CacheDomain.SESSION);
+        }
     }
 
     private void requireReadableEnrollment(UUID enrollmentId) {

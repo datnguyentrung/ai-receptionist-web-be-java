@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Training;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Training.ClassSession;
 import com.dat.ai_receptionist_web.domain.Training.CoachTimesheet;
@@ -68,6 +70,8 @@ public class FaceCheckInService {
      * Gửi thông báo khi thao tác điểm danh hoặc chấm công thành công.
      */
     private final NotificationEngine notificationEngine;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     /**
      * Tiếp nhận ảnh và thực hiện luồng điểm danh bằng khuôn mặt trong một giao dịch.
@@ -205,6 +209,9 @@ public class FaceCheckInService {
             if (attendance.getPerson() != null && attendance.getPerson().getPersonId() != null) {
                 notificationEngine.publish(FaceCheckInSucceededCommand.forStudent(attendance));
             }
+            if (cacheInvalidator != null) {
+                cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.SESSION);
+            }
             return attendanceResponse(
                     summary,
                     attendance,
@@ -239,6 +246,9 @@ public class FaceCheckInService {
                 existingHadCheckOut,
                 timesheet
         );
+        if (status == FaceCheckInResponse.Status.SUCCESS && cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.SESSION);
+        }
         // Xác định loại hành động trả về dựa vào giờ chấm công ra của bản ghi hiện tại.
         FaceCheckInResponse.Action action = timesheet.getCheckOutTime() == null
                 ? FaceCheckInResponse.Action.STAFF_TIMESHEET_CHECKED_IN

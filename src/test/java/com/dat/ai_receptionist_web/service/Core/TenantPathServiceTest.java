@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Core;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Core.Tenant;
 import com.dat.ai_receptionist_web.enums.Core.TenantStatus;
 import com.dat.ai_receptionist_web.error.ApiException;
@@ -13,6 +15,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -87,6 +90,16 @@ class TenantPathServiceTest {
     }
 
     @Test
+    void lookupActiveByPath_throwsNotFoundWhenNegativeSentinelReturned() {
+        when(tenantPathCacheService.findActiveByNormalizedPath("missing"))
+                .thenReturn(TenantPathCacheService.NOT_FOUND_SENTINEL);
+        assertThatThrownBy(() -> service.lookupActiveByPath("missing"))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode")
+                .isEqualTo(SecurityErrorCode.TENANT_NOT_FOUND);
+    }
+
+    @Test
     void updateTenantPath_updatesAndSyncsCache() {
         UUID tenantId = UUID.randomUUID();
         Tenant tenant = Tenant.builder()
@@ -109,7 +122,38 @@ class TenantPathServiceTest {
         assertThat(updated.path()).isEqualTo("new-path");
         verify(cache).evict("old-path");
         verify(cache).evict("new-path");
-        verify(cache).put("new-path", updated);
+        verify(cache, never()).put(any(), any());
+        verify(tenantPathCacheService).evictNegativeCache("old-path");
+        verify(tenantPathCacheService).evictNegativeCache("new-path");
         verify(activeTenants).evict(TenantPathCacheService.ACTIVE_TENANT_KEY);
+    }
+
+    @Test
+    void updateTenantPath_routesEvictionsThroughCacheInvalidatorWhenPresent() {
+        CacheInvalidator cacheInvalidator = mock(CacheInvalidator.class);
+        ReflectionTestUtils.setField(service, "cacheInvalidator", cacheInvalidator);
+
+        UUID tenantId = UUID.randomUUID();
+        Tenant tenant = Tenant.builder()
+                .tenantId(tenantId)
+                .code("VQ")
+                .path("old-path")
+                .name("Van Quan")
+                .status(TenantStatus.ACTIVE)
+                .build();
+
+        when(tenantRepository.findById(tenantId)).thenReturn(Optional.of(tenant));
+        when(tenantRepository.existsByPathAndTenantIdNot("new-path", tenantId)).thenReturn(false);
+        when(tenantRepository.save(any(Tenant.class))).thenAnswer(inv -> inv.getArgument(0));
+        doAnswer(inv -> {
+            ((Runnable) inv.getArgument(0)).run();
+            return null;
+        }).when(cacheInvalidator).afterCommit(any(Runnable.class));
+
+        service.updateTenantPath(tenantId, "new-path");
+
+        verify(cacheInvalidator).bumpGlobalEpochAfterCommit(CacheDomain.TENANT_CFG);
+        verify(tenantPathCacheService).evictNegativeCache("old-path");
+        verify(tenantPathCacheService).evictNegativeCache("new-path");
     }
 }

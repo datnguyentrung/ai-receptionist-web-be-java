@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Security;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Security.Role;
 import com.dat.ai_receptionist_web.dto.PageResponse;
@@ -10,7 +12,7 @@ import com.dat.ai_receptionist_web.error.code.SecurityErrorCode;
 import com.dat.ai_receptionist_web.mapper.Security.RoleMapper;
 import com.dat.ai_receptionist_web.repository.Security.RoleRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -26,11 +28,13 @@ public class RoleService {
     private final RoleMapper roleMapper;
     private final RolePermissionService rolePermissionService;
     private final PlatformOwnerService platformOwnerService;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     @Transactional(readOnly = true)
     @Cacheable(
             value = "roleList",
-            key = "T(com.dat.ai_receptionist_web.util.CacheKeys).pageable(#pageable) + ':' + (@platformOwnerService.isCurrentUserPlatformOwner() ? 'owner' : 'std')",
+            key = "@cacheEpoch.compositeEpochWithGlobal(T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId(), new com.dat.ai_receptionist_web.cache.CacheDomain[]{T(com.dat.ai_receptionist_web.cache.CacheDomain).RBAC}, new com.dat.ai_receptionist_web.cache.CacheDomain[]{T(com.dat.ai_receptionist_web.cache.CacheDomain).RBAC}) + ':' + T(com.dat.ai_receptionist_web.util.CacheKeys).pageable(#pageable) + ':' + (@platformOwnerService.isCurrentUserPlatformOwner() ? 'owner' : 'std')",
             cacheManager = "redisCacheManager")
     public PageResponse<RoleDTO.SimpleResponse> list(Pageable pageable) {
         UUID tenantId = TenantContext.requireTenantId();
@@ -62,7 +66,6 @@ public class RoleService {
     }
 
     @Transactional
-    @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public RoleDTO.Response create(RoleDTO.CreateRequest request) {
         String normalizedCode = normalizeRoleCode(request.code());
         rejectProtectedRoleMutation(normalizedCode);
@@ -77,6 +80,7 @@ public class RoleService {
         role.setDescription(request.description());
         role.setPermissionVersion(0L);
         Role saved = roleRepository.save(role);
+        bumpRbacEpoch(tenantId);
 
         if (request.permissionCodes() != null && !request.permissionCodes().isEmpty()) {
             rolePermissionService.replace(saved.getCode(), request.permissionCodes());
@@ -90,13 +94,13 @@ public class RoleService {
     }
 
     @Transactional
-    @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public RoleDTO.Response update(String id, RoleDTO.UpdateRequest request) {
         rejectProtectedRoleMutation(id);
         UUID tenantId = TenantContext.requireTenantId();
         Role role = getRole(tenantId, id);
         roleMapper.updateEntity(request, role);
         Role saved = roleRepository.save(role);
+        bumpRbacEpoch(tenantId);
         return roleMapper.toResponse(
                 saved,
                 permissionRowsByRoleCode(tenantId, Set.of(saved.getCode())).getOrDefault(saved.getCode(), List.of())
@@ -104,10 +108,17 @@ public class RoleService {
     }
 
     @Transactional
-    @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public void delete(String id) {
         rejectProtectedRoleMutation(id);
-        roleRepository.delete(getRole(id));
+        UUID tenantId = TenantContext.requireTenantId();
+        roleRepository.delete(getRole(tenantId, id));
+        bumpRbacEpoch(tenantId);
+    }
+
+    private void bumpRbacEpoch(UUID tenantId) {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpEpochAfterCommit(tenantId, CacheDomain.RBAC);
+        }
     }
 
     private void rejectProtectedRoleMutation(String code) {

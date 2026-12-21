@@ -1,5 +1,6 @@
 package com.dat.ai_receptionist_web.service.Security;
 
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Security.User;
 import com.dat.ai_receptionist_web.dto.Core.PersonDTO;
@@ -56,6 +57,10 @@ public class UserService {
 
     @Autowired(required = false)
     private AuthAccessStateCacheService authAccessStateCacheService;
+    @Autowired(required = false)
+    private PlatformOwnerService platformOwnerService;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
     @Autowired(required = false)
     private NotificationEngine notificationEngine;
 
@@ -217,6 +222,7 @@ public class UserService {
         if (authAccessStateCacheService != null) {
             authAccessStateCacheService.evictUserSessionsAfterCommit(id);
         }
+        evictPlatformOwnerIfNeeded(id);
         return toResponse(saved);
     }
 
@@ -234,6 +240,13 @@ public class UserService {
         userRepository.flush();
         if (authAccessStateCacheService != null) {
             authAccessStateCacheService.evictUserSessionsAfterCommit(id);
+        }
+        evictPlatformOwnerIfNeeded(id);
+    }
+
+    private void evictPlatformOwnerIfNeeded(UUID userId) {
+        if (cacheInvalidator != null && platformOwnerService != null && platformOwnerService.isPlatformOwner(userId)) {
+            cacheInvalidator.afterCommit(platformOwnerService::evictPlatformOwnerCache);
         }
     }
 

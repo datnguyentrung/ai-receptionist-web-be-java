@@ -113,15 +113,78 @@ public class ProjectionOutboxService {
     }
 
     /**
-     * Tác dụng: Đánh dấu trạng thái xử lý để các tiến trình liên quan nhận biết thay đổi.
-     * Input: Không có tham số đầu vào.
-     * Output: Không trả về dữ liệu; cập nhật trạng thái hoặc ném lỗi khi xử lý thất bại.
+     * Enqueues a retryable cache invalidation (epoch bump) in a dedicated transaction
+     * so it can be called safely from {@code afterCommit} callbacks.
      */
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void markFitnessRecordsCacheDirty() {
-        markDirty(ProjectionType.FITNESS_RECORDS_CACHE,
-                "cache:fitness-records", "CACHE", "fitnessRecords",
-                null, null, null, "{}");
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void enqueueCacheInvalidation(UUID tenantId, String domain, boolean global) {
+        UUID effectiveTenantId = tenantId != null
+                ? tenantId
+                : com.dat.ai_receptionist_web.context.TenantContext.getTenantIdOrNull();
+        if (effectiveTenantId == null && global) {
+            effectiveTenantId = com.dat.ai_receptionist_web.context.TenantContext.DEFAULT_TENANT_ID;
+        }
+        if (effectiveTenantId == null) {
+            throw new IllegalStateException("Tenant context is required to enqueue cache invalidation for domain=" + domain);
+        }
+        String safeDomain = domain == null ? "" : domain.trim().toUpperCase(java.util.Locale.ROOT);
+        String projectionKey = global
+                ? "cache:inv:global:" + safeDomain
+                : "cache:inv:tenant:" + effectiveTenantId + ":" + safeDomain;
+        String aggregateType = global ? "CACHE_GLOBAL" : "CACHE_TENANT";
+        String payload = "{\"domain\":\"" + safeDomain + "\",\"global\":" + global + "}";
+        jdbcTemplate.update(UPSERT_SQL,
+                effectiveTenantId,
+                ProjectionType.CACHE_INVALIDATION.name(),
+                projectionKey,
+                aggregateType,
+                safeDomain,
+                null,
+                null,
+                null,
+                payload);
+        wakePublisher.signalProjectionAfterCommit();
+    }
+
+    /**
+     * Enqueues a retryable auth session/user revocation invalidation in a dedicated transaction
+     * so Redis eviction failures during {@code afterCommit} are retried by the projection worker.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void enqueueAuthRevokeInvalidation(UUID tenantId, UUID sessionId, UUID userId) {
+        enqueueAuthRevokeInvalidation(tenantId, sessionId, userId, true);
+    }
+
+    /**
+     * Enqueues a retryable auth session/user invalidation in a dedicated transaction
+     * so Redis eviction failures are retried by the projection worker with bounded retries.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void enqueueAuthRevokeInvalidation(UUID tenantId, UUID sessionId, UUID userId, boolean revoked) {
+        UUID effectiveTenantId = tenantId != null
+                ? tenantId
+                : com.dat.ai_receptionist_web.context.TenantContext.getTenantIdOrNull();
+        if (effectiveTenantId == null) {
+            effectiveTenantId = com.dat.ai_receptionist_web.context.TenantContext.DEFAULT_TENANT_ID;
+        }
+        String projectionKey = "cache:inv:auth-revoke:"
+                + (sessionId != null ? "session:" + sessionId : "user:" + userId);
+        String payload = "{\"type\":\"AUTH_REVOKE\",\"sessionId\":%s,\"userId\":%s,\"revoked\":%s}".formatted(
+                sessionId == null ? "null" : "\"" + sessionId + "\"",
+                userId == null ? "null" : "\"" + userId + "\"",
+                revoked
+        );
+        jdbcTemplate.update(UPSERT_SQL,
+                effectiveTenantId,
+                ProjectionType.CACHE_INVALIDATION.name(),
+                projectionKey,
+                "AUTH_REVOKE",
+                "AUTH_REVOKE",
+                null,
+                null,
+                null,
+                payload);
+        wakePublisher.signalProjectionAfterCommit();
     }
 
     /**

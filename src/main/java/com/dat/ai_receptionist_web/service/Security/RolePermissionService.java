@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Security;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Security.Permission;
 import com.dat.ai_receptionist_web.domain.Security.Role;
@@ -17,7 +19,6 @@ import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import com.dat.ai_receptionist_web.util.SecurityUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +43,8 @@ public class RolePermissionService {
     private UserRepository userRepository;
     @Autowired(required = false)
     private AuthAccessStateCacheService authAccessStateCacheService;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     public RolePermissionService(
             RoleRepository roleRepository,
@@ -107,7 +110,6 @@ public class RolePermissionService {
     }
 
     @Transactional
-    @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public RolePermissionDTO.ItemResponse create(RolePermissionDTO.CreateRequest request) {
         assignmentPolicy.assertCanMutateRole(request.roleCode());
         UUID tenantId = TenantContext.requireTenantId();
@@ -172,7 +174,6 @@ public class RolePermissionService {
     }
 
     @Transactional
-    @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public void delete(String roleCode, Integer permissionId) {
         assignmentPolicy.assertCanMutateRole(roleCode);
         UUID tenantId = TenantContext.requireTenantId();
@@ -196,13 +197,11 @@ public class RolePermissionService {
     }
 
     @Transactional
-    @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public RolePermissionDTO.Response replace(String roleCode, Set<String> requestedCodes) {
         return replace(roleCode, requestedCodes, null);
     }
 
     @Transactional
-    @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public RolePermissionDTO.Response replace(
             String roleCode,
             Set<String> requestedCodes,
@@ -326,7 +325,6 @@ public class RolePermissionService {
     }
 
     @Transactional
-    @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public SyncResult replaceInternal(String roleCode, Set<String> requestedCodes) {
         UUID tenantId = TenantContext.requireTenantId();
         String normalizedRoleCode = normalizeRoleCode(roleCode);
@@ -375,7 +373,6 @@ public class RolePermissionService {
     }
 
     @Transactional
-    @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public BulkSyncResult replaceAll(Map<String, Set<String>> requestedCodesByRole) {
         if (requestedCodesByRole != null) {
             requestedCodesByRole.keySet().forEach(assignmentPolicy::assertCanMutateRole);
@@ -393,7 +390,6 @@ public class RolePermissionService {
     }
 
     @Transactional
-    @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public BulkSyncResult replaceAllInternal(Map<String, Set<String>> requestedCodesByRole) {
         UUID tenantId = TenantContext.requireTenantId();
         if (requestedCodesByRole == null) {
@@ -457,7 +453,6 @@ public class RolePermissionService {
 
     /** Called inside the tenant context; each tenant receives its own transaction and cache eviction. */
     @Transactional
-    @CacheEvict(value = "roleList", allEntries = true, cacheManager = "redisCacheManager")
     public BulkSyncResult syncSystemAdminIfPresent(Set<String> permissionCodes) {
         UUID tenantId = TenantContext.requireTenantId();
         String roleCode = PlatformOwnerService.SYSTEM_ADMIN_ROLE_CODE;
@@ -481,6 +476,9 @@ public class RolePermissionService {
     }
 
     private void evictRoleUsersAfterCommit(UUID tenantId, String roleCode) {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpEpochAfterCommit(tenantId, CacheDomain.RBAC);
+        }
         if (authAccessStateCacheService == null || userRepository == null) {
             return;
         }

@@ -1,5 +1,8 @@
 package com.dat.ai_receptionist_web.service.Security;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.cache.TenantCacheEpoch;
 import com.dat.ai_receptionist_web.domain.Security.Role;
 import com.dat.ai_receptionist_web.dto.Security.PermissionDTO;
 import com.dat.ai_receptionist_web.dto.Security.RoleDTO;
@@ -16,10 +19,13 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -154,14 +160,49 @@ class RoleServiceCacheTest {
             return mock(RolePermissionService.class);
         }
 
+        @Bean(name = "cacheEpoch")
+        TenantCacheEpoch cacheEpoch() {
+            AtomicLong epoch = new AtomicLong(0L);
+            TenantCacheEpoch mockEpoch = mock(TenantCacheEpoch.class);
+            when(mockEpoch.currentEpoch(any(CacheDomain.class))).thenAnswer(inv -> epoch.get());
+            when(mockEpoch.currentEpoch(any(UUID.class), any(CacheDomain.class))).thenAnswer(inv -> epoch.get());
+            when(mockEpoch.compositeEpochWithGlobal(any(UUID.class), any(CacheDomain[].class), any(CacheDomain[].class)))
+                    .thenAnswer(inv -> "e" + epoch.get() + "-0");
+            when(mockEpoch.bump(any(UUID.class), any(CacheDomain.class))).thenAnswer(inv -> epoch.incrementAndGet());
+            return mockEpoch;
+        }
+
+        @Bean
+        CacheInvalidator cacheInvalidator(TenantCacheEpoch cacheEpoch) {
+            CacheInvalidator invalidator = mock(CacheInvalidator.class);
+            doAnswer(inv -> {
+                Object[] args = inv.getArguments();
+                UUID tenantId = (UUID) args[0];
+                for (int i = 1; i < args.length; i++) {
+                    if (args[i] instanceof CacheDomain domain) {
+                        cacheEpoch.bump(tenantId, domain);
+                    } else if (args[i] instanceof CacheDomain[] domains) {
+                        for (CacheDomain domain : domains) {
+                            cacheEpoch.bump(tenantId, domain);
+                        }
+                    }
+                }
+                return null;
+            }).when(invalidator).bumpEpochAfterCommit(any(UUID.class), any(CacheDomain[].class));
+            return invalidator;
+        }
+
         @Bean
         RoleService roleService(
                 RoleRepository repository,
                 RoleMapper mapper,
                 RolePermissionService rolePermissionService,
-                PlatformOwnerService platformOwnerService
+                PlatformOwnerService platformOwnerService,
+                CacheInvalidator cacheInvalidator
         ) {
-            return new RoleService(repository, mapper, rolePermissionService, platformOwnerService);
+            RoleService service = new RoleService(repository, mapper, rolePermissionService, platformOwnerService);
+            ReflectionTestUtils.setField(service, "cacheInvalidator", cacheInvalidator);
+            return service;
         }
     }
 

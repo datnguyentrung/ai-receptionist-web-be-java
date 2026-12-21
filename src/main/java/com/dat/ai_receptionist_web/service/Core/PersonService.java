@@ -1,5 +1,8 @@
 package com.dat.ai_receptionist_web.service.Core;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.client.PythonBackendClient;
 import com.dat.ai_receptionist_web.client.PythonBackendClient.PythonBackendClientException;
 import com.dat.ai_receptionist_web.domain.Core.Person;
@@ -20,6 +23,7 @@ import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
 import com.dat.ai_receptionist_web.repository.Core.PositionRepository;
 import com.dat.ai_receptionist_web.repository.Finance.WalletRepository;
 import com.dat.ai_receptionist_web.service.Finance.WalletAccessPolicy;
+import com.dat.ai_receptionist_web.service.Notification.TransactionAfterCommitExecutor;
 import com.dat.ai_receptionist_web.service.Security.access.AccessContext;
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
 import com.dat.ai_receptionist_web.specification.PersonSpecification;
@@ -30,6 +34,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,6 +65,8 @@ public class PersonService {
     private CurrentAccessContextResolver accessContextResolver;
     @Autowired(required = false)
     private WalletAccessPolicy walletAccessPolicy;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     @Value("${face.match-threshold:${FACE_MATCH_THRESHOLD:0.70}}")
     private float faceMatchThreshold = 0.70f;
@@ -93,6 +100,7 @@ public class PersonService {
                 .balance(BigDecimal.ZERO)
                 .status(WalletStatus.ACTIVE)
                 .build());
+        bumpPersonCrossDomains();
         return personMapper.toResponse(person);
     }
 
@@ -138,6 +146,13 @@ public class PersonService {
      * Output: Trả về PersonDTO.Response theo kết quả xử lý.
      */
     @Transactional(readOnly = true)
+    @Cacheable(
+            cacheManager = "redisCacheManager",
+            value = "personDetail",
+            key = "T(com.dat.ai_receptionist_web.util.CacheKeys).epochKey(T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId(), T(com.dat.ai_receptionist_web.cache.CacheDomain).PERSON, @cacheEpoch.currentEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).PERSON), 'get', T(com.dat.ai_receptionist_web.util.CacheKeys).hash(#id, #root.target.viewerScopeKey()))",
+            condition = "@cacheFeatureFlags.isEnabled('person') and #id != null",
+            unless = "#result == null"
+    )
     public PersonDTO.Response get(UUID id) {
         Person person = personRepository.findById(id)
                 .orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND));
@@ -146,11 +161,52 @@ public class PersonService {
 
     /** Resolves a person code for a profile flow, optionally restricting it to students. */
     @Transactional(readOnly = true)
+    @Cacheable(
+            cacheManager = "redisCacheManager",
+            value = "personDetail",
+            key = "T(com.dat.ai_receptionist_web.util.CacheKeys).epochKey(T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId(), T(com.dat.ai_receptionist_web.cache.CacheDomain).PERSON, @cacheEpoch.currentEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).PERSON), 'getByCode', T(com.dat.ai_receptionist_web.util.CacheKeys).hash(#personCode == null ? '' : #personCode.trim().toLowerCase(), #studentOnly, #root.target.viewerScopeKey()))",
+            condition = "@cacheFeatureFlags.isEnabled('person') and #personCode != null",
+            unless = "#result == null"
+    )
     public PersonDTO.Response getByCode(String personCode, boolean studentOnly) {
         Person person = personRepository.findByPersonCodeIgnoreCase(personCode.trim())
                 .orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND));
         if (studentOnly) requireStudent(person);
         return withCapabilities(personMapper.toResponse(person), person.getPersonId());
+    }
+
+    public String viewerScopeKey() {
+        if (accessContextResolver == null || SecurityUtil.getJwt().isEmpty()) {
+            return "anon";
+        }
+        AccessContext context = accessContextResolver.current();
+        if (context == null) {
+            return "anon";
+        }
+        boolean canUpdate = context.hasPermission(PermissionDefinition.PERSON_UPDATE.getCode());
+        boolean canDelete = context.hasPermission(PermissionDefinition.PERSON_DELETE.getCode());
+        boolean canViewWallet = context.hasPermission(PermissionDefinition.WALLET_READ.getCode());
+        boolean isFinanceStaff = walletAccessPolicy != null && walletAccessPolicy.isFinanceStaff(context);
+        return context.userId() + ":" + context.activePersonId() + ":" + canUpdate + ":" + canDelete + ":" + canViewWallet + ":" + isFinanceStaff;
+    }
+
+    private void bumpPersonCrossDomains() {
+        bumpDomains(
+                CacheDomain.PERSON,
+                CacheDomain.LEAD,
+                CacheDomain.ENROLLMENT,
+                CacheDomain.STAFF,
+                CacheDomain.SCHEDULE,
+                CacheDomain.SESSION,
+                CacheDomain.MARKETING
+        );
+    }
+
+    private void bumpDomains(CacheDomain... domains) {
+        if (cacheInvalidator == null) {
+            return;
+        }
+        cacheInvalidator.bumpCurrentTenantEpochAfterCommit(domains);
     }
 
     private PersonDTO.Response withCapabilities(PersonDTO.Response base, UUID personId) {
@@ -193,7 +249,9 @@ public class PersonService {
         }
         person.setPosition(resolvePosition(request.positionId()));
         personMapper.updateEntity(request, person);
-        return personMapper.toResponse(personRepository.save(person));
+        Person saved = personRepository.save(person);
+        bumpPersonCrossDomains();
+        return personMapper.toResponse(saved);
     }
 
     /**
@@ -205,6 +263,7 @@ public class PersonService {
     public void delete(UUID id) {
         Person person = find(id);
         person.setStatus(PersonStatus.INACTIVE);
+        bumpPersonCrossDomains();
     }
 
     /**
@@ -276,12 +335,9 @@ public class PersonService {
             long signedUrlStartedAt = System.nanoTime();
             String avatarUrl = supabaseStorageService.createSignedUrl(savedPerson.getFaceImagePath());
             long signedUrlMs = elapsedMillis(signedUrlStartedAt);
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    avatarUrlCacheService.put(savedPerson.getPersonId(), avatarUrl);
-                }
-            });
+            TransactionAfterCommitExecutor.afterSuccessfulCommit(
+                    () -> avatarUrlCacheService.put(savedPerson.getPersonId(), avatarUrl));
+            bumpDomains(CacheDomain.PERSON);
             PersonDTO.FaceEmbeddingUpdateResponse result = new PersonDTO.FaceEmbeddingUpdateResponse(
                     savedPerson.getPersonId(),
                     response.dimension(),
@@ -311,13 +367,11 @@ public class PersonService {
         person.setFaceEmbedding(null);
         person.setFaceImagePath(null);
         personRepository.saveAndFlush(person);
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                avatarUrlCacheService.remove(personId);
-                cleanupObjectAfterFailure(personId, oldPath, "delete after commit");
-            }
+        TransactionAfterCommitExecutor.afterSuccessfulCommit(() -> {
+            avatarUrlCacheService.remove(personId);
+            cleanupObjectAfterFailure(personId, oldPath, "delete after commit");
         });
+        bumpDomains(CacheDomain.PERSON);
     }
 
     @Transactional(readOnly = true)
@@ -454,21 +508,12 @@ public class PersonService {
     }
 
     private void registerStorageCompensation(UUID personId, String uploadedPath, String oldPath) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                if (oldPath != null && !oldPath.equals(uploadedPath)) {
-                    cleanupObjectAfterFailure(personId, oldPath, "replace after commit");
-                }
-            }
-
-            @Override
-            public void afterCompletion(int status) {
-                if (status != TransactionSynchronization.STATUS_COMMITTED) {
-                    cleanupObjectAfterFailure(personId, uploadedPath, "transaction rollback");
-                }
-            }
-        });
+        if (oldPath != null && !oldPath.equals(uploadedPath)) {
+            TransactionAfterCommitExecutor.afterSuccessfulCommit(
+                    () -> cleanupObjectAfterFailure(personId, oldPath, "replace after commit"));
+        }
+        TransactionAfterCommitExecutor.afterRollback(
+                () -> cleanupObjectAfterFailure(personId, uploadedPath, "transaction rollback"));
     }
 
     private void cleanupObjectAfterFailure(UUID personId, String objectPath, String stage) {

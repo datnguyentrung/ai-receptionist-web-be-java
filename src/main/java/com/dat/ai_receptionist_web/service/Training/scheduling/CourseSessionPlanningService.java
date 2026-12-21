@@ -1,5 +1,8 @@
 package com.dat.ai_receptionist_web.service.Training.scheduling;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Catalog.Course;
 import com.dat.ai_receptionist_web.domain.Catalog.CourseSchedule;
 import com.dat.ai_receptionist_web.domain.Training.ClassSession;
@@ -18,6 +21,7 @@ import com.dat.ai_receptionist_web.repository.Training.LeaveRequestRepository;
 import com.dat.ai_receptionist_web.service.Training.RecurringBookingMaterializer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +46,9 @@ public class CourseSessionPlanningService {
     private final LeaveRequestRepository leaveRequestRepository;
     private final RecurringBookingMaterializer recurringBookingMaterializer;
 
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
+
     @Transactional
     public void maintainGenerationHorizon() {
         LocalDate today = LocalDate.now();
@@ -50,6 +57,7 @@ public class CourseSessionPlanningService {
 
         List<Course> courses = courseRepository.findCoursesNeedClassSessionGeneration(
                 CourseStatus.ACTIVE, threshold);
+        int totalCreated = 0;
         for (Course course : courses) {
             Course locked = lock(course.getCourseId());
             if (locked.getStatus() != CourseStatus.ACTIVE) {
@@ -65,11 +73,14 @@ public class CourseSessionPlanningService {
                     LocalDate scheduleFrom = from.isAfter(schedule.getStartDate()) ? from : schedule.getStartDate();
                     LocalDate scheduleUntil = schedule.getEndDate() != null && schedule.getEndDate().isBefore(horizon)
                             ? schedule.getEndDate() : horizon;
-                    generateSessions(locked, schedule, scheduleFrom, scheduleUntil);
+                    totalCreated += generateSessions(locked, schedule, scheduleFrom, scheduleUntil).size();
                 }
             }
             locked.setClassSessionGeneratedUntil(horizon);
             courseRepository.save(locked);
+        }
+        if (totalCreated > 0 && cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.SESSION);
         }
     }
 

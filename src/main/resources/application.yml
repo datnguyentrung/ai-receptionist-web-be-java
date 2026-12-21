@@ -28,8 +28,8 @@ spring:
       port: ${SPRING_DATA_REDIS_PORT:6379}
       username: ${SPRING_DATA_REDIS_USERNAME:}
       password: ${SPRING_DATA_REDIS_PASSWORD:}
-      connect-timeout: ${SPRING_DATA_REDIS_CONNECT_TIMEOUT:10s}
-      timeout: ${SPRING_DATA_REDIS_TIMEOUT:10s}
+      connect-timeout: ${SPRING_DATA_REDIS_CONNECT_TIMEOUT:2s}
+      timeout: ${SPRING_DATA_REDIS_TIMEOUT:2s}
 
       ssl:
         enabled: ${SSL_ENABLED:false}
@@ -231,6 +231,16 @@ rate-limit:
       subject: AUTO
 
 app:
+  cache:
+    env: ${APP_CACHE_ENV:default}
+    schema-version: ${APP_CACHE_SCHEMA_VERSION:1}
+    default-ttl: ${APP_CACHE_DEFAULT_TTL:1h}
+    auth-access-state-ttl: ${APP_CACHE_AUTH_ACCESS_STATE_TTL:5m}
+    single-flight-timeout-ms: ${APP_CACHE_SINGLE_FLIGHT_TIMEOUT_MS:3000}
+    circuit-breaker:
+      enabled: ${APP_CACHE_CIRCUIT_BREAKER_ENABLED:true}
+      failure-threshold: ${APP_CACHE_CIRCUIT_BREAKER_FAILURE_THRESHOLD:5}
+      open-duration: ${APP_CACHE_CIRCUIT_BREAKER_OPEN_DURATION:15s}
   background:
     active-tenant-cache-ttl: ${APP_BACKGROUND_ACTIVE_TENANT_CACHE_TTL:60s}
     notification-policy-cache-ttl: ${APP_BACKGROUND_NOTIFICATION_POLICY_CACHE_TTL:60s}

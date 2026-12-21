@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Marketing;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Core.UserPerson;
 import com.dat.ai_receptionist_web.domain.Marketing.*;
 import com.dat.ai_receptionist_web.dto.Marketing.MarketingTeamMemberDTO;
@@ -25,6 +27,8 @@ public class MarketingTeamMemberService {
     private final MarketingTeamMemberMapper mapper;
     private final MarketingAccessService access;
     private final UserPersonRepository userPersons;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
     public PageResponse<MarketingTeamMemberDTO.Response> list(UUID teamId,UUID userId,boolean history,Pageable page) {
         Specification<MarketingTeamMember> s=access.scoped();
         if(teamId!=null) {
@@ -55,7 +59,9 @@ public class MarketingTeamMemberService {
         e.setPerson(person);
         e.setRole(r.role());
         e.setJoinedAt(LocalDateTime.now());
-        return mapper.toResponse(repository.save(e));
+        MarketingTeamMember saved = repository.save(e);
+        bumpMarketingEpoch();
+        return mapper.toResponse(saved);
     }
     @Transactional
     public MarketingTeamMemberDTO.Response role(UUID teamId,UUID memberId,MarketingTeamMemberRole role) {
@@ -63,6 +69,7 @@ public class MarketingTeamMemberService {
         var e=member(teamId,memberId);
         if(role==MarketingTeamMemberRole.LEADER&&active(teamId).stream().anyMatch(m->m.getRole()==role&&!m.getMarketingTeamMemberId().equals(memberId)))throw conflict("Use leader transfer");
         e.setRole(role);
+        bumpMarketingEpoch();
         return mapper.toResponse(e);
     }
     @Transactional
@@ -76,12 +83,19 @@ public class MarketingTeamMemberService {
         rows.stream().filter(m->m.getRole()==MarketingTeamMemberRole.LEADER).forEach(m->m.setRole(MarketingTeamMemberRole.MEMBER));
         repository.flush();
         next.setRole(MarketingTeamMemberRole.LEADER);
+        bumpMarketingEpoch();
     }
     @Transactional
     public void leave(UUID teamId,UUID memberId) {
         teams.lock(access.tenant(),teamId).orElseThrow(MarketingAccessService::missing);
         var e=member(teamId,memberId);
         e.setLeftAt(LocalDateTime.now().isAfter(e.getJoinedAt())?LocalDateTime.now():e.getJoinedAt().plusNanos(1000));
+        bumpMarketingEpoch();
+    }
+    private void bumpMarketingEpoch() {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.MARKETING);
+        }
     }
     private MarketingTeamMember member(UUID teamId,UUID id) {
         access.team(teamId,false);

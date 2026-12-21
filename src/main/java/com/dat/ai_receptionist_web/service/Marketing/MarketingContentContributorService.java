@@ -1,4 +1,6 @@
 package com.dat.ai_receptionist_web.service.Marketing;
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Marketing.*;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Security.User;
@@ -20,6 +22,8 @@ public class MarketingContentContributorService {
     private final MarketingContentRepository contents;
     private final MarketingContentContributorMapper mapper;
     private final MarketingAccessService access;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
     public List<MarketingContentContributorDTO.Response> list(UUID contentId) {
         access.content(contentId);
         return repository.findAll(spec(contentId)).stream().map(mapper::toResponse).toList();
@@ -72,6 +76,9 @@ public class MarketingContentContributorService {
             e.setUser(person.user());
             return e;
         }).toList());
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.MARKETING);
+        }
     }
     private Specification<MarketingContentContributor> spec(UUID id) {
         return access.<MarketingContentContributor>scoped().and((r,q,b)->b.equal(r.get("marketingContent").get("marketingContentId"),id));

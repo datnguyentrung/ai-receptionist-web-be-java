@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Finance;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Finance.CoursePurchase;
 import com.dat.ai_receptionist_web.dto.Finance.CoursePurchaseDTO;
 import com.dat.ai_receptionist_web.dto.PageResponse;
@@ -13,6 +15,7 @@ import com.dat.ai_receptionist_web.repository.Catalog.TrainingPlanRepository;
 import com.dat.ai_receptionist_web.repository.Finance.WalletTransactionRepository;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +30,9 @@ public class CoursePurchaseService {
     private final PersonRepository personRepository;
     private final TrainingPlanRepository trainingPlanRepository;
     private final WalletTransactionRepository walletTransactionRepository;
+
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     @Transactional(readOnly = true)
     public java.util.List<CoursePurchaseDTO.CoursePurchaseHistoryGroupResponse> historyByPerson(UUID personId) {
@@ -82,7 +88,9 @@ public class CoursePurchaseService {
         entity.setStudentPerson(personRepository.findById(request.studentPersonId()).orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND)));
         entity.setTrainingPlan(trainingPlanRepository.findById(request.trainingPlanId()).orElseThrow(() -> new ApiException(com.dat.ai_receptionist_web.error.code.CatalogErrorCode.TRAINING_PLAN_NOT_FOUND)));
         entity.setDebitTransaction(walletTransactionRepository.findById(request.debitTransactionId()).orElseThrow(() -> new ApiException(FinanceErrorCode.WALLET_TRANSACTION_NOT_FOUND)));
-        return mapper.toResponse(repository.save(entity));
+        CoursePurchase saved = repository.save(entity);
+        bumpEnrollmentSessionPlan();
+        return mapper.toResponse(saved);
     }
 
     /**
@@ -98,7 +106,9 @@ public class CoursePurchaseService {
         entity.setTrainingPlan(trainingPlanRepository.findById(request.trainingPlanId()).orElseThrow(() -> new ApiException(com.dat.ai_receptionist_web.error.code.CatalogErrorCode.TRAINING_PLAN_NOT_FOUND)));
         entity.setDebitTransaction(walletTransactionRepository.findById(request.debitTransactionId()).orElseThrow(() -> new ApiException(FinanceErrorCode.WALLET_TRANSACTION_NOT_FOUND)));
         mapper.updateEntity(request, entity);
-        return mapper.toResponse(repository.save(entity));
+        CoursePurchase saved = repository.save(entity);
+        bumpEnrollmentSessionPlan();
+        return mapper.toResponse(saved);
     }
 
     /**
@@ -111,6 +121,17 @@ public class CoursePurchaseService {
         accessPolicy.requireFinanceStaff(accessContextResolver.current());
         var entity = find(id);
         repository.delete(entity);
+        bumpEnrollmentSessionPlan();
+    }
+
+    private void bumpEnrollmentSessionPlan() {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(
+                    CacheDomain.ENROLLMENT,
+                    CacheDomain.SESSION,
+                    CacheDomain.PLAN
+            );
+        }
     }
 
     /**

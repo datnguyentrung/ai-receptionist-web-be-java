@@ -7,6 +7,7 @@ import com.dat.ai_receptionist_web.mapper.Catalog.CourseMapper;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.CatalogErrorCode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;import java.util.*;
@@ -17,11 +18,21 @@ public class TrainingPlanRegistrationService {
  private final CourseMapper courseMapper;
  private final TrainingPlanSchedulePolicy policy;
  @Transactional(readOnly=true)
+ @Cacheable(
+         value = "trainingPlanCatalog",
+         condition = "@cacheFeatureFlags.isEnabled('reference')",
+         key = "@cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).PLAN, T(com.dat.ai_receptionist_web.cache.CacheDomain).COURSE, T(com.dat.ai_receptionist_web.cache.CacheDomain).SCHEDULE) + ':' + T(com.dat.ai_receptionist_web.util.CacheKeys).tenantPrefix() + ':catalog'",
+         cacheManager = "redisCacheManager")
  public List<TrainingPlanRegistrationDTO.CatalogItem> catalog(){
   return planRepository.findByStatusOrderByDurationMonthsAsc(TrainingPlanStatus.ACTIVE).stream().map(p->
    new TrainingPlanRegistrationDTO.CatalogItem(p.getTrainingPlanId(),p.getDurationMonths()+" tháng",p.getLevel(),p.getDurationMonths(),p.getIncludedSessionCount(),p.getBasePrice(),p.getFinalPrice(),courseMapper.toBriefResponse(p.getCourse()),p.getRequiredSessionsPerWeek(),p.getStandardSessionsPerWeek())).toList();
  }
  @Transactional(readOnly=true)
+ @Cacheable(
+         value = "trainingPlanOptions",
+         condition = "@cacheFeatureFlags.isEnabled('reference')",
+         key = "@cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).PLAN, T(com.dat.ai_receptionist_web.cache.CacheDomain).COURSE, T(com.dat.ai_receptionist_web.cache.CacheDomain).SCHEDULE) + ':' + T(com.dat.ai_receptionist_web.util.CacheKeys).hash(T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId(), #id, #start)",
+         cacheManager = "redisCacheManager")
  public TrainingPlanRegistrationDTO.RegistrationOptions options(UUID id,LocalDate start){
   var plan=planRepository.findByTrainingPlanIdAndStatus(id,TrainingPlanStatus.ACTIVE).orElseThrow(()->new ApiException(CatalogErrorCode.TRAINING_PLAN_NOT_FOUND));
   var end=start.plusMonths(plan.getDurationMonths());

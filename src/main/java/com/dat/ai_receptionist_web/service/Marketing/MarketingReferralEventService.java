@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Marketing;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Crm.Lead;
 import com.dat.ai_receptionist_web.domain.Marketing.*;
@@ -42,6 +44,8 @@ public class MarketingReferralEventService {
     private final NamedParameterJdbcTemplate jdbc;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.dat.ai_receptionist_web.service.Notification.engine.NotificationEngine notificationEngine;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
     @Value("${python-backend.internal-token:${PYTHON_INTERNAL_AUTH_TOKEN:}}")
     private String internalToken;
     /** Bootstrap does not count a visit. Persist the returned capability before POST /visits. */
@@ -89,6 +93,7 @@ public class MarketingReferralEventService {
             if(journey.referrer()!=null)event.setReferrerUser(access.user(journey.referrer()));
             if(journey.team()!=null)event.setMarketingTeam(teamsForJourney(journey.team()));
             insert(event,null,MarketingReferralEventType.VISIT,"VISIT:"+journey.visit());
+            bumpMarketingEpoch(tenant);
             return new MarketingReferralDTO.JourneyResponse(request.journeyToken(),journey.visitor(),journey.visit(),visitorToken(journey.visitor()));
         }));
     }
@@ -107,6 +112,7 @@ public class MarketingReferralEventService {
             requireTenant(j);
             var v=visit(j);
             insert(v,null,MarketingReferralEventType.CHAT_STARTED,"CHAT_STARTED:"+j.visit());
+            bumpMarketingEpoch(tenant);
         }));
     }
     @Transactional
@@ -133,6 +139,9 @@ public class MarketingReferralEventService {
         UUID actual=lead.getReferredByUser()==null?null:lead.getReferredByUser().getUserId();
         if(!Objects.equals(expected,actual))throw invalid("Lead referrer differs from journey");
         insert(original,lead,MarketingReferralEventType.LEAD_CREATED,"LEAD_CREATED:"+lead.getLeadId());
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.MARKETING, CacheDomain.LEAD);
+        }
         if (notificationEngine != null && original.getReferrerUser() != null) {
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("leadId", lead.getLeadId());
@@ -207,5 +216,11 @@ public class MarketingReferralEventService {
             type.name(),
             key
         );
+    }
+
+    private void bumpMarketingEpoch(UUID tenantId) {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.MARKETING);
+        }
     }
 }

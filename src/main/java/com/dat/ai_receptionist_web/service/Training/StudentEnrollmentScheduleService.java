@@ -1,5 +1,8 @@
 package com.dat.ai_receptionist_web.service.Training;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Catalog.CourseSchedule;
 import com.dat.ai_receptionist_web.domain.Training.StudentEnrollment;
 import com.dat.ai_receptionist_web.domain.Training.StudentEnrollmentSchedule;
@@ -16,6 +19,8 @@ import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextR
 import com.dat.ai_receptionist_web.service.Training.access.StudentEnrollmentAccessPolicy;
 import com.dat.ai_receptionist_web.service.Training.access.TrainingAccessScope;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +38,9 @@ public class StudentEnrollmentScheduleService {
     private final CurrentAccessContextResolver currentAccessContextResolver;
     private final StudentEnrollmentAccessPolicy accessPolicy;
 
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
+
     @Transactional(readOnly = true)
     public List<StudentEnrollmentScheduleDTO.SimpleResponse> list(UUID enrollmentId) {
         findReadableEnrollment(enrollmentId);
@@ -42,6 +50,13 @@ public class StudentEnrollmentScheduleService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            cacheManager = "redisCacheManager",
+            value = "studentEnrollmentScheduleDetail",
+            key = "'tenant:' + T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId() + ':enrollment:' + @cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).ENROLLMENT, T(com.dat.ai_receptionist_web.cache.CacheDomain).RBAC) + ':scheduleGet:' + T(com.dat.ai_receptionist_web.util.CacheKeys).hash(#id, #root.target.viewerScopeKey())",
+            condition = "@cacheFeatureFlags.isEnabled('training') and #id != null",
+            unless = "#result == null"
+    )
     public StudentEnrollmentScheduleDTO.Response get(UUID id) {
         StudentEnrollmentSchedule link = findDetailed(id);
         findReadableEnrollment(link.getStudentEnrollment().getStudentEnrollmentId());
@@ -49,6 +64,13 @@ public class StudentEnrollmentScheduleService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            cacheManager = "redisCacheManager",
+            value = "studentEnrollmentScheduleDetail",
+            key = "'tenant:' + T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId() + ':enrollment:' + @cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).ENROLLMENT, T(com.dat.ai_receptionist_web.cache.CacheDomain).RBAC) + ':scheduleGetByEnrollment:' + T(com.dat.ai_receptionist_web.util.CacheKeys).hash(#enrollmentId, #id, #root.target.viewerScopeKey())",
+            condition = "@cacheFeatureFlags.isEnabled('training') and #enrollmentId != null and #id != null",
+            unless = "#result == null"
+    )
     public StudentEnrollmentScheduleDTO.Response get(UUID enrollmentId, UUID id) {
         findReadableEnrollment(enrollmentId);
         return repository.findDetailedByStudentEnrollmentIdAndId(enrollmentId, id)
@@ -76,7 +98,9 @@ public class StudentEnrollmentScheduleService {
             throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT, "Weekly quota reached");
         link.setEffectiveTo(enrollment.getEndDate());
         link.setStatus(com.dat.ai_receptionist_web.enums.Training.EnrollmentScheduleStatus.ACTIVE);
-        return mapper.toResponse(repository.save(link));
+        StudentEnrollmentSchedule saved = repository.save(link);
+        bumpEnrollmentCrossDomains();
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -100,7 +124,9 @@ public class StudentEnrollmentScheduleService {
         if (target.getSessionType() != link.getCourseSchedule().getSessionType())
             throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT);
         link.setCourseSchedule(target);
-        return mapper.toResponse(repository.save(link));
+        StudentEnrollmentSchedule saved = repository.save(link);
+        bumpEnrollmentCrossDomains();
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -120,6 +146,28 @@ public class StudentEnrollmentScheduleService {
                     "An enrollment must retain at least one course schedule");
         }
         repository.delete(link);
+        bumpEnrollmentCrossDomains();
+    }
+
+    public String viewerScopeKey() {
+        if (currentAccessContextResolver == null) {
+            return "anon";
+        }
+        AccessContext context = currentAccessContextResolver.current();
+        if (context == null) {
+            return "anon";
+        }
+        return context.userId() + ":" + context.activePersonId() + ":" + context.relationshipType()
+                + ":" + context.roleCodes().stream().sorted().collect(java.util.stream.Collectors.joining(","))
+                + ":" + com.dat.ai_receptionist_web.util.CacheKeys.hash(
+                        context.permissionCodes().stream().sorted().toArray());
+    }
+
+    private void bumpEnrollmentCrossDomains() {
+        if (cacheInvalidator == null) {
+            return;
+        }
+        cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.ENROLLMENT, CacheDomain.SESSION);
     }
 
     @Transactional

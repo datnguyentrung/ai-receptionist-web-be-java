@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Security;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Security.Permission;
 import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.dto.Security.PermissionDTO;
@@ -9,7 +11,6 @@ import com.dat.ai_receptionist_web.error.code.SecurityErrorCode;
 import com.dat.ai_receptionist_web.mapper.Security.PermissionMapper;
 import com.dat.ai_receptionist_web.repository.Security.PermissionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -27,6 +28,8 @@ public class PermissionService {
     private final PermissionCatalog catalog;
     private final PermissionAssignmentPolicy assignmentPolicy;
     private final PlatformOwnerService platformOwnerService;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     public PermissionService(PermissionRepository repository, PermissionMapper mapper) {
         this(repository, mapper, new PermissionCatalog(), null, null);
@@ -48,7 +51,10 @@ public class PermissionService {
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = "permissionList", key = "T(com.dat.ai_receptionist_web.util.CacheKeys).pageable(#pageable)", cacheManager = "redisCacheManager")
+    @Cacheable(
+            value = "permissionList",
+            key = "@cacheEpoch.compositeGlobalEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).PERMISSION) + ':' + T(com.dat.ai_receptionist_web.util.CacheKeys).globalPageable(#pageable)",
+            cacheManager = "redisCacheManager")
     public PageResponse<PermissionDTO.SimpleResponse> list(Pageable pageable) {
         return PageResponse.of(repository.findAll(pageable), entity -> enrichSimple(mapper.toSimpleResponse(entity)));
     }
@@ -89,29 +95,37 @@ public class PermissionService {
     }
 
     @Transactional
-    @CacheEvict(value = "permissionList", allEntries = true, cacheManager = "redisCacheManager")
     public PermissionDTO.Response create(PermissionDTO.CreateRequest request) {
         Permission entity = new Permission();
         entity.setCode(request.code());
         entity.setModel(request.model());
         entity.setAction(request.action());
         entity.setDescription(request.description());
-        return mapper.toResponse(repository.save(entity));
+        PermissionDTO.Response response = mapper.toResponse(repository.save(entity));
+        bumpPermissionAndRbacEpochs();
+        return response;
     }
 
     @Transactional
-    @CacheEvict(value = "permissionList", allEntries = true, cacheManager = "redisCacheManager")
     public PermissionDTO.Response update(Integer id, PermissionDTO.UpdateRequest request) {
         var entity = find(id);
         mapper.updateEntity(request, entity);
-        return mapper.toResponse(repository.save(entity));
+        PermissionDTO.Response response = mapper.toResponse(repository.save(entity));
+        bumpPermissionAndRbacEpochs();
+        return response;
     }
 
     @Transactional
-    @CacheEvict(value = "permissionList", allEntries = true, cacheManager = "redisCacheManager")
     public void delete(Integer id) {
         var entity = find(id);
         repository.delete(entity);
+        bumpPermissionAndRbacEpochs();
+    }
+
+    private void bumpPermissionAndRbacEpochs() {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpGlobalEpochAfterCommit(CacheDomain.PERMISSION, CacheDomain.RBAC);
+        }
     }
 
     private PermissionDTO.SimpleResponse enrichSimple(PermissionDTO.SimpleResponse base) {

@@ -1,5 +1,8 @@
 package com.dat.ai_receptionist_web.service.Training.session;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Training.ClassSession;
 import com.dat.ai_receptionist_web.domain.Training.SessionAttendance;
 import com.dat.ai_receptionist_web.domain.Training.StudentEnrollment;
@@ -9,6 +12,7 @@ import com.dat.ai_receptionist_web.repository.Training.SessionAttendanceReposito
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +41,9 @@ public class ClassSessionLifecycleService {
     private final SessionAttendanceRepository attendanceRepository;
     private final TransactionTemplate transactionTemplate;
 
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
+
     @Value("${ATTENDANCE_GRACE_PERIOD_MINUTES:30}")
     private int attendanceGracePeriodMinutes;
 
@@ -54,6 +61,7 @@ public class ClassSessionLifecycleService {
         if (updated > 0) {
             log.info("Activated {} class sessions at {} with prep threshold {} minutes",
                     updated, now, attendanceGracePeriodMinutes);
+            bumpSessionDomainOnce();
         }
         return updated;
     }
@@ -97,6 +105,9 @@ public class ClassSessionLifecycleService {
         log.info("Auto complete class sessions finished at {}. Completed: {}, Skipped: {}, Failed: {}, "
                         + "Delay after end: {} minutes",
                 now, completed, skipped, failed, classSessionCompleteAfterEndMinutes);
+        if (completed > 0) {
+            bumpSessionDomainOnce();
+        }
         return completed;
     }
 
@@ -127,7 +138,17 @@ public class ClassSessionLifecycleService {
 
         log.info("Auto close attendance finished at {}. Success: {}, Failed: {}",
                 now, closed, failed);
+        if (closed > 0) {
+            bumpSessionDomainOnce();
+        }
         return closed;
+    }
+
+    private void bumpSessionDomainOnce() {
+        if (cacheInvalidator == null) {
+            return;
+        }
+        cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.SCHEDULE, CacheDomain.SESSION);
     }
 
     private boolean closeOne(UUID sessionId) {

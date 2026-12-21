@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Crm;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Crm.Lead;
@@ -16,6 +18,7 @@ import com.dat.ai_receptionist_web.repository.Crm.TrialRegistrationRepository;
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationEventCode;
 import com.dat.ai_receptionist_web.service.Notification.engine.NotificationScheduleCoordinator;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +31,7 @@ import java.util.UUID;
  * Mọi transition đều được kiểm tra, khóa bi quan theo tenant + leadId và ghi nhận timestamp phía server.
  */
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class LeadLifecycleService {
     private final LeadRepository leadRepository;
@@ -37,6 +41,8 @@ public class LeadLifecycleService {
 
     @Autowired(required = false)
     private NotificationScheduleCoordinator scheduleCoordinator;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     @Transactional
     public LeadDTO.Response confirmContact(UUID leadId) {
@@ -51,6 +57,7 @@ public class LeadLifecycleService {
             lead.setStatus(LeadStatus.CONTACTED);
         }
         Lead saved = save(lead);
+        bumpLeadAndMarketing(tenantId);
         stopReminder(NotificationEventCode.LEAD_FIRST_CONTACT_OVERDUE, saved.getLeadId());
         return leadMapper.toResponse(saved);
     }
@@ -66,6 +73,7 @@ public class LeadLifecycleService {
         if (lead.getStatus() != LeadStatus.LOST) {
             lead.setStatus(LeadStatus.LOST);
             lead = save(lead);
+            bumpLeadAndMarketing(tenantId);
         }
         stopReminder(NotificationEventCode.LEAD_FIRST_CONTACT_OVERDUE, lead.getLeadId());
         stopReminder(NotificationEventCode.LEAD_FOLLOW_UP_OVERDUE, lead.getLeadId());
@@ -86,6 +94,7 @@ public class LeadLifecycleService {
         }
         lead.setStatus(resolveCareStatus(tenantId, lead));
         Lead saved = save(lead);
+        bumpLeadAndMarketing(tenantId);
         return leadMapper.toResponse(saved);
     }
 
@@ -107,6 +116,7 @@ public class LeadLifecycleService {
         }
         lead.setStatus(LeadStatus.CONVERTED);
         Lead saved = save(lead);
+        bumpLeadAndMarketing(tenantId);
         stopReminder(NotificationEventCode.LEAD_FIRST_CONTACT_OVERDUE, saved.getLeadId());
         stopReminder(NotificationEventCode.LEAD_FOLLOW_UP_OVERDUE, saved.getLeadId());
         return leadMapper.toResponse(saved);
@@ -118,7 +128,11 @@ public class LeadLifecycleService {
      */
     @Transactional
     public void syncFromTrialChange(UUID tenantId, UUID leadId) {
-        if (tenantId == null || leadId == null) {
+        if (tenantId == null) {
+            log.warn("Skipping syncFromTrialChange and cache invalidation because tenantId is null (leadId={})", leadId);
+            return;
+        }
+        if (leadId == null) {
             return;
         }
         Lead lead = lockLead(tenantId, leadId);
@@ -129,6 +143,7 @@ public class LeadLifecycleService {
         if (lead.getStatus() != resolved) {
             lead.setStatus(resolved);
             save(lead);
+            bumpLeadAndMarketing(tenantId);
         }
         if (resolved != LeadStatus.NEW) {
             stopReminder(NotificationEventCode.LEAD_FIRST_CONTACT_OVERDUE, lead.getLeadId());
@@ -161,6 +176,12 @@ public class LeadLifecycleService {
     private void stopReminder(NotificationEventCode code, UUID leadId) {
         if (scheduleCoordinator != null && leadId != null) {
             scheduleCoordinator.stopReminder(code, leadId);
+        }
+    }
+
+    private void bumpLeadAndMarketing(UUID tenantId) {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.LEAD, CacheDomain.MARKETING);
         }
     }
 }

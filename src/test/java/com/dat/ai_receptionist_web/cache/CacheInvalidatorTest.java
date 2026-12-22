@@ -84,7 +84,23 @@ class CacheInvalidatorTest {
         syncs.forEach(TransactionSynchronization::afterCommit);
 
         verify(cacheEpoch, times(1)).bump(tenantId, CacheDomain.RBAC);
+        verify(outboxService).enqueueCacheInvalidationInCurrentTx(tenantId, "RBAC", false, 10);
+        verify(outboxService).completeCacheInvalidation(tenantId, "RBAC", false);
         assertThat(TenantContext.getTenantIdOrNull()).isNull();
+    }
+
+    @Test
+    void bumpEpochAfterCommit_nonCriticalDomainInsideTransaction_skipsPreCommitOutbox() {
+        UUID tenantId = UUID.randomUUID();
+        TenantContext.setTenantId(tenantId);
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+
+        invalidator.bumpEpochAfterCommit(tenantId, CacheDomain.COURSE);
+        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+
+        verify(outboxService, never()).enqueueCacheInvalidationInCurrentTx(any(), any(), anyBoolean(), anyInt());
+        verify(cacheEpoch).bump(tenantId, CacheDomain.COURSE);
     }
 
     @Test

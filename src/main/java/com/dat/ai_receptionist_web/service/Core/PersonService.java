@@ -187,7 +187,9 @@ public class PersonService {
         boolean canDelete = context.hasPermission(PermissionDefinition.PERSON_DELETE.getCode());
         boolean canViewWallet = context.hasPermission(PermissionDefinition.WALLET_READ.getCode());
         boolean isFinanceStaff = walletAccessPolicy != null && walletAccessPolicy.isFinanceStaff(context);
-        return context.userId() + ":" + context.activePersonId() + ":" + canUpdate + ":" + canDelete + ":" + canViewWallet + ":" + isFinanceStaff;
+        boolean includeActivePerson = canViewWallet && !isFinanceStaff;
+        return (includeActivePerson ? String.valueOf(context.activePersonId()) : "-")
+                + ":" + canUpdate + ":" + canDelete + ":" + canViewWallet + ":" + isFinanceStaff;
     }
 
     private void bumpPersonCrossDomains() {

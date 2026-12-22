@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Security;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.config.BootstrapUserProperties;
 import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Core.Person;
@@ -46,6 +48,8 @@ public class SystemUserSynchronizer implements ApplicationRunner {
     private final TransactionTemplate transactionTemplate;
     @Autowired(required = false)
     private PlatformOwnerService platformOwnerService;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     public SystemUserSynchronizer(
             BootstrapUserProperties bootstrapUserProperties,
@@ -157,6 +161,7 @@ public class SystemUserSynchronizer implements ApplicationRunner {
         }
 
         int personsCreated = 0;
+        int personsUpdated = 0;
         for (BootstrapDefinition definition : definitions) {
             Person existingPerson = personsByCode.get(definition.personCode());
             if (existingPerson == null) {
@@ -164,12 +169,16 @@ public class SystemUserSynchronizer implements ApplicationRunner {
                 personsByCode.put(definition.personCode(), person);
                 personsCreated++;
             } else if (existingPerson.getPosition() == null) {
-                resolveSystemPosition(definition.roleCode())
-                        .ifPresent(position -> {
-                            existingPerson.setPosition(position);
-                            personRepository.save(existingPerson);
-                        });
+                Optional<Position> position = resolveSystemPosition(definition.roleCode());
+                if (position.isPresent()) {
+                    existingPerson.setPosition(position.get());
+                    personRepository.save(existingPerson);
+                    personsUpdated++;
+                }
             }
+        }
+        if (cacheInvalidator != null && (personsCreated > 0 || personsUpdated > 0)) {
+            cacheInvalidator.bumpEpochAfterCommit(TenantContext.DEFAULT_TENANT_ID, CacheDomain.PERSON);
         }
 
         ContextSyncResult contextResult = syncUserPersons(definitions, usersByPhone, personsByCode);

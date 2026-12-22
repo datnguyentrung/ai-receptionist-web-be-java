@@ -54,6 +54,8 @@ class AuthorizationServiceTest {
         UUID tenantId = UUID.randomUUID();
         stubValidRow(tenantId);
         when(accessStateCacheService.get(sessionId, userId)).thenReturn(Optional.empty());
+        var writeToken = new AuthAccessStateCacheService.WriteToken("0", "0");
+        when(accessStateCacheService.captureWriteToken(sessionId, userId)).thenReturn(writeToken);
         when(sessionRepository.findAccessState(sessionId, userId)).thenReturn(List.of(row));
 
         var verified = service.validateAccessToken(
@@ -63,7 +65,7 @@ class AuthorizationServiceTest {
         assertThat(verified.sessionId()).isEqualTo(sessionId);
         assertThat(verified.tenantId()).isEqualTo(tenantId);
         verify(sessionRepository, times(1)).findAccessState(sessionId, userId);
-        verify(accessStateCacheService, times(1)).put(eq(sessionId), eq(userId), any());
+        verify(accessStateCacheService, times(1)).put(eq(sessionId), eq(userId), any(), eq(writeToken));
         verifyNoInteractions(userRepository);
     }
 

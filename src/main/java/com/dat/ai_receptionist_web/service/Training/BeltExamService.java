@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Training;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Training.BeltExam;
 import com.dat.ai_receptionist_web.dto.PageResponse;
 import com.dat.ai_receptionist_web.dto.Training.BeltExamDTO;
@@ -44,6 +46,8 @@ public class BeltExamService {
     private NotificationEngine notificationEngine;
     @Autowired(required = false)
     private CurrentAccessContextResolver accessContextResolver;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     @Transactional(readOnly = true)
     public PageResponse<BeltExamDTO.SimpleResponse> list(Pageable pageable) {
@@ -142,6 +146,9 @@ public class BeltExamService {
         if (entity.getType() == BeltExamType.PROMOTION && entity.getResult() == BeltExamResult.PASSED) {
             boolean changed = entity.getPerson().getCurrentBelt() != entity.getTargetBelt();
             entity.getPerson().setCurrentBelt(entity.getTargetBelt());
+            if (changed && cacheInvalidator != null) {
+                cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.PERSON, CacheDomain.ENROLLMENT);
+            }
             return changed;
         }
         return false;

@@ -11,8 +11,11 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Executor;
@@ -25,11 +28,20 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Single entry point for after-commit cache invalidation.
  * Captures tenant context before registering {@code afterCommit} callbacks, deduplicates
  * repeated invalidations within the same transaction, records metrics, and falls back to
- * {@link ProjectionOutboxService} retry for critical security domains ({@code RBAC}, {@code PERMISSION}).
+ * {@link ProjectionOutboxService} retry for all domains when Redis epoch bumps fail.
+ * Critical security/config domains ({@code RBAC}, {@code PERMISSION}, {@code TENANT_CFG})
+ * also persist a transactional outbox row inside the active DB transaction before commit
+ * so a JVM crash between commit and {@code afterCommit} cannot lose invalidation.
  */
 @Component
 @Slf4j
 public class CacheInvalidator {
+    private static final Set<CacheDomain> CRITICAL_DOMAINS = EnumSet.of(
+            CacheDomain.RBAC,
+            CacheDomain.PERMISSION,
+            CacheDomain.TENANT_CFG
+    );
+    private static final int DURABLE_OUTBOX_GRACE_SECONDS = 10;
     private final CacheManager cacheManager;
     private final TenantCacheEpoch cacheEpoch;
     private final CacheMetrics cacheMetrics;
@@ -88,9 +100,12 @@ public class CacheInvalidator {
                     return thread;
                 },
                 (runnable, executor) -> {
-                    log.warn("Cache retry queue is full; dropping async retry task");
+                    log.warn("Cache retry queue is full; running retry task on caller thread instead of dropping");
                     if (cacheMetrics != null) {
                         cacheMetrics.recordInvalidateFailure("retry_queue_full");
+                    }
+                    if (!executor.isShutdown()) {
+                        runnable.run();
                     }
                 }
         );
@@ -169,10 +184,15 @@ public class CacheInvalidator {
         }));
     }
 
+    /**
+     * Bumps cache epochs for the current tenant in {@link TenantContext} after transaction commit.
+     * Prefer {@link #bumpEpochAfterCommit(UUID, CacheDomain...)} in background jobs or code paths
+     * where {@link TenantContext} may not be populated.
+     */
     public void bumpCurrentTenantEpochAfterCommit(CacheDomain... domains) {
         UUID tenantId = TenantContext.getTenantIdOrNull();
         if (tenantId == null) {
-            log.warn("Missing tenant context when bumping cache epochs for domains={}; skipping invalidation",
+            log.error("Missing tenant context when bumping cache epochs for domains={}; skipping invalidation",
                     (Object) domains);
             cacheMetrics.recordInvalidateFailure("missing_tenant");
             return;
@@ -190,11 +210,18 @@ public class CacheInvalidator {
                 continue;
             }
             String dedupKey = "cache:bumpEpoch:" + tenantId + ":" + domain.name();
+            if (TransactionAfterCommitExecutor.isKeyRegistered(dedupKey)) {
+                continue;
+            }
+            boolean durableEnqueued = tryEnqueueDurableOutbox(tenantId, domain, false);
             afterCommit(dedupKey, () -> runWithCapturedTenant(tenantId, () -> {
                 try {
                     cacheEpoch.bump(tenantId, domain);
                     if (dirtyDomainTracker != null) {
                         dirtyDomainTracker.clear(tenantId, domain);
+                    }
+                    if (durableEnqueued) {
+                        completeDurableOutboxBestEffort(tenantId, domain, false);
                     }
                     cacheMetrics.recordInvalidateSuccess(domain.name());
                 } catch (RuntimeException ex) {
@@ -217,11 +244,18 @@ public class CacheInvalidator {
                 continue;
             }
             String dedupKey = "cache:bumpGlobalEpoch:" + domain.name();
+            if (TransactionAfterCommitExecutor.isKeyRegistered(dedupKey)) {
+                continue;
+            }
+            boolean durableEnqueued = tryEnqueueDurableOutbox(capturedTenantId, domain, true);
             afterCommit(dedupKey, () -> runWithCapturedTenant(capturedTenantId, () -> {
                 try {
                     cacheEpoch.bumpGlobal(domain);
                     if (dirtyDomainTracker != null) {
                         dirtyDomainTracker.clearGlobal(domain);
+                    }
+                    if (durableEnqueued) {
+                        completeDurableOutboxBestEffort(capturedTenantId, domain, true);
                     }
                     cacheMetrics.recordInvalidateSuccess(domain.name());
                 } catch (RuntimeException ex) {
@@ -230,6 +264,38 @@ public class CacheInvalidator {
                     enqueueRetry(capturedTenantId, domain, true);
                 }
             }));
+        }
+    }
+
+    private boolean tryEnqueueDurableOutbox(UUID tenantId, CacheDomain domain, boolean global) {
+        if (!CRITICAL_DOMAINS.contains(domain) || !TransactionSynchronizationManager.isActualTransactionActive()) {
+            return false;
+        }
+        ProjectionOutboxService outboxService = outboxServiceProvider == null
+                ? null
+                : outboxServiceProvider.getIfAvailable();
+        if (outboxService == null) {
+            return false;
+        }
+        if (!global && tenantId == null) {
+            return false;
+        }
+        outboxService.enqueueCacheInvalidationInCurrentTx(tenantId, domain.name(), global, DURABLE_OUTBOX_GRACE_SECONDS);
+        return true;
+    }
+
+    private void completeDurableOutboxBestEffort(UUID tenantId, CacheDomain domain, boolean global) {
+        ProjectionOutboxService outboxService = outboxServiceProvider == null
+                ? null
+                : outboxServiceProvider.getIfAvailable();
+        if (outboxService == null) {
+            return;
+        }
+        try {
+            outboxService.completeCacheInvalidation(tenantId, domain.name(), global);
+        } catch (RuntimeException ex) {
+            log.debug("Could not mark durable cache invalidation DONE tenantId={} domain={} global={}: {}",
+                    tenantId, domain, global, ex.getMessage());
         }
     }
 

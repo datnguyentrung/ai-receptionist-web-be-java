@@ -263,4 +263,78 @@ class AuthAccessStateCacheServiceTest {
 
         verify(breaker, never()).allowRequest();
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void captureWriteTokenAndPutWithFreshScriptIncludesVersionKeys() {
+        UUID sessionId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        var state = new AuthAccessStateCacheService.CachedAccessState(
+                false, LocalDateTime.now().plusMinutes(10), UUID.randomUUID(),
+                "ACTIVE", "ACTIVE", null, null, null, true, "ACTIVE", 3L, Map.of("MANAGER", 7L)
+        );
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        when(valueOps.multiGet(List.of(
+                "auth:session-ver:" + sessionId,
+                "auth:user-ver:" + userId
+        ))).thenReturn(java.util.Arrays.asList("5", null));
+
+        AuthAccessStateCacheService.WriteToken token = cacheService.captureWriteToken(sessionId, userId);
+        assertThat(token).isEqualTo(new AuthAccessStateCacheService.WriteToken("5", "0"));
+
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(1L);
+        cacheService.put(sessionId, userId, state, token);
+
+        verify(redisTemplate).execute(
+                any(RedisScript.class),
+                eq(List.of(
+                        "auth:access-state:" + sessionId + ":" + userId,
+                        "auth:revoked:" + sessionId,
+                        "auth:user-sessions:" + userId,
+                        "auth:session-ver:" + sessionId,
+                        "auth:user-ver:" + userId
+                )),
+                anyString(),
+                anyString(),
+                eq(sessionId.toString()),
+                eq(String.valueOf(Duration.ofDays(1).toSeconds())),
+                eq("5"),
+                eq("0")
+        );
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void evictNonRevokedSessionBumpsSessionVersionKey() {
+        UUID sessionId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        when(redisTemplate.opsForSet()).thenReturn(setOps);
+
+        cacheService.evictSessionNow(sessionId, userId, false);
+
+        verify(redisTemplate).execute(
+                any(RedisScript.class),
+                eq(List.of("auth:session-ver:" + sessionId)),
+                anyString(),
+                eq(String.valueOf(Duration.ofMinutes(5).toMillis()))
+        );
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void evictUserSessionsBumpsUserVersionKey() {
+        UUID userId = UUID.randomUUID();
+        when(redisTemplate.opsForSet()).thenReturn(setOps);
+        when(setOps.members("auth:user-sessions:" + userId)).thenReturn(Set.of());
+
+        cacheService.evictUserSessionsForRetry(userId);
+
+        verify(redisTemplate).execute(
+                any(RedisScript.class),
+                eq(List.of("auth:user-ver:" + userId)),
+                anyString(),
+                eq(String.valueOf(Duration.ofMinutes(5).toMillis()))
+        );
+    }
 }

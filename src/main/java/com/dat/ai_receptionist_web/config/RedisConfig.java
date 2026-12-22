@@ -262,6 +262,7 @@ public class RedisConfig implements CachingConfigurer {
         specificCacheConfigs.put("classSessionCalendar", withJitteredTtl(defaultConfig, Duration.ofSeconds(60)));
         specificCacheConfigs.put("personYearlySummary", withJitteredTtl(defaultConfig, Duration.ofSeconds(120)));
         specificCacheConfigs.put("personYearlySummaryClosed", withJitteredTtl(defaultConfig, Duration.ofHours(1)));
+        specificCacheConfigs.put("leadReferrers", withJitteredTtl(defaultConfig, Duration.ofMinutes(5)));
 
         RedisCacheManager delegate = RedisCacheManager.builder(connectionFactory)
                 .cacheDefaults(defaultConfig)

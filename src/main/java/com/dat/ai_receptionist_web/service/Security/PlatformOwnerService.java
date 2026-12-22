@@ -1,5 +1,6 @@
 package com.dat.ai_receptionist_web.service.Security;
 
+import com.dat.ai_receptionist_web.cache.RedisCircuitBreaker;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.SecurityErrorCode;
 import com.dat.ai_receptionist_web.repository.Security.UserRepository;
@@ -26,6 +27,8 @@ public class PlatformOwnerService {
     private final UserRepository userRepository;
     @Autowired(required = false)
     private StringRedisTemplate redisTemplate;
+    @Autowired(required = false)
+    private RedisCircuitBreaker circuitBreaker;
     @Value("${app.cache.env:default}")
     private String cacheEnv = "default";
     @Value("${app.cache.schema-version:1}")
@@ -33,9 +36,10 @@ public class PlatformOwnerService {
 
     public Optional<UUID> findPlatformOwnerUserId() {
         String key = cacheKey();
-        if (redisTemplate != null) {
+        if (redisTemplate != null && allowRedis()) {
             try {
                 String cached = redisTemplate.opsForValue().get(key);
+                recordRedisSuccess();
                 if (cached != null) {
                     if (NONE_SENTINEL.equals(cached)) {
                         return Optional.empty();
@@ -45,19 +49,22 @@ public class PlatformOwnerService {
                     }
                 }
             } catch (Exception ex) {
+                recordRedisFailure();
                 log.warn("Failed to read platform owner cache key={}: {}", key, ex.getMessage());
             }
         }
 
         Optional<UUID> ownerId = userRepository.findPlatformOwnerUserId();
-        if (redisTemplate != null) {
+        if (redisTemplate != null && allowRedis()) {
             try {
                 redisTemplate.opsForValue().set(
                         key,
                         ownerId.map(UUID::toString).orElse(NONE_SENTINEL),
                         CACHE_TTL
                 );
+                recordRedisSuccess();
             } catch (Exception ex) {
+                recordRedisFailure();
                 log.warn("Failed to write platform owner cache key={}: {}", key, ex.getMessage());
             }
         }
@@ -65,14 +72,32 @@ public class PlatformOwnerService {
     }
 
     public void evictPlatformOwnerCache() {
-        if (redisTemplate == null) {
+        if (redisTemplate == null || !allowRedis()) {
             return;
         }
         String key = cacheKey();
         try {
             redisTemplate.delete(key);
+            recordRedisSuccess();
         } catch (Exception ex) {
+            recordRedisFailure();
             log.warn("Failed to evict platform owner cache key={}: {}", key, ex.getMessage());
+        }
+    }
+
+    private boolean allowRedis() {
+        return circuitBreaker == null || circuitBreaker.allowRequest();
+    }
+
+    private void recordRedisSuccess() {
+        if (circuitBreaker != null) {
+            circuitBreaker.recordSuccess();
+        }
+    }
+
+    private void recordRedisFailure() {
+        if (circuitBreaker != null) {
+            circuitBreaker.recordFailure();
         }
     }
 

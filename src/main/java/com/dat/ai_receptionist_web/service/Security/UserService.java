@@ -1,5 +1,6 @@
 package com.dat.ai_receptionist_web.service.Security;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
 import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Security.User;
@@ -223,6 +224,7 @@ public class UserService {
             authAccessStateCacheService.evictUserSessionsAfterCommit(id);
         }
         evictPlatformOwnerIfNeeded(id);
+        bumpLeadEpochIfPresent();
         return toResponse(saved);
     }
 
@@ -242,6 +244,13 @@ public class UserService {
             authAccessStateCacheService.evictUserSessionsAfterCommit(id);
         }
         evictPlatformOwnerIfNeeded(id);
+        bumpLeadEpochIfPresent();
+    }
+
+    private void bumpLeadEpochIfPresent() {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.LEAD);
+        }
     }
 
     private void evictPlatformOwnerIfNeeded(UUID userId) {

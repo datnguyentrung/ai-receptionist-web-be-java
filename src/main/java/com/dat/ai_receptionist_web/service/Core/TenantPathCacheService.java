@@ -1,5 +1,6 @@
 package com.dat.ai_receptionist_web.service.Core;
 
+import com.dat.ai_receptionist_web.cache.RedisCircuitBreaker;
 import com.dat.ai_receptionist_web.enums.Core.TenantStatus;
 import com.dat.ai_receptionist_web.repository.Core.TenantRepository;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +28,8 @@ public class TenantPathCacheService {
     private final TenantRepository tenantRepository;
     @Autowired(required = false)
     private StringRedisTemplate redisTemplate;
+    @Autowired(required = false)
+    private RedisCircuitBreaker circuitBreaker;
     @Value("${app.cache.env:default}")
     private String cacheEnv = "default";
     @Value("${app.cache.schema-version:1}")
@@ -65,36 +68,59 @@ public class TenantPathCacheService {
     }
 
     public void evictNegativeCache(String normalizedPath) {
-        if (redisTemplate == null || normalizedPath == null || normalizedPath.isBlank()) {
+        if (redisTemplate == null || normalizedPath == null || normalizedPath.isBlank() || !allowRedis()) {
             return;
         }
         try {
             redisTemplate.delete(negativeCacheKey(normalizedPath));
+            recordRedisSuccess();
         } catch (Exception ex) {
+            recordRedisFailure();
             log.warn("Failed to evict negative tenant path cache for path={}: {}", normalizedPath, ex.getMessage());
         }
     }
 
     private boolean isNegativelyCached(String normalizedPath) {
-        if (redisTemplate == null || normalizedPath == null || normalizedPath.isBlank()) {
+        if (redisTemplate == null || normalizedPath == null || normalizedPath.isBlank() || !allowRedis()) {
             return false;
         }
         try {
-            return Boolean.TRUE.equals(redisTemplate.hasKey(negativeCacheKey(normalizedPath)));
+            boolean cached = Boolean.TRUE.equals(redisTemplate.hasKey(negativeCacheKey(normalizedPath)));
+            recordRedisSuccess();
+            return cached;
         } catch (Exception ex) {
+            recordRedisFailure();
             log.warn("Failed to read negative tenant path cache for path={}: {}", normalizedPath, ex.getMessage());
             return false;
         }
     }
 
     private void markNegativeCache(String normalizedPath) {
-        if (redisTemplate == null || normalizedPath == null || normalizedPath.isBlank()) {
+        if (redisTemplate == null || normalizedPath == null || normalizedPath.isBlank() || !allowRedis()) {
             return;
         }
         try {
             redisTemplate.opsForValue().set(negativeCacheKey(normalizedPath), "1", NEGATIVE_CACHE_TTL);
+            recordRedisSuccess();
         } catch (Exception ex) {
+            recordRedisFailure();
             log.warn("Failed to write negative tenant path cache for path={}: {}", normalizedPath, ex.getMessage());
+        }
+    }
+
+    private boolean allowRedis() {
+        return circuitBreaker == null || circuitBreaker.allowRequest();
+    }
+
+    private void recordRedisSuccess() {
+        if (circuitBreaker != null) {
+            circuitBreaker.recordSuccess();
+        }
+    }
+
+    private void recordRedisFailure() {
+        if (circuitBreaker != null) {
+            circuitBreaker.recordFailure();
         }
     }
 

@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Core;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.domain.Core.Tenant;
 import com.dat.ai_receptionist_web.domain.Core.TenantMembership;
@@ -18,6 +20,7 @@ import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import com.dat.ai_receptionist_web.repository.Security.UserRoleRepository;
 import com.dat.ai_receptionist_web.service.Security.RolePermissionService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +41,8 @@ public class TenantProvisioningService {
     private final RolePermissionService rolePermissionService;
     private final com.dat.ai_receptionist_web.service.Security.PlatformOwnerService platformOwnerService;
     private final TenantPathService tenantPathService;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     @Transactional
     public TenantProvisionResult provisionTenant(String code, String path, String name, UUID initialAdminUserId) {
@@ -141,6 +146,9 @@ public class TenantProvisioningService {
                 ));
                 userRepository.incrementAuthorizationVersion(ownerUserId);
             });
+            if (cacheInvalidator != null) {
+                cacheInvalidator.bumpEpochAfterCommit(tenantId, CacheDomain.LEAD);
+            }
         });
 
         tenantPathService.syncCacheAfterCommit(

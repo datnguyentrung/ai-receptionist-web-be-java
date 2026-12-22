@@ -28,9 +28,13 @@ public class AuthAccessStateCacheService {
     static final String ACCESS_STATE_PREFIX = "auth:access-state:";
     static final String REVOKED_PREFIX = "auth:revoked:";
     static final String USER_SESSIONS_PREFIX = "auth:user-sessions:";
+    static final String SESSION_VERSION_PREFIX = "auth:session-ver:";
+    static final String USER_VERSION_PREFIX = "auth:user-ver:";
     private static final Duration USER_SESSIONS_TTL = Duration.ofDays(1);
 
     private static final DefaultRedisScript<Long> PUT_IF_NOT_REVOKED_SCRIPT = createPutIfNotRevokedScript();
+    private static final DefaultRedisScript<Long> PUT_IF_FRESH_SCRIPT = createPutIfFreshScript();
+    private static final DefaultRedisScript<Long> INCREMENT_OR_INIT_SCRIPT = createIncrementOrInitScript();
 
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
@@ -63,6 +67,63 @@ public class AuthAccessStateCacheService {
                 "return 0;"
         );
         return script;
+    }
+
+    private static DefaultRedisScript<Long> createPutIfFreshScript() {
+        DefaultRedisScript<Long> script = new DefaultRedisScript<>();
+        script.setResultType(Long.class);
+        script.setScriptText(
+                "if redis.call('EXISTS', KEYS[2]) == 1 then return 0; end; " +
+                "local sv = redis.call('GET', KEYS[4]) or '0'; " +
+                "local uv = redis.call('GET', KEYS[5]) or '0'; " +
+                "if sv ~= ARGV[5] or uv ~= ARGV[6] then return 0; end; " +
+                "redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2]); " +
+                "redis.call('SADD', KEYS[3], ARGV[3]); " +
+                "redis.call('EXPIRE', KEYS[3], ARGV[4]); " +
+                "return 1;"
+        );
+        return script;
+    }
+
+    private static DefaultRedisScript<Long> createIncrementOrInitScript() {
+        DefaultRedisScript<Long> script = new DefaultRedisScript<>();
+        script.setResultType(Long.class);
+        script.setScriptText(
+                "if redis.call('EXISTS', KEYS[1]) == 1 then " +
+                "local v = redis.call('INCR', KEYS[1]); " +
+                "redis.call('PEXPIRE', KEYS[1], ARGV[2]); " +
+                "return v; " +
+                "else " +
+                "redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2]); " +
+                "return tonumber(ARGV[1]); " +
+                "end"
+        );
+        return script;
+    }
+
+    public WriteToken captureWriteToken(UUID sessionId, UUID userId) {
+        if (sessionId == null || userId == null) {
+            return null;
+        }
+        if (circuitBreaker != null && !circuitBreaker.allowRequest()) {
+            return null;
+        }
+        try {
+            List<String> values = redisTemplate.opsForValue().multiGet(
+                    List.of(sessionVersionKey(sessionId), userVersionKey(userId)));
+            recordCircuitSuccess();
+            String sessionVer = (values != null && values.size() > 0 && values.get(0) != null && !values.get(0).isBlank())
+                    ? values.get(0).trim() : "0";
+            String userVer = (values != null && values.size() > 1 && values.get(1) != null && !values.get(1).isBlank())
+                    ? values.get(1).trim() : "0";
+            return new WriteToken(sessionVer, userVer);
+        } catch (Exception ex) {
+            recordCircuitFailure();
+            recordError("capture_token");
+            log.warn("Failed to capture auth access state version token for session={} user={}: {}",
+                    sessionId, userId, ex.getMessage());
+            return null;
+        }
     }
 
     public Optional<CachedAccessState> get(UUID sessionId, UUID userId) {
@@ -101,6 +162,10 @@ public class AuthAccessStateCacheService {
     }
 
     public void put(UUID sessionId, UUID userId, CachedAccessState state) {
+        put(sessionId, userId, state, null);
+    }
+
+    public void put(UUID sessionId, UUID userId, CachedAccessState state, WriteToken writeToken) {
         if (sessionId == null || userId == null || state == null || state.expiresAt() == null) {
             return;
         }
@@ -115,19 +180,39 @@ public class AuthAccessStateCacheService {
         Duration ttl = untilExpiry.compareTo(maxTtl) < 0 ? untilExpiry : maxTtl;
         try {
             String json = objectMapper.writeValueAsString(state);
-            List<String> keys = List.of(
-                    stateKey(sessionId, userId),
-                    revokedKey(sessionId),
-                    userSessionsKey(userId)
-            );
-            redisTemplate.execute(
-                    PUT_IF_NOT_REVOKED_SCRIPT,
-                    keys,
-                    json,
-                    String.valueOf(Math.max(1L, ttl.toMillis())),
-                    sessionId.toString(),
-                    String.valueOf(USER_SESSIONS_TTL.toSeconds())
-            );
+            if (writeToken != null) {
+                List<String> keys = List.of(
+                        stateKey(sessionId, userId),
+                        revokedKey(sessionId),
+                        userSessionsKey(userId),
+                        sessionVersionKey(sessionId),
+                        userVersionKey(userId)
+                );
+                redisTemplate.execute(
+                        PUT_IF_FRESH_SCRIPT,
+                        keys,
+                        json,
+                        String.valueOf(Math.max(1L, ttl.toMillis())),
+                        sessionId.toString(),
+                        String.valueOf(USER_SESSIONS_TTL.toSeconds()),
+                        writeToken.sessionVersion(),
+                        writeToken.userVersion()
+                );
+            } else {
+                List<String> keys = List.of(
+                        stateKey(sessionId, userId),
+                        revokedKey(sessionId),
+                        userSessionsKey(userId)
+                );
+                redisTemplate.execute(
+                        PUT_IF_NOT_REVOKED_SCRIPT,
+                        keys,
+                        json,
+                        String.valueOf(Math.max(1L, ttl.toMillis())),
+                        sessionId.toString(),
+                        String.valueOf(USER_SESSIONS_TTL.toSeconds())
+                );
+            }
             recordCircuitSuccess();
         } catch (Exception ex) {
             recordCircuitFailure();
@@ -180,6 +265,7 @@ public class AuthAccessStateCacheService {
             return;
         }
         try {
+            bumpInvalidationVersion(sessionVersionKey(sessionId));
             if (revoked) {
                 redisTemplate.opsForValue().set(revokedKey(sessionId), "1", effectiveMaxCacheTtl());
             }
@@ -204,6 +290,7 @@ public class AuthAccessStateCacheService {
         }
         String sessionsKey = userSessionsKey(userId);
         try {
+            bumpInvalidationVersion(userVersionKey(userId));
             Set<String> sessionIds = redisTemplate.opsForSet().members(sessionsKey);
             List<String> keysToDelete = new ArrayList<>();
             keysToDelete.add(sessionsKey);
@@ -222,6 +309,12 @@ public class AuthAccessStateCacheService {
             recordInvalidateFailure();
             throw ex;
         }
+    }
+
+    private void bumpInvalidationVersion(String versionKey) {
+        String seed = String.valueOf(System.currentTimeMillis());
+        String ttlMillis = String.valueOf(Math.max(1L, effectiveMaxCacheTtl().toMillis()));
+        redisTemplate.execute(INCREMENT_OR_INIT_SCRIPT, List.of(versionKey), seed, ttlMillis);
     }
 
     void evictSessionNow(UUID sessionId, UUID userId, boolean revoked, UUID tenantId) {
@@ -331,6 +424,17 @@ public class AuthAccessStateCacheService {
 
     private String userSessionsKey(UUID userId) {
         return USER_SESSIONS_PREFIX + userId;
+    }
+
+    private String sessionVersionKey(UUID sessionId) {
+        return SESSION_VERSION_PREFIX + sessionId;
+    }
+
+    private String userVersionKey(UUID userId) {
+        return USER_VERSION_PREFIX + userId;
+    }
+
+    public record WriteToken(String sessionVersion, String userVersion) {
     }
 
     public record CachedAccessState(

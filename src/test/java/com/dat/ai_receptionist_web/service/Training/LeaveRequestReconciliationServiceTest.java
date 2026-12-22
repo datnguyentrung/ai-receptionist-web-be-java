@@ -86,10 +86,16 @@ class LeaveRequestReconciliationServiceTest {
         verifyNoInteractions(requests, bookings, attendance);
     }
     @Test void forfeitRepairCreatesSettledSourceAndNoMakeup() {
+        var cacheInvalidator = mock(com.dat.ai_receptionist_web.cache.CacheInvalidator.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "cacheInvalidator", cacheInvalidator);
         request.setMakeupClassSession(null); request.setAcceptForfeit(true);
         assertThat(service.reconcile(id, false).applied()).containsExactly("SOURCE_BOOKING", "EXCUSED_ATTENDANCE");
         var captor = org.mockito.ArgumentCaptor.forClass(StudentSessionBooking.class);
         verify(bookings).save(captor.capture());
         assertThat(captor.getValue().getStatus()).isEqualTo(BookingStatus.SETTLED);
+        verify(cacheInvalidator).bumpCurrentTenantEpochAfterCommit(
+                com.dat.ai_receptionist_web.cache.CacheDomain.ENROLLMENT,
+                com.dat.ai_receptionist_web.cache.CacheDomain.SESSION
+        );
     }
 }

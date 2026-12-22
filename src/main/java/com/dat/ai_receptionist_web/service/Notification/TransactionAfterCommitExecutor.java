@@ -11,14 +11,23 @@ public final class TransactionAfterCommitExecutor {
         afterSuccessfulCommit(null, action);
     }
 
+    public static boolean isKeyRegistered(String key) {
+        if (key == null
+                || !TransactionSynchronizationManager.isSynchronizationActive()
+                || !TransactionSynchronizationManager.isActualTransactionActive()) {
+            return false;
+        }
+        return TransactionSynchronizationManager.getSynchronizations().stream()
+                .anyMatch(sync -> sync instanceof CommitCallback existing && key.equals(existing.key()));
+    }
+
     public static void afterSuccessfulCommit(String key, Runnable action) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()
                 || !TransactionSynchronizationManager.isActualTransactionActive()) {
             action.run();
             return;
         }
-        if (key != null && TransactionSynchronizationManager.getSynchronizations().stream()
-                .anyMatch(sync -> sync instanceof CommitCallback existing && key.equals(existing.key()))) {
+        if (isKeyRegistered(key)) {
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new CommitCallback(key, action));

@@ -113,24 +113,65 @@ public class ProjectionOutboxService {
     }
 
     /**
+     * Enqueues a retryable cache invalidation (epoch bump) in the caller's active DB transaction
+     * with a short grace window so the after-commit fast path can complete and mark it DONE first.
+     * If the JVM crashes between commit and after-commit, the projection worker picks it up after the grace window.
+     */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public String enqueueCacheInvalidationInCurrentTx(UUID tenantId, String domain, boolean global, int graceSeconds) {
+        UUID effectiveTenantId = resolveInvalidationTenantId(tenantId, domain, global);
+        String safeDomain = normalizeDomain(domain);
+        String projectionKey = cacheInvalidationProjectionKey(effectiveTenantId, safeDomain, global);
+        String aggregateType = global ? "CACHE_GLOBAL" : "CACHE_TENANT";
+        String payload = "{\"domain\":\"" + safeDomain + "\",\"global\":" + global + "}";
+        int effectiveGrace = Math.max(0, graceSeconds);
+        jdbcTemplate.update(UPSERT_SQL.replace("next_attempt_at = NOW()",
+                        "next_attempt_at = NOW() + make_interval(secs => " + effectiveGrace + ")"),
+                effectiveTenantId,
+                ProjectionType.CACHE_INVALIDATION.name(),
+                projectionKey,
+                aggregateType,
+                safeDomain,
+                null,
+                null,
+                null,
+                payload);
+        wakePublisher.signalProjectionAfterCommit();
+        return projectionKey;
+    }
+
+    /**
+     * Best-effort fast-path completion when the after-commit Redis epoch bump succeeds for a
+     * row previously enqueued inside the DB transaction.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void completeCacheInvalidation(UUID tenantId, String domain, boolean global) {
+        UUID effectiveTenantId = resolveInvalidationTenantId(tenantId, domain, global);
+        String safeDomain = normalizeDomain(domain);
+        String projectionKey = cacheInvalidationProjectionKey(effectiveTenantId, safeDomain, global);
+        jdbcTemplate.update("""
+                UPDATE infrastructure.projection_outbox
+                SET processed_revision = revision,
+                    status = 'DONE',
+                    retry_count = 0,
+                    locked_by = NULL,
+                    locked_at = NULL,
+                    last_error = NULL,
+                    processed_at = NOW(),
+                    updated_at = NOW()
+                WHERE tenant_id = ? AND projection_key = ? AND status IN ('PENDING', 'RETRY')
+                """, effectiveTenantId, projectionKey);
+    }
+
+    /**
      * Enqueues a retryable cache invalidation (epoch bump) in a dedicated transaction
      * so it can be called safely from {@code afterCommit} callbacks.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void enqueueCacheInvalidation(UUID tenantId, String domain, boolean global) {
-        UUID effectiveTenantId = tenantId != null
-                ? tenantId
-                : com.dat.ai_receptionist_web.context.TenantContext.getTenantIdOrNull();
-        if (effectiveTenantId == null && global) {
-            effectiveTenantId = com.dat.ai_receptionist_web.context.TenantContext.DEFAULT_TENANT_ID;
-        }
-        if (effectiveTenantId == null) {
-            throw new IllegalStateException("Tenant context is required to enqueue cache invalidation for domain=" + domain);
-        }
-        String safeDomain = domain == null ? "" : domain.trim().toUpperCase(java.util.Locale.ROOT);
-        String projectionKey = global
-                ? "cache:inv:global:" + safeDomain
-                : "cache:inv:tenant:" + effectiveTenantId + ":" + safeDomain;
+        UUID effectiveTenantId = resolveInvalidationTenantId(tenantId, domain, global);
+        String safeDomain = normalizeDomain(domain);
+        String projectionKey = cacheInvalidationProjectionKey(effectiveTenantId, safeDomain, global);
         String aggregateType = global ? "CACHE_GLOBAL" : "CACHE_TENANT";
         String payload = "{\"domain\":\"" + safeDomain + "\",\"global\":" + global + "}";
         jdbcTemplate.update(UPSERT_SQL,
@@ -144,6 +185,29 @@ public class ProjectionOutboxService {
                 null,
                 payload);
         wakePublisher.signalProjectionAfterCommit();
+    }
+
+    private static UUID resolveInvalidationTenantId(UUID tenantId, String domain, boolean global) {
+        UUID effectiveTenantId = tenantId != null
+                ? tenantId
+                : com.dat.ai_receptionist_web.context.TenantContext.getTenantIdOrNull();
+        if (effectiveTenantId == null && global) {
+            effectiveTenantId = com.dat.ai_receptionist_web.context.TenantContext.DEFAULT_TENANT_ID;
+        }
+        if (effectiveTenantId == null) {
+            throw new IllegalStateException("Tenant context is required to enqueue cache invalidation for domain=" + domain);
+        }
+        return effectiveTenantId;
+    }
+
+    private static String normalizeDomain(String domain) {
+        return domain == null ? "" : domain.trim().toUpperCase(java.util.Locale.ROOT);
+    }
+
+    private static String cacheInvalidationProjectionKey(UUID effectiveTenantId, String safeDomain, boolean global) {
+        return global
+                ? "cache:inv:global:" + safeDomain
+                : "cache:inv:tenant:" + effectiveTenantId + ":" + safeDomain;
     }
 
     /**

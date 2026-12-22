@@ -28,7 +28,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.UUID;
 
@@ -54,6 +56,8 @@ public class LeadService {
     private TenantCacheEpoch cacheEpoch;
     @Autowired(required = false)
     private CacheInvalidator cacheInvalidator;
+    @Autowired(required = false)
+    private PlatformTransactionManager transactionManager;
 
     @Transactional(readOnly = true)
     public PageResponse<LeadDTO.SimpleResponse> list(LeadDTO.ListFilter filter, Pageable pageable) {
@@ -90,6 +94,15 @@ public class LeadService {
     }
 
     private PageResponse<LeadDTO.ReferrerOption> queryReferrers(UUID tenantId, String normalizedSearch, Pageable pageable) {
+        if (transactionManager == null) {
+            return executeQueryReferrers(tenantId, normalizedSearch, pageable);
+        }
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        tx.setReadOnly(true);
+        return tx.execute(status -> executeQueryReferrers(tenantId, normalizedSearch, pageable));
+    }
+
+    private PageResponse<LeadDTO.ReferrerOption> executeQueryReferrers(UUID tenantId, String normalizedSearch, Pageable pageable) {
         return PageResponse.of(
                 memberships.findActiveReferrersInTenant(tenantId, normalizedSearch, pageable),
                 tm -> {

@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Training;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Training.*;
 import com.dat.ai_receptionist_web.enums.Training.*;
 import com.dat.ai_receptionist_web.enums.Training.SessionStatus;
@@ -9,6 +11,7 @@ import com.dat.ai_receptionist_web.repository.Training.StudentSessionBookingRepo
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -34,6 +37,9 @@ public class LeaveRequestReconciliationService {
     private final SessionAttendanceRepository attendance;
     private final LeaveRequestService leaveService;
     private final CurrentAccessContextResolver access;
+
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     public record Result(
             UUID leaveRequestId,
@@ -208,6 +214,9 @@ public class LeaveRequestReconciliationService {
             bookings.save(StudentSessionBooking.builder().enrollment(enrollment).classSession(target).leaveRequest(request).source(BookingSource.MAKEUP).status(BookingStatus.RESERVED).bookedAt(now).build());
         if (missingExcused)
             attendance.save(SessionAttendance.builder().classSession(source).person(request.getPerson()).studentEnrollment(enrollment).attendanceStatus(AttendanceStatus.EXCUSED).build());
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.ENROLLMENT, CacheDomain.SESSION);
+        }
         log.info(
                 "Leave reconciliation applied request={} actor={} repairs={}",
                 id,

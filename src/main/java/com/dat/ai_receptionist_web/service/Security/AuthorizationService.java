@@ -143,6 +143,9 @@ public class AuthorizationService {
     }
 
     private AuthAccessStateCacheService.CachedAccessState loadAndCacheAccessState(UUID sessionId, UUID userId) {
+        AuthAccessStateCacheService.WriteToken writeToken = accessStateCacheService != null
+                ? accessStateCacheService.captureWriteToken(sessionId, userId)
+                : null;
         List<AuthSessionRepository.AccessStateRow> rows = authSessionRepository.findAccessState(sessionId, userId);
         if (rows.isEmpty()) {
             throw new StaleAccessTokenException("Session does not exist");
@@ -168,8 +171,9 @@ public class AuthorizationService {
                 head.getAuthorizationVersion(),
                 Collections.unmodifiableMap(roleVersions)
         );
-        if (accessStateCacheService != null && !state.revoked() && state.expiresAt().isAfter(LocalDateTime.now())) {
-            accessStateCacheService.put(sessionId, userId, state);
+        if (accessStateCacheService != null && writeToken != null
+                && !state.revoked() && state.expiresAt().isAfter(LocalDateTime.now())) {
+            accessStateCacheService.put(sessionId, userId, state, writeToken);
         }
         return state;
     }

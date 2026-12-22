@@ -157,7 +157,7 @@ class ClassSessionCapabilityTest {
 
         for (ClassSession s : List.of(s1, s2, s3)) {
             when(mapper.toCalendarResponse(s, null)).thenReturn(new ClassSessionDTO.CalendarResponse(
-                    s.getClassSessionId(), s.getCourse().getCourseId(), s.getCourse().getName(),
+                    s.getClassSessionId(), s.getCourse().getCourseId(), null, s.getCourse().getName(),
                     s.getSessionDate(), s.getStartTime(), s.getEndTime(), s.getStatus(), s.isAttendanceClosed(), null));
         }
 

@@ -17,7 +17,7 @@ import java.util.UUID;
 
 public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID> {
     @Query("""
-        select distinct c from ClassSession c join fetch c.course
+        select distinct c from ClassSession c join fetch c.course left join fetch c.branch
         where c.sessionDate between :fromDate and :toDate and exists (
             select 1 from StudentEnrollmentSchedule link join link.studentEnrollment e
             where e.studentPerson.personId = :personId
@@ -237,6 +237,7 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
         select c
         from ClassSession c
         join fetch c.course course
+        left join fetch c.branch
         where c.sessionDate >= :fromDate
           and c.sessionDate <= :toDate
           and (

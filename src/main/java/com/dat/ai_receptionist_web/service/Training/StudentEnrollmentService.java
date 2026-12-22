@@ -75,7 +75,7 @@ public class StudentEnrollmentService {
                         context.userId(), context.activePersonId(), scope.unrestricted(),
                         scope.self(), scope.dependents(), scope.assignedCourses()).stream()
                 .map(person -> new PersonDTO.BriefResponse(person.getPersonId(), person.getFullName(),
-                        person.getPersonCode(), person.getCurrentBelt(), person.getStatus(),
+                        person.getGender(), person.getPersonCode(), person.getCurrentBelt(), person.getStatus(),
                         faceImageUrlResolver.resolve(person.getPersonId(), person.getFaceImagePath())))
                 .toList();
     }

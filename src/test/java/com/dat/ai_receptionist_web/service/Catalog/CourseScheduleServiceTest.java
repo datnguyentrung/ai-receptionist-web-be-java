@@ -168,7 +168,7 @@ class CourseScheduleServiceTest {
         when(repository.findMutationResponse(eq(id), any())).thenAnswer(inv -> List.of(new CourseScheduleResponseRow(
                 id, null, schedule.getStartDate(), schedule.getEndDate(), schedule.getStatus(), schedule.getSessionType(),
                 null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null)));
+                null, null, null, null, null, null, null, null, null)));
         when(assignmentService.getEffectiveBriefByCourseScheduleIds(any(), any())).thenReturn(Map.of());
 
         LocalDate futureStart = LocalDate.now().plusDays(3);
@@ -205,7 +205,7 @@ class CourseScheduleServiceTest {
         when(repository.findMutationResponse(eq(id), any())).thenAnswer(inv -> List.of(new CourseScheduleResponseRow(
                 id, null, schedule.getStartDate(), schedule.getEndDate(), schedule.getStatus(), schedule.getSessionType(),
                 null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null)));
+                null, null, null, null, null, null, null, null, null)));
         when(assignmentService.getEffectiveBriefByCourseScheduleIds(any(), any())).thenReturn(Map.of());
 
         service.update(id, new CourseScheduleDTO.UpdateRequest(

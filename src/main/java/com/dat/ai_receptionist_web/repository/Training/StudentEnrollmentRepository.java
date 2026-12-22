@@ -281,6 +281,7 @@ public interface StudentEnrollmentRepository extends JpaRepository<StudentEnroll
     interface CourseStudentBrief {
         UUID getPersonId();
         String getFullName();
+        Boolean getGender();
         String getPersonCode();
         com.dat.ai_receptionist_web.enums.Core.Belt getCurrentBelt();
         com.dat.ai_receptionist_web.enums.Core.PersonStatus getStatus();
@@ -289,6 +290,7 @@ public interface StudentEnrollmentRepository extends JpaRepository<StudentEnroll
 
     @Query("""
         select distinct student.personId as personId, student.fullName as fullName,
+            student.gender as gender,
             student.personCode as personCode, student.currentBelt as currentBelt,
             student.status as status, student.faceImagePath as faceImagePath
         from StudentEnrollment e

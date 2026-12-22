@@ -32,10 +32,12 @@ public class RedisCircuitBreaker {
     private final int failureThreshold;
     private final long openDurationNanos;
     private final long probeTimeoutNanos;
+    private final int halfOpenSuccessThreshold;
     private final LongSupplier nanoTimeSupplier;
 
     private State state = State.CLOSED;
     private int consecutiveFailures = 0;
+    private int halfOpenSuccesses = 0;
     private long openedAtNanos = 0L;
     private boolean halfOpenProbeInFlight = false;
     private long halfOpenProbeStartedAtNanos = 0L;
@@ -44,9 +46,10 @@ public class RedisCircuitBreaker {
     public RedisCircuitBreaker(
             @Value("${app.cache.circuit-breaker.enabled:true}") boolean enabled,
             @Value("${app.cache.circuit-breaker.failure-threshold:5}") int failureThreshold,
-            @Value("${app.cache.circuit-breaker.open-duration:15s}") Duration openDuration
+            @Value("${app.cache.circuit-breaker.open-duration:15s}") Duration openDuration,
+            @Value("${app.cache.circuit-breaker.half-open-success-threshold:3}") int halfOpenSuccessThreshold
     ) {
-        this(enabled, failureThreshold, openDuration, System::nanoTime);
+        this(enabled, failureThreshold, openDuration, Duration.ofSeconds(5), halfOpenSuccessThreshold, System::nanoTime);
     }
 
     public RedisCircuitBreaker(boolean enabled, int failureThreshold, Duration openDuration, LongSupplier nanoTimeSupplier) {
@@ -60,7 +63,19 @@ public class RedisCircuitBreaker {
             Duration probeTimeout,
             LongSupplier nanoTimeSupplier
     ) {
+        this(enabled, failureThreshold, openDuration, probeTimeout, 1, nanoTimeSupplier);
+    }
+
+    public RedisCircuitBreaker(
+            boolean enabled,
+            int failureThreshold,
+            Duration openDuration,
+            Duration probeTimeout,
+            int halfOpenSuccessThreshold,
+            LongSupplier nanoTimeSupplier
+    ) {
         this.enabled = enabled;
+        this.halfOpenSuccessThreshold = Math.max(1, halfOpenSuccessThreshold);
         this.failureThreshold = Math.max(1, failureThreshold);
         Duration effectiveOpen = (openDuration == null || openDuration.isNegative())
                 ? Duration.ofSeconds(15)
@@ -85,6 +100,7 @@ public class RedisCircuitBreaker {
             if (state == State.OPEN) {
                 if (now - openedAtNanos >= openDurationNanos) {
                     state = State.HALF_OPEN;
+                    halfOpenSuccesses = 0;
                     halfOpenProbeInFlight = true;
                     halfOpenProbeStartedAtNanos = now;
                     log.info("Redis circuit breaker transitioning OPEN -> HALF_OPEN for probe request");
@@ -111,13 +127,26 @@ public class RedisCircuitBreaker {
                 consecutiveFailures = 0;
                 return;
             }
-            State previous = state;
+            if (state == State.OPEN) {
+                // Late success from a request started before the circuit opened; not a valid probe.
+                return;
+            }
+            // HALF_OPEN: require N consecutive successful probes to avoid flapping.
+            halfOpenSuccesses++;
+            if (halfOpenSuccesses < halfOpenSuccessThreshold) {
+                halfOpenProbeInFlight = false;
+                log.info("Redis circuit breaker probe succeeded ({}/{}); staying HALF_OPEN",
+                        halfOpenSuccesses, halfOpenSuccessThreshold);
+                return;
+            }
             state = State.CLOSED;
             consecutiveFailures = 0;
+            halfOpenSuccesses = 0;
             openedAtNanos = 0L;
             halfOpenProbeInFlight = false;
             halfOpenProbeStartedAtNanos = 0L;
-            log.info("Redis circuit breaker transitioning {} -> CLOSED after successful call", previous);
+            log.info("Redis circuit breaker transitioning HALF_OPEN -> CLOSED after {} successful probes",
+                    halfOpenSuccessThreshold);
         }
     }
 
@@ -130,6 +159,7 @@ public class RedisCircuitBreaker {
                 state = State.OPEN;
                 openedAtNanos = nanoTimeSupplier.getAsLong();
                 halfOpenProbeInFlight = false;
+                halfOpenSuccesses = 0;
                 log.warn("Redis circuit breaker probe failed; transitioning HALF_OPEN -> OPEN");
                 return;
             }

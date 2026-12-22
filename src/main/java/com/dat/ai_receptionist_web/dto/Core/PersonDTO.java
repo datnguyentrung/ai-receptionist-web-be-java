@@ -138,6 +138,7 @@ public final class PersonDTO {
     public record BriefResponse(
             UUID personId,
             String fullName,
+            Boolean gender,
             String personCode,
             Belt currentBelt,
             PersonStatus status,

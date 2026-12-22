@@ -17,7 +17,7 @@ public record CourseScheduleResponseRow(
         Weekday weekday, LocalTime startTime, LocalTime endTime,
         Long branchId, String branchName, String address, String hotline, LocalDate openedDate,
         BranchLocation branchLocation, BranchStatus branchStatus, LocalDateTime branchCreatedAt, LocalDateTime branchUpdatedAt,
-        UUID assignmentId, AssignmentType assignmentType, UUID personId, String fullName, String personCode,
+        UUID assignmentId, AssignmentType assignmentType, UUID personId, String fullName, Boolean gender, String personCode,
         Belt currentBelt, PersonStatus personStatus, String faceImagePath) {
 
     public static CourseScheduleDTO.Response toResponse(List<CourseScheduleResponseRow> rows,
@@ -25,7 +25,7 @@ public record CourseScheduleResponseRow(
         var first = rows.getFirst();
         var staff = rows.stream().filter(row -> row.assignmentId() != null)
                 .map(row -> new CourseStaffAssignmentDTO.BriefResponse(row.assignmentId(),
-                        new PersonDTO.BriefResponse(row.personId(), row.fullName(), row.personCode(),
+                        new PersonDTO.BriefResponse(row.personId(), row.fullName(), row.gender(), row.personCode(),
                                 row.currentBelt(), row.personStatus(), faceImageUrl.apply(row.personId(), row.faceImagePath())), row.assignmentType()))
                 .sorted(Comparator.comparingInt((CourseStaffAssignmentDTO.BriefResponse a) -> a.assignmentType().ordinal())
                         .thenComparing(a -> a.staffPerson().fullName(), Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))

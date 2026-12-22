@@ -319,7 +319,10 @@ public class CourseStaffAssignmentService {
         java.util.Map<String, Object> vars = new java.util.LinkedHashMap<>();
         vars.put("courseName", courseName);
         vars.put("scheduleLabel", scheduleLabel);
-        vars.put("assignmentTypeLabel", assignment.getAssignmentType() != null ? assignment.getAssignmentType().name() : "");
+        String assignmentLabel = assignment.getAssignmentType() != null ? assignment.getAssignmentType().name() : "";
+        vars.put("assignmentTypeLabel", assignmentLabel);
+        vars.put("assignmentLabel", assignmentLabel);
+        vars.put("startDateLabel", NotificationFormatters.formatDate(assignment.getStartDate()));
         java.util.Map<String, Object> payload = new java.util.LinkedHashMap<>();
         payload.put("courseStaffAssignmentId", assignment.getCourseStaffAssignmentId());
         payload.put("personId", assignment.getStaffPerson().getPersonId());

@@ -30,8 +30,8 @@ class PersonalTimetableServiceTest {
         when(original.getClassSessionId()).thenReturn(originalId);
         when(original.getSessionDate()).thenReturn(from.withDayOfMonth(10));
         when(makeup.getClassSessionId()).thenReturn(makeupId);
-        when(mapper.toCalendarResponse(original,null)).thenReturn(new ClassSessionDTO.CalendarResponse(originalId,null,"Class",from.withDayOfMonth(10),LocalTime.of(18,0),LocalTime.of(19,30),SessionStatus.SCHEDULED,false,null));
-        when(mapper.toCalendarResponse(makeup,null)).thenReturn(new ClassSessionDTO.CalendarResponse(makeupId,null,"Class",from.withDayOfMonth(8),LocalTime.of(18,0),LocalTime.of(19,30),SessionStatus.SCHEDULED,false,null));
+        when(mapper.toCalendarResponse(original,null)).thenReturn(new ClassSessionDTO.CalendarResponse(originalId,null,null,"Class",from.withDayOfMonth(10),LocalTime.of(18,0),LocalTime.of(19,30),SessionStatus.SCHEDULED,false,null));
+        when(mapper.toCalendarResponse(makeup,null)).thenReturn(new ClassSessionDTO.CalendarResponse(makeupId,null,null,"Class",from.withDayOfMonth(8),LocalTime.of(18,0),LocalTime.of(19,30),SessionStatus.SCHEDULED,false,null));
         when(sessions.findPersonalTimetableSessions(from,to,person)).thenReturn(List.of(original));
         var leave = mock(LeaveRequest.class, RETURNS_DEEP_STUBS);
         when(leave.getPerson().getPersonId()).thenReturn(person);

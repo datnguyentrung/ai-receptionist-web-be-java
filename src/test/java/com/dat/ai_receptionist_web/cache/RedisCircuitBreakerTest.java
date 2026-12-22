@@ -93,6 +93,47 @@ class RedisCircuitBreakerTest {
     }
 
     @Test
+    void halfOpen_requiresConsecutiveSuccessfulProbes_andFlappingReopens() {
+        AtomicLong clock = new AtomicLong(0L);
+        RedisCircuitBreaker breaker = new RedisCircuitBreaker(
+                true, 1, Duration.ofSeconds(10), Duration.ofSeconds(5), 3, clock::get);
+
+        breaker.recordFailure();
+        clock.addAndGet(Duration.ofSeconds(10).toNanos());
+        assertThat(breaker.allowRequest()).isTrue();
+
+        // 1 success is not enough: still HALF_OPEN and next probe is allowed
+        breaker.recordSuccess();
+        assertThat(breaker.getState()).isEqualTo(RedisCircuitBreaker.State.HALF_OPEN);
+        assertThat(breaker.allowRequest()).isTrue();
+
+        // Flapping: failure re-opens and resets the success counter
+        breaker.recordFailure();
+        assertThat(breaker.getState()).isEqualTo(RedisCircuitBreaker.State.OPEN);
+
+        clock.addAndGet(Duration.ofSeconds(10).toNanos());
+        assertThat(breaker.allowRequest()).isTrue();
+        breaker.recordSuccess();
+        assertThat(breaker.allowRequest()).isTrue();
+        breaker.recordSuccess();
+        assertThat(breaker.getState()).isEqualTo(RedisCircuitBreaker.State.HALF_OPEN);
+        assertThat(breaker.allowRequest()).isTrue();
+        breaker.recordSuccess();
+        assertThat(breaker.getState()).isEqualTo(RedisCircuitBreaker.State.CLOSED);
+    }
+
+    @Test
+    void lateSuccessWhileOpen_doesNotCloseCircuit() {
+        AtomicLong clock = new AtomicLong(0L);
+        RedisCircuitBreaker breaker = new RedisCircuitBreaker(true, 1, Duration.ofSeconds(10), clock::get);
+
+        breaker.recordFailure();
+        breaker.recordSuccess();
+
+        assertThat(breaker.getState()).isEqualTo(RedisCircuitBreaker.State.OPEN);
+    }
+
+    @Test
     void disabledCircuitBreaker_alwaysAllowsAndIgnoresFailures() {
         RedisCircuitBreaker breaker = new RedisCircuitBreaker(false, 1, Duration.ofSeconds(30), System::nanoTime);
 

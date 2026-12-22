@@ -6,6 +6,7 @@ import com.dat.ai_receptionist_web.cache.RedisCircuitBreaker;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.SocketOptions;
+import io.lettuce.core.TimeoutOptions;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -107,6 +108,22 @@ public class RedisConfig implements CachingConfigurer {
                         .clientOptions(ClientOptions.builder()
                                 .socketOptions(SocketOptions.builder()
                                         .connectTimeout(redisConnectTimeout)
+                                        // Phát hiện sớm kết nối half-open (NAT/firewall/Render cắt idle).
+                                        .keepAlive(SocketOptions.KeepAliveOptions.builder()
+                                                .enable()
+                                                .idle(Duration.ofSeconds(30))
+                                                .interval(Duration.ofSeconds(10))
+                                                .count(3)
+                                                .build())
+                                        .build())
+                                .autoReconnect(true)
+                                // Fail nhanh khi đang reconnect thay vì xếp hàng lệnh chờ timeout.
+                                .disconnectedBehavior(ClientOptions.DisconnectedBehavior.REJECT_COMMANDS)
+                                // PING trước khi dùng kết nối mới/được nối lại.
+                                .pingBeforeActivateConnection(true)
+                                .timeoutOptions(TimeoutOptions.builder()
+                                        .timeoutCommands()
+                                        .fixedTimeout(redisCommandTimeout)
                                         .build())
                                 .build());
 

@@ -160,7 +160,7 @@ public class ActivityFeatureFlagService {
   try {
    long ttl=60000-(System.currentTimeMillis()-value.verifiedAt());
    if(ttl>0)redis.execute(STORE,List.of(KEY,LOCK),json.writeValueAsString(value),value.version(),Long.toString(ttl),owner);
-  }catch(Exception e) { metrics.counter("activity.features.cache.write.failure").increment(); log.warn("Feature cache write failed",e); }
+  }catch(Exception e) { metrics.counter("activity.features.cache.write.failure").increment(); log.warn("Feature cache write failed: {}",e.toString()); log.debug("Feature cache write failure detail",e); }
  }
  public ActivityFeatureSnapshot upsert(String id,boolean enabled) {
   var result=load(id,enabled); // TransactionTemplate returns after commit.
@@ -172,12 +172,12 @@ public class ActivityFeatureFlagService {
   remember(value);
   store(value); events.accept(value);
   try { redis.convertAndSend(CHANNEL,json.writeValueAsString(value)); }
-  catch(Exception e) { metrics.counter("activity.features.publish.failure").increment(); log.warn("Feature publish failed; reconciliation will retry",e); }
+  catch(Exception e) { metrics.counter("activity.features.publish.failure").increment(); log.warn("Feature publish failed; reconciliation will retry: {}",e.toString()); log.debug("Feature publish failure detail",e); }
  }
  @Scheduled(fixedDelayString = "${app.background.feature-reconcile-delay-ms:30000}",
             initialDelayString = "${app.background.feature-reconcile-delay-ms:30000}")
  public void reconcile() {
   try { if(!listener.isRunning())listener.start(); publish(readDatabase(null,null)); }
-  catch(RuntimeException e) { metrics.counter("activity.features.reconcile.failure").increment(); log.warn("Feature reconciliation failed",e); }
+  catch(RuntimeException e) { metrics.counter("activity.features.reconcile.failure").increment(); log.warn("Feature reconciliation failed: {}",e.toString()); log.debug("Feature reconciliation failure detail",e); }
  }
 }

@@ -63,6 +63,7 @@ public abstract class PersonMapper {
         return new PersonDTO.BriefResponse(
                 entity.getPersonId(),
                 entity.getFullName(),
+                entity.getGender(),
                 entity.getPersonCode(),
                 entity.getCurrentBelt(),
                 entity.getStatus(),

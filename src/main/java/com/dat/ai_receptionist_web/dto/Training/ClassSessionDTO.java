@@ -1,6 +1,7 @@
 package com.dat.ai_receptionist_web.dto.Training;
 
 import com.dat.ai_receptionist_web.dto.Catalog.CourseDTO;
+import com.dat.ai_receptionist_web.dto.Core.BranchDTO;
 import com.dat.ai_receptionist_web.dto.Core.PersonDTO;
 import com.dat.ai_receptionist_web.enums.Core.ScheduleLevel;
 import com.dat.ai_receptionist_web.enums.Training.AttendanceStatus;
@@ -217,6 +218,7 @@ public final class ClassSessionDTO {
     public record CalendarResponse(
             UUID classSessionId,
             UUID courseId,
+            BranchDTO.SimpleResponse branch,
             String courseName,
             LocalDate sessionDate,
             LocalTime startTime,
@@ -229,6 +231,7 @@ public final class ClassSessionDTO {
         public CalendarResponse(
                 UUID classSessionId,
                 UUID courseId,
+                BranchDTO.SimpleResponse branch,
                 String courseName,
                 LocalDate sessionDate,
                 LocalTime startTime,
@@ -240,6 +243,7 @@ public final class ClassSessionDTO {
             this(
                     classSessionId,
                     courseId,
+                    branch,
                     courseName,
                     sessionDate,
                     startTime,
@@ -255,6 +259,7 @@ public final class ClassSessionDTO {
             return new CalendarResponse(
                     classSessionId,
                     courseId,
+                    branch,
                     courseName,
                     sessionDate,
                     startTime,

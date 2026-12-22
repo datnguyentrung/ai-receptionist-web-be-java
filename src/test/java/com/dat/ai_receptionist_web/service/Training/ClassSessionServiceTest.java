@@ -285,6 +285,7 @@ class ClassSessionServiceTest {
         return new ClassSessionDTO.CalendarResponse(
                 session.getClassSessionId(),
                 session.getCourse().getCourseId(),
+                null,
                 session.getCourse().getName(),
                 session.getSessionDate(),
                 session.getStartTime(),

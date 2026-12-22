@@ -33,7 +33,7 @@ public interface CourseScheduleRepository extends JpaRepository<CourseSchedule, 
             cs.createdAt, cs.updatedAt, cs.successorScheduleId,
             cs.weekday, cs.startTime, cs.endTime,
             b.branchId, b.name, b.address, b.hotline, b.openedDate, b.branchLocation, b.status, b.createdAt, b.updatedAt,
-            a.courseStaffAssignmentId, a.assignmentType, p.personId, p.fullName, p.personCode, p.currentBelt, p.status, p.faceImagePath)
+            a.courseStaffAssignmentId, a.assignmentType, p.personId, p.fullName, p.gender, p.personCode, p.currentBelt, p.status, p.faceImagePath)
         from CourseSchedule cs join cs.branch b
         left join CourseStaffAssignment a on a.courseSchedule = cs
             and a.startDate <= :effectiveDate and (a.endDate is null or a.endDate >= :effectiveDate)

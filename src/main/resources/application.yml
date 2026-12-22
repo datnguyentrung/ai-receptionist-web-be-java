@@ -32,7 +32,7 @@ spring:
       timeout: ${SPRING_DATA_REDIS_TIMEOUT:2s}
 
       ssl:
-        enabled: ${SSL_ENABLED:false}
+        enabled: ${SPRING_DATA_REDIS_SSL_ENABLED:${SSL_ENABLED:false}}
         disable-peer-verification: ${SPRING_DATA_REDIS_SSL_DISABLE_PEER_VERIFICATION:true}
 
       repositories:
@@ -241,6 +241,7 @@ app:
       enabled: ${APP_CACHE_CIRCUIT_BREAKER_ENABLED:true}
       failure-threshold: ${APP_CACHE_CIRCUIT_BREAKER_FAILURE_THRESHOLD:5}
       open-duration: ${APP_CACHE_CIRCUIT_BREAKER_OPEN_DURATION:15s}
+      half-open-success-threshold: ${APP_CACHE_CIRCUIT_BREAKER_HALF_OPEN_SUCCESS_THRESHOLD:3}
   background:
     active-tenant-cache-ttl: ${APP_BACKGROUND_ACTIVE_TENANT_CACHE_TTL:60s}
     notification-policy-cache-ttl: ${APP_BACKGROUND_NOTIFICATION_POLICY_CACHE_TTL:60s}

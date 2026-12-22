@@ -22,7 +22,7 @@ class CourseScheduleResponseRowTest {
         return new CourseScheduleResponseRow(ID, COURSE, DATE, DATE.plusMonths(1), ScheduleStatus.ACTIVE, SessionType.REQUIRED,
                 CREATED, UPDATED, null, Weekday.MONDAY, LocalTime.NOON, LocalTime.of(13, 0),
                 1L, "Branch", "Address", "012345", DATE, null, null, CREATED, UPDATED,
-                assignment, type, PERSON, name, "P001", null, null, image);
+                assignment, type, PERSON, name, null, "P001", null, null, image);
     }
 
     @Test void preservesResponseMetadataAndEmptyStaffWithoutResolvingAnAvatar() {

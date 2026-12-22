@@ -113,7 +113,7 @@ public class ClassSessionService {
             value = "classSessionList",
             key = "'tenant:' + T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId() + ':session:' + @cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).SESSION, T(com.dat.ai_receptionist_web.cache.CacheDomain).RBAC) + ':list:' + T(com.dat.ai_receptionist_web.util.CacheKeys).hash(T(com.dat.ai_receptionist_web.util.CacheKeys).pageable(#pageable), #root.target.viewerScopeKey())",
             condition = "@cacheFeatureFlags.isEnabled('training') and #pageable != null and #pageable.isPaged() and #pageable.pageNumber <= 5",
-            unless = "#result == null"
+            sync = true
     )
     public PageResponse<ClassSessionDTO.SimpleResponse> list(Pageable pageable) {
         AccessContext context = currentAccessContextResolver.current();
@@ -636,7 +636,7 @@ public class ClassSessionService {
             value = "classSessionCalendar",
             key = "'tenant:' + T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId() + ':session:' + @cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).SESSION, T(com.dat.ai_receptionist_web.cache.CacheDomain).RBAC) + ':calendar:' + T(com.dat.ai_receptionist_web.util.CacheKeys).hash(#fromDate, #toDate, #root.target.viewerScopeKey())",
             condition = "@cacheFeatureFlags.isEnabled('training') and #fromDate != null and #toDate != null",
-            unless = "#result == null"
+            sync = true
     )
     public List<ClassSessionDTO.CalendarResponse> getCalendar(LocalDate fromDate,
                                                               LocalDate toDate) {

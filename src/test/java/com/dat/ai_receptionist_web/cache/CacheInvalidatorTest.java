@@ -135,6 +135,23 @@ class CacheInvalidatorTest {
     }
 
     @Test
+    void bumpEpochAfterCommit_accessSensitiveDomainsInsideTransaction_insertDurableOutboxEvents() {
+        UUID tenantId = UUID.randomUUID();
+        TenantContext.setTenantId(tenantId);
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+
+        invalidator.bumpEpochAfterCommit(tenantId, CacheDomain.ENROLLMENT, CacheDomain.SESSION, CacheDomain.STAFF);
+        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+
+        verify(outboxService).enqueueCacheInvalidationInCurrentTx(tenantId, "ENROLLMENT", false);
+        // SESSION caches live 60s; no transactional outbox row, to avoid a second invalidation wave.
+        verify(outboxService, never()).enqueueCacheInvalidationInCurrentTx(tenantId, "SESSION", false);
+        verify(outboxService).enqueueCacheInvalidationInCurrentTx(tenantId, "STAFF", false);
+        verify(outboxService, never()).enqueueCacheInvalidation(any(), any(), anyBoolean());
+    }
+
+    @Test
     void bumpEpochAfterCommit_criticalInsideReadOnlyTransaction_skipsPreCommitOutbox() {
         UUID tenantId = UUID.randomUUID();
         TransactionSynchronizationManager.initSynchronization();

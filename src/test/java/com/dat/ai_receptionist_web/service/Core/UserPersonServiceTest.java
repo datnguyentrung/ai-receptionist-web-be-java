@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Core;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Core.Person;
 import com.dat.ai_receptionist_web.domain.Core.UserPerson;
 import com.dat.ai_receptionist_web.domain.Security.User;
@@ -72,11 +74,14 @@ class UserPersonServiceTest {
 
         UserPersonService service = new UserPersonService(
                 repository, mapper, userRepository, personRepository, mock(NotificationEngine.class));
+        CacheInvalidator cacheInvalidator = mock(CacheInvalidator.class);
         ReflectionTestUtils.setField(service, "authAccessStateCacheService", authCache);
+        ReflectionTestUtils.setField(service, "cacheInvalidator", cacheInvalidator);
 
         service.create(new UserPersonDTO.CreateRequest(userId, personId, RelationshipType.OWNER, true));
 
         verify(authCache).evictUserSessionsAfterCommit(userId);
+        verify(cacheInvalidator).bumpCurrentTenantEpochAfterCommit(CacheDomain.ENROLLMENT, CacheDomain.SESSION);
     }
 
     @Test
@@ -110,12 +115,15 @@ class UserPersonServiceTest {
 
         UserPersonService service = new UserPersonService(
                 repository, mapper, userRepository, personRepository, mock(NotificationEngine.class));
+        CacheInvalidator cacheInvalidator = mock(CacheInvalidator.class);
         ReflectionTestUtils.setField(service, "authAccessStateCacheService", authCache);
+        ReflectionTestUtils.setField(service, "cacheInvalidator", cacheInvalidator);
 
         service.update(linkId, new UserPersonDTO.UpdateRequest(newUserId, personId, RelationshipType.GUARDIAN, true));
 
         verify(authCache).evictUserSessionsAfterCommit(oldUserId);
         verify(authCache).evictUserSessionsAfterCommit(newUserId);
+        verify(cacheInvalidator).bumpCurrentTenantEpochAfterCommit(CacheDomain.ENROLLMENT, CacheDomain.SESSION);
     }
 
     @Test
@@ -137,11 +145,14 @@ class UserPersonServiceTest {
         UserPersonService service = new UserPersonService(
                 repository, mock(UserPersonMapper.class), mock(UserRepository.class),
                 mock(PersonRepository.class), mock(NotificationEngine.class));
+        CacheInvalidator cacheInvalidator = mock(CacheInvalidator.class);
         ReflectionTestUtils.setField(service, "authAccessStateCacheService", authCache);
+        ReflectionTestUtils.setField(service, "cacheInvalidator", cacheInvalidator);
 
         service.delete(linkId);
 
         verify(authCache).evictUserSessionsAfterCommit(userId);
+        verify(cacheInvalidator).bumpCurrentTenantEpochAfterCommit(CacheDomain.ENROLLMENT, CacheDomain.SESSION);
     }
 
     private static UserPersonService service(UserPersonRepository repository) {

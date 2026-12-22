@@ -1,5 +1,7 @@
 package com.dat.ai_receptionist_web.service.Core;
 
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.domain.Core.UserPerson;
 import com.dat.ai_receptionist_web.dto.Core.UserPersonDTO;
 import com.dat.ai_receptionist_web.dto.PageResponse;
@@ -34,6 +36,8 @@ public class UserPersonService {
     private final NotificationEngine notificationEngine;
     @Autowired(required = false)
     private AuthAccessStateCacheService authAccessStateCacheService;
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
 
     /**
      * Tác dụng: Lấy danh sách bản ghi theo điều kiện phân trang.
@@ -72,6 +76,7 @@ public class UserPersonService {
         entity.setActive(request.active());
         UserPerson saved = repository.save(entity);
         evictUserSessionsAfterCommit(saved.getUser() != null ? saved.getUser().getUserId() : null);
+        bumpAccessEpochsAfterCommit();
         if (saved.isActive()) {
             publishLinkageChanged(saved, "LINKED");
         }
@@ -92,6 +97,7 @@ public class UserPersonService {
             evictUserSessionsAfterCommit(oldUserId);
         }
         evictUserSessionsAfterCommit(newUserId);
+        bumpAccessEpochsAfterCommit();
         if (wasActive != saved.isActive()) {
             publishLinkageChanged(saved, saved.isActive() ? "LINKED" : "REVOKED");
         }
@@ -105,6 +111,7 @@ public class UserPersonService {
         UUID userId = entity.getUser() != null ? entity.getUser().getUserId() : null;
         entity.setActive(false);
         evictUserSessionsAfterCommit(userId);
+        bumpAccessEpochsAfterCommit();
         if (wasActive) {
             publishLinkageChanged(entity, "REVOKED");
         }
@@ -113,6 +120,15 @@ public class UserPersonService {
     private void evictUserSessionsAfterCommit(UUID userId) {
         if (authAccessStateCacheService != null && userId != null) {
             authAccessStateCacheService.evictUserSessionsAfterCommit(userId);
+        }
+    }
+
+    private void bumpAccessEpochsAfterCommit() {
+        if (cacheInvalidator != null) {
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(
+                    CacheDomain.ENROLLMENT,
+                    CacheDomain.SESSION
+            );
         }
     }
 

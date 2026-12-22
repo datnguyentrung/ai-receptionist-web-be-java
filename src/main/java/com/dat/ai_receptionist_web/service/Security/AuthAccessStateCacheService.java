@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -235,8 +236,9 @@ public class AuthAccessStateCacheService {
             return;
         }
         UUID capturedTenantId = TenantContext.getTenantIdOrNull();
+        boolean durable = insertDurableAuthRevokeEvent(capturedTenantId, sessionId, userId, revoked);
         TransactionAfterCommitExecutor.afterSuccessfulCommit(
-                () -> evictSessionNow(sessionId, userId, revoked, capturedTenantId));
+                () -> evictSessionNow(sessionId, userId, revoked, capturedTenantId, durable));
     }
 
     public void evictUserSessionsAfterCommit(UUID userId) {
@@ -244,8 +246,9 @@ public class AuthAccessStateCacheService {
             return;
         }
         UUID capturedTenantId = TenantContext.getTenantIdOrNull();
+        boolean durable = insertDurableAuthRevokeEvent(capturedTenantId, null, userId, false);
         TransactionAfterCommitExecutor.afterSuccessfulCommit(
-                () -> evictUserSessionsNow(userId, capturedTenantId));
+                () -> evictUserSessionsNow(userId, capturedTenantId, durable));
     }
 
     void evictSessionNow(UUID sessionId, UUID userId) {
@@ -319,34 +322,50 @@ public class AuthAccessStateCacheService {
     }
 
     void evictSessionNow(UUID sessionId, UUID userId, boolean revoked, UUID tenantId) {
+        evictSessionNow(sessionId, userId, revoked, tenantId, false);
+    }
+
+    private void evictSessionNow(UUID sessionId, UUID userId, boolean revoked, UUID tenantId, boolean alreadyDurable) {
         try {
             evictSessionForRetry(sessionId, userId, revoked);
         } catch (Exception ex) {
             log.warn("Failed to evict auth access state from Redis for session={} user={} revoked={}: {}",
                     sessionId, userId, revoked, ex.getMessage());
-            enqueueAuthRevokeRetry(tenantId, sessionId, userId, revoked);
+            if (!alreadyDurable) {
+                enqueueAuthRevokeRetry(tenantId, sessionId, userId, revoked);
+            }
         }
     }
 
-    private void evictUserSessionsNow(UUID userId, UUID tenantId) {
+    private void evictUserSessionsNow(UUID userId, UUID tenantId, boolean alreadyDurable) {
         try {
             evictUserSessionsForRetry(userId);
         } catch (Exception ex) {
             log.warn("Failed to evict user auth access states from Redis for user={}: {}",
                     userId, ex.getMessage());
-            enqueueAuthRevokeRetry(tenantId, null, userId, false);
+            if (!alreadyDurable) {
+                enqueueAuthRevokeRetry(tenantId, null, userId, false);
+            }
         }
     }
 
-    private void enqueueAuthRevokeRetry(UUID tenantId, UUID sessionId, UUID userId, boolean revoked) {
-        if (tenantId == null) {
-            log.warn("Cannot enqueue AUTH_REVOKE retry without tenantId (sessionId={} userId={} revoked={})",
-                    sessionId, userId, revoked);
-            if (cacheMetrics != null) {
-                cacheMetrics.recordInvalidateFailure("auth_revoke_missing_tenant");
-            }
-            return;
+    private boolean insertDurableAuthRevokeEvent(UUID tenantId, UUID sessionId, UUID userId, boolean revoked) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()
+                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
+            return false;
         }
+        if (projectionOutboxServiceProvider == null) {
+            return false;
+        }
+        ProjectionOutboxService outbox = projectionOutboxServiceProvider.getIfAvailable();
+        if (outbox == null) {
+            return false;
+        }
+        outbox.enqueueAuthRevokeInvalidationInCurrentTx(tenantId, sessionId, userId, revoked);
+        return true;
+    }
+
+    private void enqueueAuthRevokeRetry(UUID tenantId, UUID sessionId, UUID userId, boolean revoked) {
         if (projectionOutboxServiceProvider == null) {
             return;
         }
@@ -355,6 +374,7 @@ public class AuthAccessStateCacheService {
             return;
         }
         // Each retry is its own outbox event (never coalesced), so a revoked=true event can't be overwritten.
+        // ProjectionOutboxService falls back to DEFAULT_TENANT_ID when tenantId is null.
         try {
             outbox.enqueueAuthRevokeInvalidation(tenantId, sessionId, userId, revoked);
         } catch (RuntimeException ex) {

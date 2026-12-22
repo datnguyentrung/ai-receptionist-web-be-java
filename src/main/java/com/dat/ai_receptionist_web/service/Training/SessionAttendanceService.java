@@ -605,7 +605,7 @@ public class SessionAttendanceService {
 
     private void bumpSessionDomain() {
         if (cacheInvalidator != null) {
-            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.SESSION);
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.SESSION, CacheDomain.ATTENDANCE);
         }
     }
 

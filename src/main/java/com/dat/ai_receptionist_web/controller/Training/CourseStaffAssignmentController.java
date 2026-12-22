@@ -60,6 +60,15 @@ public class CourseStaffAssignmentController {
         return service.create(request);
     }
 
+    @PostMapping("/batch")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).COURSE_STAFF_ASSIGNMENT_CREATE.getCode())")
+    public List<CourseStaffAssignmentDTO.Response> createBatch(
+            @Valid @RequestBody CourseStaffAssignmentDTO.BatchCreateRequest request
+    ) {
+        return service.createBatch(request);
+    }
+
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).COURSE_STAFF_ASSIGNMENT_UPDATE.getCode())")
     public CourseStaffAssignmentDTO.Response update(

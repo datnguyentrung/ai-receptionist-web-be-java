@@ -139,7 +139,7 @@ class CacheInvalidationContractTest {
                 Arguments.of("StudentSessionBookingService.cancel", (RunnableInvoker) CacheInvalidationContractTest::runBookingCancel,
                         new CacheDomain[]{CacheDomain.ENROLLMENT, CacheDomain.SESSION}),
                 Arguments.of("SessionAttendanceService.quickCheckIn(staff)", (RunnableInvoker) CacheInvalidationContractTest::runQuickCheckInStaff,
-                        new CacheDomain[]{CacheDomain.SESSION})
+                        new CacheDomain[]{CacheDomain.SESSION, CacheDomain.ATTENDANCE})
         );
     }
 

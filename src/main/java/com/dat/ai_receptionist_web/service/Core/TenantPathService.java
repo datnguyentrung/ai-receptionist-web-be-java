@@ -113,15 +113,7 @@ public class TenantPathService {
 
         Runnable task = () -> {
             try {
-                Cache cache = cacheManager.getCache(TenantPathCacheService.CACHE_NAME);
-                if (cache != null) {
-                    if (oldPath != null && !oldPath.isBlank()) {
-                        cache.evict(oldPath);
-                    }
-                    if (newPath != null && !newPath.isBlank()) {
-                        cache.evict(newPath);
-                    }
-                }
+                // Dead bare-path cache.evict(path) removed: tenantByPath keys are prefixed with global epoch.
                 if (oldPath != null && !oldPath.isBlank()) {
                     tenantPathCacheService.evictNegativeCache(oldPath);
                 }

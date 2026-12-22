@@ -25,7 +25,8 @@ import java.util.UUID;
  *   <li>After the transaction commits, the epoch is bumped in Redis synchronously.</li>
  *   <li>If that bump fails, a cache-invalidation event is inserted into the projection outbox
  *       (dedicated transaction) and the projection worker bumps the epoch later.</li>
- *   <li>Critical security/config domains ({@code RBAC}, {@code PERMISSION}, {@code TENANT_CFG}) insert the
+ *   <li>Critical security/config/access domains ({@code RBAC}, {@code PERMISSION}, {@code TENANT_CFG},
+ *       {@code ENROLLMENT}, {@code STAFF}) insert the
  *       outbox event inside the business transaction itself (transactional outbox, fail-closed), so a JVM
  *       crash between commit and {@code afterCommit} cannot lose the invalidation. The worker's re-bump
  *       is idempotent with the fast path.</li>
@@ -38,7 +39,9 @@ public class CacheInvalidator {
     private static final Set<CacheDomain> CRITICAL_DOMAINS = EnumSet.of(
             CacheDomain.RBAC,
             CacheDomain.PERMISSION,
-            CacheDomain.TENANT_CFG
+            CacheDomain.TENANT_CFG,
+            CacheDomain.ENROLLMENT,
+            CacheDomain.STAFF
     );
     private final CacheManager cacheManager;
     private final TenantCacheEpoch cacheEpoch;

@@ -60,7 +60,7 @@ public class CourseScheduleService {
             value = "courseScheduleList",
             key = "'tenant:' + T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId() + ':schedule:' + @cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).SCHEDULE, T(com.dat.ai_receptionist_web.cache.CacheDomain).SESSION) + ':list:' + T(com.dat.ai_receptionist_web.util.CacheKeys).pageable(#pageable)",
             condition = "@cacheFeatureFlags.isEnabled('training') and #pageable != null",
-            unless = "#result == null"
+            sync = true
     )
     public PageResponse<CourseScheduleDTO.SimpleResponse> list(Pageable pageable) {
         var schedules = repository.findAllDetailed(pageable);
@@ -185,7 +185,7 @@ public class CourseScheduleService {
     @Cacheable(
             cacheManager = "redisCacheManager",
             value = "courseScheduleList",
-            key = "T(com.dat.ai_receptionist_web.util.CacheKeys).epochKey(T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId(), T(com.dat.ai_receptionist_web.cache.CacheDomain).SCHEDULE, @cacheEpoch.currentEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).SCHEDULE), 'byCourses', #root.target.hashIds(#courseIds))",
+            key = "'tenant:' + T(com.dat.ai_receptionist_web.context.TenantContext).requireTenantId() + ':schedule:' + @cacheEpoch.compositeEpoch(T(com.dat.ai_receptionist_web.cache.CacheDomain).SCHEDULE, T(com.dat.ai_receptionist_web.cache.CacheDomain).SESSION) + ':byCourses:' + #root.target.hashIds(#courseIds)",
             condition = "@cacheFeatureFlags.isEnabled('training') and #courseIds != null and !#courseIds.isEmpty()",
             unless = "#result == null"
     )

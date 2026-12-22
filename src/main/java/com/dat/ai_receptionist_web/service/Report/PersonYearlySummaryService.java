@@ -48,7 +48,7 @@ public class PersonYearlySummaryService {
         String baseKey = "tenant:%s:%s:personYearlySummary:%s".formatted(tenantId, CacheDomain.SESSION.key(), argsHash);
         java.util.function.Supplier<String> epochSupplier = cacheEpoch == null
                 ? () -> TenantCacheEpoch.UNAVAILABLE_TOKEN
-                : () -> cacheEpoch.compositeEpoch(tenantId, CacheDomain.SESSION, CacheDomain.ENROLLMENT);
+                : () -> cacheEpoch.compositeEpoch(tenantId, CacheDomain.SESSION, CacheDomain.ENROLLMENT, CacheDomain.ATTENDANCE);
 
         return cachedLoader.load(
                 CACHE_FLAGS,

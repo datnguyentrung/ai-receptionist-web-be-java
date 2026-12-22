@@ -1,7 +1,11 @@
 package com.dat.ai_receptionist_web.service.Core;
 
+import com.dat.ai_receptionist_web.cache.CacheMetrics;
+import com.dat.ai_receptionist_web.cache.RedisCircuitBreaker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -21,11 +25,21 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Slf4j
 public class PersonAvatarUrlCacheService {
+    static final String CACHE_NAME = "personAvatarUrl";
     private static final String AVATAR_URL_KEY_PREFIX = "person:avatar-url:";
 
     private final StringRedisTemplate redisTemplate;
     private final SupabaseStorageService supabaseStorageService;
     private final com.dat.ai_receptionist_web.config.Supabase.SupabaseProperties supabaseProperties;
+
+    @Autowired(required = false)
+    private RedisCircuitBreaker circuitBreaker;
+    @Autowired(required = false)
+    private CacheMetrics cacheMetrics;
+    @Value("${app.cache.env:default}")
+    private String cacheEnv = "default";
+    @Value("${app.cache.schema-version:1}")
+    private int schemaVersion = 1;
 
     public void putFromFaceImagePath(UUID personId, String faceImagePath) {
         if (personId == null) {
@@ -60,7 +74,7 @@ public class PersonAvatarUrlCacheService {
     }
 
     public void put(UUID personId, String avatarUrl) {
-        if (personId == null) {
+        if (personId == null || !allowRedis()) {
             return;
         }
         try {
@@ -69,22 +83,33 @@ public class PersonAvatarUrlCacheService {
             } else {
                 redisTemplate.delete(cacheKey(personId));
             }
+            recordRedisSuccess();
         } catch (RedisConnectionFailureException exception) {
+            recordRedisFailure();
+            recordError("put");
             log.warn("PERSON_AVATAR_CACHE_PUT_UNAVAILABLE personId={}", personId, exception);
         } catch (DataAccessException exception) {
+            recordRedisFailure();
+            recordError("put");
             log.warn("PERSON_AVATAR_CACHE_PUT_FAILED personId={}", personId, exception);
         }
     }
 
     public void remove(UUID personId) {
-        if (personId == null) {
+        if (personId == null || !allowRedis()) {
             return;
         }
         try {
             redisTemplate.delete(cacheKey(personId));
+            recordRedisSuccess();
+            recordInvalidateSuccess();
         } catch (RedisConnectionFailureException exception) {
+            recordRedisFailure();
+            recordInvalidateFailure();
             log.warn("PERSON_AVATAR_CACHE_REMOVE_UNAVAILABLE personId={}", personId, exception);
         } catch (DataAccessException exception) {
+            recordRedisFailure();
+            recordInvalidateFailure();
             log.warn("PERSON_AVATAR_CACHE_REMOVE_FAILED personId={}", personId, exception);
         }
     }
@@ -99,12 +124,17 @@ public class PersonAvatarUrlCacheService {
         if (uniquePersonIds.isEmpty()) {
             return Map.of();
         }
+        if (!allowRedis()) {
+            recordMiss();
+            return Map.of();
+        }
 
         List<String> keys = uniquePersonIds.stream()
                 .map(this::cacheKey)
                 .toList();
         try {
             List<String> values = redisTemplate.opsForValue().multiGet(keys);
+            recordRedisSuccess();
             Map<UUID, String> avatarUrls = HashMap.newHashMap(uniquePersonIds.size());
             int index = 0;
             for (UUID personId : uniquePersonIds) {
@@ -114,18 +144,27 @@ public class PersonAvatarUrlCacheService {
                 }
                 index++;
             }
+            if (avatarUrls.isEmpty()) {
+                recordMiss();
+            } else {
+                recordHit();
+            }
             return avatarUrls;
         } catch (RedisConnectionFailureException exception) {
+            recordRedisFailure();
+            recordError("getMany");
             log.warn("PERSON_AVATAR_CACHE_READ_UNAVAILABLE count={}", uniquePersonIds.size(), exception);
             return Map.of();
         } catch (DataAccessException exception) {
+            recordRedisFailure();
+            recordError("getMany");
             log.warn("PERSON_AVATAR_CACHE_READ_FAILED count={}", uniquePersonIds.size(), exception);
             return Map.of();
         }
     }
 
     private void putFromFaceImagePathsInternal(Map<UUID, String> faceImagePaths) {
-        if (faceImagePaths.isEmpty()) {
+        if (faceImagePaths.isEmpty() || !allowRedis()) {
             return;
         }
         try {
@@ -141,15 +180,67 @@ public class PersonAvatarUrlCacheService {
                     redisTemplate.delete(cacheKey(personId));
                 }
             }
+            recordRedisSuccess();
         } catch (RedisConnectionFailureException exception) {
+            recordRedisFailure();
+            recordError("putBatch");
             log.warn("PERSON_AVATAR_CACHE_BATCH_PUT_UNAVAILABLE count={}", faceImagePaths.size(), exception);
         } catch (DataAccessException exception) {
+            recordRedisFailure();
+            recordError("putBatch");
             log.warn("PERSON_AVATAR_CACHE_BATCH_PUT_FAILED count={}", faceImagePaths.size(), exception);
         }
     }
 
-    private String cacheKey(UUID personId) {
-        return AVATAR_URL_KEY_PREFIX + personId;
+    String cacheKey(UUID personId) {
+        String env = (cacheEnv == null || cacheEnv.isBlank()) ? "default" : cacheEnv;
+        return env + ":v" + schemaVersion + ":" + AVATAR_URL_KEY_PREFIX + personId;
+    }
+
+    private boolean allowRedis() {
+        return circuitBreaker == null || circuitBreaker.allowRequest();
+    }
+
+    private void recordRedisSuccess() {
+        if (circuitBreaker != null) {
+            circuitBreaker.recordSuccess();
+        }
+    }
+
+    private void recordRedisFailure() {
+        if (circuitBreaker != null) {
+            circuitBreaker.recordFailure();
+        }
+    }
+
+    private void recordHit() {
+        if (cacheMetrics != null) {
+            cacheMetrics.recordHit(CACHE_NAME);
+        }
+    }
+
+    private void recordMiss() {
+        if (cacheMetrics != null) {
+            cacheMetrics.recordMiss(CACHE_NAME);
+        }
+    }
+
+    private void recordError(String operation) {
+        if (cacheMetrics != null) {
+            cacheMetrics.recordError(CACHE_NAME, operation);
+        }
+    }
+
+    private void recordInvalidateSuccess() {
+        if (cacheMetrics != null) {
+            cacheMetrics.recordInvalidateSuccess(CACHE_NAME);
+        }
+    }
+
+    private void recordInvalidateFailure() {
+        if (cacheMetrics != null) {
+            cacheMetrics.recordInvalidateFailure(CACHE_NAME);
+        }
     }
 
     private Duration cacheTtl() {

@@ -34,11 +34,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -169,6 +172,44 @@ public class CourseStaffAssignmentService {
     }
 
     @Transactional
+    public List<CourseStaffAssignmentDTO.Response> createBatch(CourseStaffAssignmentDTO.BatchCreateRequest request) {
+        AccessContext context = currentAccessContextResolver.current();
+        var staffPerson = personRepository.findById(request.staffPersonId())
+                .orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND));
+        personCodePolicy.requireSystemEmployee(staffPerson);
+
+        Set<UUID> uniqueScheduleIds = new LinkedHashSet<>(request.courseScheduleIds());
+        List<CourseStaffAssignment> toSave = new ArrayList<>(uniqueScheduleIds.size());
+
+        for (UUID courseScheduleId : uniqueScheduleIds) {
+            var courseSchedule = courseScheduleRepository.findDetailedById(courseScheduleId)
+                    .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND));
+            accessPolicy.requireCanManagePeriod(
+                    context, courseSchedule.getCourse().getCourseId(), request.startDate(), request.endDate());
+            validateAssignment(courseScheduleId, request.assignmentType(), request.startDate(),
+                    request.endDate(), request.assignmentStatus(), null,
+                    courseSchedule.getStartDate(), courseSchedule.getEndDate());
+
+            CourseStaffAssignment entity = new CourseStaffAssignment();
+            entity.setStaffPerson(staffPerson);
+            entity.setCourseSchedule(courseSchedule);
+            entity.setAssignmentType(request.assignmentType());
+            entity.setStartDate(request.startDate());
+            entity.setEndDate(request.endDate());
+            entity.setAssignmentStatus(request.assignmentStatus());
+            entity.setNote(request.note());
+            toSave.add(entity);
+        }
+
+        List<CourseStaffAssignment> saved = repository.saveAll(toSave);
+        for (CourseStaffAssignment assignment : saved) {
+            publishStaffAssignmentEvent(NotificationEventCode.STAFF_ASSIGNMENT_CREATED, null, assignment);
+        }
+        bumpStaffCrossDomains();
+        return saved.stream().map(mapper::toResponse).toList();
+    }
+
+    @Transactional
     public CourseStaffAssignmentDTO.Response update(UUID id, CourseStaffAssignmentDTO.UpdateRequest request) {
         AccessContext context = currentAccessContextResolver.current();
         var entity = findAccessible(id, context, accessPolicy.resolveWriteScope(context));
@@ -245,7 +286,8 @@ public class CourseStaffAssignmentService {
         cacheInvalidator.bumpCurrentTenantEpochAfterCommit(
                 CacheDomain.STAFF,
                 CacheDomain.SCHEDULE,
-                CacheDomain.SESSION
+                CacheDomain.SESSION,
+                CacheDomain.ENROLLMENT
         );
     }
 

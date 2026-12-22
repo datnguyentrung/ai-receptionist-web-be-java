@@ -11,6 +11,7 @@ import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.code.SecurityErrorCode;
 import com.dat.ai_receptionist_web.mapper.Security.RoleMapper;
 import com.dat.ai_receptionist_web.repository.Security.RoleRepository;
+import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.Cacheable;
@@ -30,6 +31,10 @@ public class RoleService {
     private final PlatformOwnerService platformOwnerService;
     @Autowired(required = false)
     private CacheInvalidator cacheInvalidator;
+    @Autowired(required = false)
+    private UserRepository userRepository;
+    @Autowired(required = false)
+    private AuthAccessStateCacheService authAccessStateCacheService;
 
     @Transactional(readOnly = true)
     @Cacheable(
@@ -111,8 +116,30 @@ public class RoleService {
     public void delete(String id) {
         rejectProtectedRoleMutation(id);
         UUID tenantId = TenantContext.requireTenantId();
-        roleRepository.delete(getRole(tenantId, id));
+        Role role = getRole(tenantId, id);
+        List<UUID> affectedUserIds = userRepository != null
+                ? userRepository.findUserIdsByRoleCode(tenantId, role.getCode())
+                : List.of();
+        roleRepository.delete(role);
         bumpRbacEpoch(tenantId);
+        revokeRoleUsers(affectedUserIds);
+    }
+
+    private void revokeRoleUsers(List<UUID> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return;
+        }
+        for (UUID userId : userIds) {
+            if (userId == null) {
+                continue;
+            }
+            if (userRepository != null) {
+                userRepository.incrementAuthorizationVersion(userId);
+            }
+            if (authAccessStateCacheService != null) {
+                authAccessStateCacheService.evictUserSessionsAfterCommit(userId);
+            }
+        }
     }
 
     private void bumpRbacEpoch(UUID tenantId) {

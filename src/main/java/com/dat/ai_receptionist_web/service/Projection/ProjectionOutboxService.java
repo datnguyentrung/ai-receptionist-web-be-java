@@ -194,11 +194,24 @@ public class ProjectionOutboxService {
     }
 
     /**
+     * Inserts a retryable auth session/user revocation invalidation in the caller's active DB transaction
+     * (transactional outbox) so a JVM crash between commit and {@code afterCommit} cannot lose the revocation.
+     */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public void enqueueAuthRevokeInvalidationInCurrentTx(UUID tenantId, UUID sessionId, UUID userId, boolean revoked) {
+        insertAuthRevokeInvalidationEvent(tenantId, sessionId, userId, revoked);
+    }
+
+    /**
      * Enqueues a retryable auth session/user invalidation in a dedicated transaction
      * so Redis eviction failures are retried by the projection worker with bounded retries.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void enqueueAuthRevokeInvalidation(UUID tenantId, UUID sessionId, UUID userId, boolean revoked) {
+        insertAuthRevokeInvalidationEvent(tenantId, sessionId, userId, revoked);
+    }
+
+    private void insertAuthRevokeInvalidationEvent(UUID tenantId, UUID sessionId, UUID userId, boolean revoked) {
         UUID effectiveTenantId = tenantId != null
                 ? tenantId
                 : com.dat.ai_receptionist_web.context.TenantContext.getTenantIdOrNull();

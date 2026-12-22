@@ -86,6 +86,121 @@ class CourseStaffAssignmentServiceTest {
     }
 
     @Test
+    void createBatchRejectsWhenAnyScheduleConflictsAndSavesNothing() {
+        CourseStaffAssignmentRepository repository = mock(CourseStaffAssignmentRepository.class);
+        CourseScheduleRepository scheduleRepository = mock(CourseScheduleRepository.class);
+        PersonRepository personRepository = mock(PersonRepository.class);
+        CurrentAccessContextResolver contextResolver = mock(CurrentAccessContextResolver.class);
+        CourseStaffAssignmentAccessPolicy accessPolicy = mock(CourseStaffAssignmentAccessPolicy.class);
+        UUID firstScheduleId = UUID.randomUUID();
+        UUID secondScheduleId = UUID.randomUUID();
+        UUID courseId = UUID.randomUUID();
+        UUID personId = UUID.randomUUID();
+        LocalDate start = LocalDate.of(2026, 10, 16);
+        LocalDate end = LocalDate.of(2026, 11, 16);
+        CourseSchedule firstSchedule = CourseSchedule.builder()
+                .courseScheduleId(firstScheduleId)
+                .course(Course.builder().courseId(courseId).build())
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 12, 31))
+                .build();
+        CourseSchedule secondSchedule = CourseSchedule.builder()
+                .courseScheduleId(secondScheduleId)
+                .course(Course.builder().courseId(courseId).build())
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 12, 31))
+                .build();
+        Person staff = Person.builder().personId(personId).fullName("Coach").build();
+        AccessContext context = new AccessContext(UUID.randomUUID(), null, UUID.randomUUID(), null, Set.of(), Set.of());
+        CourseStaffAssignmentService service = new CourseStaffAssignmentService(
+                repository,
+                mock(CourseStaffAssignmentMapper.class),
+                personRepository,
+                scheduleRepository,
+                mock(PersonCodePolicy.class),
+                contextResolver,
+                accessPolicy,
+                mock(CourseScheduleLearningProgressService.class)
+        );
+        when(contextResolver.current()).thenReturn(context);
+        when(personRepository.findById(personId)).thenReturn(Optional.of(staff));
+        when(scheduleRepository.findDetailedById(firstScheduleId)).thenReturn(Optional.of(firstSchedule));
+        when(scheduleRepository.findDetailedById(secondScheduleId)).thenReturn(Optional.of(secondSchedule));
+        when(repository.existsOverlappingPrimaryAssignment(firstScheduleId, start, end, null)).thenReturn(false);
+        when(repository.existsOverlappingPrimaryAssignment(secondScheduleId, start, end, null)).thenReturn(true);
+
+        var request = new CourseStaffAssignmentDTO.BatchCreateRequest(
+                personId, List.of(firstScheduleId, secondScheduleId), AssignmentType.PRIMARY_COACH, start, end,
+                CourseStaffAssignmentStatus.ACTIVE, null);
+
+        assertThatThrownBy(() -> service.createBatch(request))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getErrorCode()).isEqualTo(TrainingErrorCode.PRIMARY_COACH_ASSIGNMENT_CONFLICT));
+        verify(repository, never()).saveAll(anyList());
+    }
+
+    @Test
+    void createBatchDeduplicatesScheduleIdsAndSavesAll() {
+        CourseStaffAssignmentRepository repository = mock(CourseStaffAssignmentRepository.class);
+        CourseScheduleRepository scheduleRepository = mock(CourseScheduleRepository.class);
+        PersonRepository personRepository = mock(PersonRepository.class);
+        CourseStaffAssignmentMapper mapper = mock(CourseStaffAssignmentMapper.class);
+        CurrentAccessContextResolver contextResolver = mock(CurrentAccessContextResolver.class);
+        CourseStaffAssignmentAccessPolicy accessPolicy = mock(CourseStaffAssignmentAccessPolicy.class);
+        UUID firstScheduleId = UUID.randomUUID();
+        UUID secondScheduleId = UUID.randomUUID();
+        UUID courseId = UUID.randomUUID();
+        UUID personId = UUID.randomUUID();
+        LocalDate start = LocalDate.of(2026, 10, 16);
+        LocalDate end = LocalDate.of(2026, 11, 16);
+        CourseSchedule firstSchedule = CourseSchedule.builder()
+                .courseScheduleId(firstScheduleId)
+                .course(Course.builder().courseId(courseId).build())
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 12, 31))
+                .build();
+        CourseSchedule secondSchedule = CourseSchedule.builder()
+                .courseScheduleId(secondScheduleId)
+                .course(Course.builder().courseId(courseId).build())
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 12, 31))
+                .build();
+        Person staff = Person.builder().personId(personId).fullName("Coach").build();
+        AccessContext context = new AccessContext(UUID.randomUUID(), null, UUID.randomUUID(), null, Set.of(), Set.of());
+        CourseStaffAssignmentService service = new CourseStaffAssignmentService(
+                repository,
+                mapper,
+                personRepository,
+                scheduleRepository,
+                mock(PersonCodePolicy.class),
+                contextResolver,
+                accessPolicy,
+                mock(CourseScheduleLearningProgressService.class)
+        );
+        when(contextResolver.current()).thenReturn(context);
+        when(personRepository.findById(personId)).thenReturn(Optional.of(staff));
+        when(scheduleRepository.findDetailedById(firstScheduleId)).thenReturn(Optional.of(firstSchedule));
+        when(scheduleRepository.findDetailedById(secondScheduleId)).thenReturn(Optional.of(secondSchedule));
+        when(repository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(mapper.toResponse(any())).thenReturn(mock(CourseStaffAssignmentDTO.Response.class));
+
+        var request = new CourseStaffAssignmentDTO.BatchCreateRequest(
+                personId, List.of(firstScheduleId, secondScheduleId, firstScheduleId),
+                AssignmentType.ASSISTANT_COACH, start, end,
+                CourseStaffAssignmentStatus.ACTIVE, "batch");
+
+        var result = service.createBatch(request);
+
+        assertThat(result).hasSize(2);
+        verify(repository).saveAll(argThat(list -> {
+            var items = (List<CourseStaffAssignment>) list;
+            return items.size() == 2
+                    && items.get(0).getCourseSchedule().getCourseScheduleId().equals(firstScheduleId)
+                    && items.get(1).getCourseSchedule().getCourseScheduleId().equals(secondScheduleId);
+        }));
+    }
+
+    @Test
     void groupsEffectiveStaffByScheduleAndOrdersRolesWithPrimaryCoachFirst() {
         CourseStaffAssignmentRepository repository = mock(CourseStaffAssignmentRepository.class);
         CourseStaffAssignmentMapper mapper = mock(CourseStaffAssignmentMapper.class);

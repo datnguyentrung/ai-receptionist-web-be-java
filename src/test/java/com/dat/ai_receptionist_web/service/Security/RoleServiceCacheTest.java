@@ -9,6 +9,7 @@ import com.dat.ai_receptionist_web.dto.Security.RoleDTO;
 import com.dat.ai_receptionist_web.enums.Security.PermissionAction;
 import com.dat.ai_receptionist_web.mapper.Security.RoleMapper;
 import com.dat.ai_receptionist_web.repository.Security.RoleRepository;
+import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
@@ -134,6 +135,39 @@ class RoleServiceCacheTest {
 
             verify(repository, times(2)).findAllByTenantId(any(), eq(pageable));
         }
+    }
+
+    @Test
+    void deleteRevokesUsersWithRoleAndIncrementsAuthorizationVersion() {
+        RoleRepository repository = mock(RoleRepository.class);
+        RoleMapper mapper = mock(RoleMapper.class);
+        RolePermissionService rolePermissionService = mock(RolePermissionService.class);
+        PlatformOwnerService platformOwnerService = mock(PlatformOwnerService.class);
+        CacheInvalidator cacheInvalidator = mock(CacheInvalidator.class);
+        UserRepository userRepository = mock(UserRepository.class);
+        AuthAccessStateCacheService authCache = mock(AuthAccessStateCacheService.class);
+
+        UUID tenantId = com.dat.ai_receptionist_web.context.TenantContext.requireTenantId();
+        UUID user1 = UUID.randomUUID();
+        UUID user2 = UUID.randomUUID();
+        Role role = role("MANAGER");
+        when(repository.findByTenantIdAndCode(tenantId, "MANAGER")).thenReturn(java.util.Optional.of(role));
+        when(userRepository.findUserIdsByRoleCode(tenantId, "MANAGER")).thenReturn(List.of(user1, user2));
+
+        RoleService service = new RoleService(repository, mapper, rolePermissionService, platformOwnerService);
+        ReflectionTestUtils.setField(service, "cacheInvalidator", cacheInvalidator);
+        ReflectionTestUtils.setField(service, "userRepository", userRepository);
+        ReflectionTestUtils.setField(service, "authAccessStateCacheService", authCache);
+
+        service.delete("MANAGER");
+
+        verify(userRepository).findUserIdsByRoleCode(tenantId, "MANAGER");
+        verify(repository).delete(role);
+        verify(cacheInvalidator).bumpEpochAfterCommit(tenantId, CacheDomain.RBAC);
+        verify(userRepository).incrementAuthorizationVersion(user1);
+        verify(userRepository).incrementAuthorizationVersion(user2);
+        verify(authCache).evictUserSessionsAfterCommit(user1);
+        verify(authCache).evictUserSessionsAfterCommit(user2);
     }
 
     @Configuration(proxyBeanMethods = false)

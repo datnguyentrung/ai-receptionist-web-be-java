@@ -7,35 +7,29 @@ import com.dat.ai_receptionist_web.error.code.CoreErrorCode;
 import org.springframework.stereotype.Component;
 
 import java.util.Locale;
-import java.util.Set;
 
 /**
- * Validates the VQ_ code namespace and derives person kind from business position.
+ * Validates the VQ_ code namespace and derives person kind.
+ * Any non-STUDENT position (or unassigned position) is treated as SYSTEM_EMPLOYEE;
+ * authorization is enforced strictly via permissions.
  */
 @Component
 public class PersonCodePolicy {
     private static final String STUDENT_POSITION_CODE = "STUDENT";
-    private static final Set<String> STAFF_POSITION_CODES = Set.of(
-            "COACH_JUNIOR", "COACH_MIDDLE", "COACH_SENIOR",
-            "ASSISTANT_1", "ASSISTANT_2", "ASSISTANT_3", "MANAGER_1"
-    );
 
     public PersonKind classify(Person person) {
         if (person == null) {
             throw violation();
         }
-        validateFormat(person.getPersonCode());
-        if (person.getPosition() == null || person.getPosition().getCode() == null) {
-            throw violation();
+        if (person.getPosition() == null
+                || person.getPosition().getCode() == null
+                || person.getPosition().getCode().isBlank()) {
+            throw new ApiException(CoreErrorCode.PERSON_POSITION_REQUIRED);
         }
-        String positionCode = person.getPosition().getCode().trim().toUpperCase(Locale.ROOT);
-        if (STUDENT_POSITION_CODE.equals(positionCode)) {
+        if (STUDENT_POSITION_CODE.equalsIgnoreCase(person.getPosition().getCode().trim())) {
             return PersonKind.STUDENT;
         }
-        if (person.getPosition().isActive() && STAFF_POSITION_CODES.contains(positionCode)) {
-            return PersonKind.SYSTEM_EMPLOYEE;
-        }
-        throw violation();
+        return PersonKind.SYSTEM_EMPLOYEE;
     }
 
     public void validateFormat(String personCode) {

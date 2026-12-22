@@ -219,9 +219,9 @@ public class LeaveRequestReconciliationService {
                     ? request.getTenantId()
                     : com.dat.ai_receptionist_web.context.TenantContext.getTenantIdOrNull();
             if (tenantId != null) {
-                cacheInvalidator.bumpEpochAfterCommit(tenantId, CacheDomain.ENROLLMENT, CacheDomain.SESSION);
+                cacheInvalidator.bumpEpochAfterCommit(tenantId, CacheDomain.ENROLLMENT, CacheDomain.SESSION, CacheDomain.ATTENDANCE);
             } else {
-                cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.ENROLLMENT, CacheDomain.SESSION);
+                cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.ENROLLMENT, CacheDomain.SESSION, CacheDomain.ATTENDANCE);
             }
         }
         log.info(

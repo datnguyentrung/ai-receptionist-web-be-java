@@ -98,7 +98,8 @@ class LeaveRequestReconciliationServiceTest {
         verify(cacheInvalidator).bumpEpochAfterCommit(
                 tenantId,
                 com.dat.ai_receptionist_web.cache.CacheDomain.ENROLLMENT,
-                com.dat.ai_receptionist_web.cache.CacheDomain.SESSION
+                com.dat.ai_receptionist_web.cache.CacheDomain.SESSION,
+                com.dat.ai_receptionist_web.cache.CacheDomain.ATTENDANCE
         );
     }
 }

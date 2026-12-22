@@ -15,6 +15,8 @@ public enum CacheDomain {
     SCHEDULE,
     ENROLLMENT,
     SESSION,
+    /** Attendance records and timesheets (check-in, manual attendance); used by attendance-derived statistics. */
+    ATTENDANCE,
     STAFF,
     LEAD,
     MARKETING,

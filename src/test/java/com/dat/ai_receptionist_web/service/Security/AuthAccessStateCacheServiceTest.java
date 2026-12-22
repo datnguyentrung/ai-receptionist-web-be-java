@@ -215,10 +215,16 @@ class AuthAccessStateCacheServiceTest {
     }
 
     @Test
-    void evictRevokedSessionFailureWithoutTenantIdLogsFailureMetric() {
+    @SuppressWarnings("unchecked")
+    void evictRevokedSessionFailureWithoutTenantIdStillEnqueuesOutboxRetry() {
         UUID sessionId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
         TenantContext.clear();
+
+        ProjectionOutboxService outbox = mock(ProjectionOutboxService.class);
+        ObjectProvider<ProjectionOutboxService> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(outbox);
+        ReflectionTestUtils.setField(cacheService, "projectionOutboxServiceProvider", provider);
 
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
         doThrow(new RuntimeException("Redis down"))
@@ -226,7 +232,63 @@ class AuthAccessStateCacheServiceTest {
 
         cacheService.evictSessionNow(sessionId, userId, true);
 
-        verify(cacheMetrics).recordInvalidateFailure("auth_revoke_missing_tenant");
+        verify(cacheMetrics).recordInvalidateFailure(AuthAccessStateCacheService.CACHE_NAME);
+        verify(outbox).enqueueAuthRevokeInvalidation(null, sessionId, userId, true);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void evictUserSessionsAfterCommitInsideTransactionInsertsDurableOutboxAndSkipsDuplicateRetry() {
+        UUID userId = UUID.randomUUID();
+        TenantContext.clear();
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+
+        ProjectionOutboxService outbox = mock(ProjectionOutboxService.class);
+        ObjectProvider<ProjectionOutboxService> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(outbox);
+        ReflectionTestUtils.setField(cacheService, "projectionOutboxServiceProvider", provider);
+
+        when(redisTemplate.opsForSet()).thenReturn(setOps);
+        doThrow(new RuntimeException("Redis down"))
+                .when(setOps).members("default:v1:auth:user-sessions:" + userId);
+
+        cacheService.evictUserSessionsAfterCommit(userId);
+        verify(outbox).enqueueAuthRevokeInvalidationInCurrentTx(null, null, userId, false);
+
+        for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
+            sync.afterCommit();
+        }
+
+        verify(outbox, never()).enqueueAuthRevokeInvalidation(any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void evictSessionAfterCommitInsideTransactionInsertsDurableOutboxAndSkipsDuplicateRetry() {
+        UUID sessionId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        TenantContext.clear();
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+
+        ProjectionOutboxService outbox = mock(ProjectionOutboxService.class);
+        ObjectProvider<ProjectionOutboxService> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(outbox);
+        ReflectionTestUtils.setField(cacheService, "projectionOutboxServiceProvider", provider);
+
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        doThrow(new RuntimeException("Redis down"))
+                .when(valueOps).set(eq("default:v1:auth:revoked:" + sessionId), eq("1"), any(Duration.class));
+
+        cacheService.evictSessionAfterCommit(sessionId, userId, true);
+        verify(outbox).enqueueAuthRevokeInvalidationInCurrentTx(null, sessionId, userId, true);
+
+        for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
+            sync.afterCommit();
+        }
+
+        verify(outbox, never()).enqueueAuthRevokeInvalidation(any(), any(), any(), anyBoolean());
     }
 
     @Test

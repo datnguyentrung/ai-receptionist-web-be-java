@@ -209,8 +209,10 @@ public class FaceCheckInService {
             if (attendance.getPerson() != null && attendance.getPerson().getPersonId() != null) {
                 notificationEngine.publish(FaceCheckInSucceededCommand.forStudent(attendance));
             }
+            // Bump only ATTENDANCE (not SESSION): session list/calendar caches do not contain attendance rows,
+            // but attendance-derived statistics (yearly summary) must refresh.
             if (cacheInvalidator != null) {
-                cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.SESSION);
+                cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.ATTENDANCE);
             }
             return attendanceResponse(
                     summary,
@@ -247,7 +249,7 @@ public class FaceCheckInService {
                 timesheet
         );
         if (status == FaceCheckInResponse.Status.SUCCESS && cacheInvalidator != null) {
-            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.SESSION);
+            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.ATTENDANCE);
         }
         // Xác định loại hành động trả về dựa vào giờ chấm công ra của bản ghi hiện tại.
         FaceCheckInResponse.Action action = timesheet.getCheckOutTime() == null

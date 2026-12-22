@@ -17,6 +17,9 @@ public interface TenantMembershipRepository extends JpaRepository<TenantMembersh
 
     boolean existsByTenantIdAndUser_UserIdAndStatus(UUID tenantId, UUID userId, TenantMembershipStatus status);
 
+    @Query("select distinct tm.tenantId from TenantMembership tm where tm.user.userId = :userId")
+    List<UUID> findTenantIdsByUserId(@Param("userId") UUID userId);
+
     @Query("""
             select distinct tm.user.userId
             from TenantMembership tm

@@ -134,6 +134,7 @@ public class SystemUserSynchronizer implements ApplicationRunner {
                 .collect(Collectors.toMap(person -> person.getPersonCode().toUpperCase(Locale.ROOT), Function.identity()));
 
         int usersCreated = 0;
+        int membershipsChanged = 0;
         for (BootstrapDefinition definition : definitions) {
             User user = usersByPhone.get(definition.phoneNumber());
             if (user == null) {
@@ -157,6 +158,7 @@ public class SystemUserSynchronizer implements ApplicationRunner {
                                         .status(TenantMembershipStatus.ACTIVE)
                                         .build())
                         );
+                membershipsChanged++;
             }
         }
 
@@ -177,12 +179,30 @@ public class SystemUserSynchronizer implements ApplicationRunner {
                 }
             }
         }
-        if (cacheInvalidator != null && (personsCreated > 0 || personsUpdated > 0)) {
-            cacheInvalidator.bumpEpochAfterCommit(TenantContext.DEFAULT_TENANT_ID, CacheDomain.PERSON);
-        }
-
         ContextSyncResult contextResult = syncUserPersons(definitions, usersByPhone, personsByCode);
         int roleAssignments = syncUserRoles(definitions, usersByPhone);
+
+        if (cacheInvalidator != null) {
+            EnumSet<CacheDomain> domainsToBump = EnumSet.noneOf(CacheDomain.class);
+            if (personsCreated > 0 || personsUpdated > 0
+                    || contextResult.created() > 0 || contextResult.activated() > 0) {
+                domainsToBump.add(CacheDomain.PERSON);
+                domainsToBump.add(CacheDomain.STAFF);
+            }
+            if (roleAssignments > 0) {
+                domainsToBump.add(CacheDomain.RBAC);
+            }
+            if (membershipsChanged > 0) {
+                domainsToBump.add(CacheDomain.LEAD);
+            }
+            if (!domainsToBump.isEmpty()) {
+                UUID syncedTenantId = Objects.requireNonNullElse(
+                        TenantContext.getTenantIdOrNull(),
+                        TenantContext.DEFAULT_TENANT_ID
+                );
+                cacheInvalidator.bumpEpochAfterCommit(syncedTenantId, domainsToBump.toArray(CacheDomain[]::new));
+            }
+        }
 
         return new SyncResult(
                 usersCreated,

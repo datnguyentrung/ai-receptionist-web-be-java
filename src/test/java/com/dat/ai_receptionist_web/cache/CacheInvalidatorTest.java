@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 class CacheInvalidatorTest {
@@ -39,8 +40,7 @@ class CacheInvalidatorTest {
                 cacheManager,
                 cacheEpoch,
                 new CacheMetrics(meterRegistry),
-                provider,
-                Runnable::run
+                provider
         );
     }
 
@@ -51,6 +51,7 @@ class CacheInvalidatorTest {
             TransactionSynchronizationManager.clearSynchronization();
         }
         TransactionSynchronizationManager.setActualTransactionActive(false);
+        TransactionSynchronizationManager.setCurrentTransactionReadOnly(false);
     }
 
     @Test
@@ -66,7 +67,7 @@ class CacheInvalidatorTest {
     }
 
     @Test
-    void bumpEpochAfterCommit_insideTransaction_deduplicatesAndCapturesTenant() {
+    void bumpEpochAfterCommit_criticalInsideTransaction_insertsOutboxEventInTxAndDeduplicates() {
         UUID tenantId = UUID.randomUUID();
         TenantContext.setTenantId(tenantId);
         TransactionSynchronizationManager.initSynchronization();
@@ -84,9 +85,39 @@ class CacheInvalidatorTest {
         syncs.forEach(TransactionSynchronization::afterCommit);
 
         verify(cacheEpoch, times(1)).bump(tenantId, CacheDomain.RBAC);
-        verify(outboxService).enqueueCacheInvalidationInCurrentTx(tenantId, "RBAC", false, 10);
-        verify(outboxService).completeCacheInvalidation(tenantId, "RBAC", false);
+        verify(outboxService, times(1)).enqueueCacheInvalidationInCurrentTx(tenantId, "RBAC", false);
+        verify(outboxService, never()).enqueueCacheInvalidation(any(), any(), anyBoolean());
         assertThat(TenantContext.getTenantIdOrNull()).isNull();
+    }
+
+    @Test
+    void bumpEpochAfterCommit_durableOutboxFailure_propagatesSoBusinessTransactionRollsBack() {
+        UUID tenantId = UUID.randomUUID();
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        doThrow(new RuntimeException("db down"))
+                .when(outboxService).enqueueCacheInvalidationInCurrentTx(tenantId, "RBAC", false);
+
+        assertThatThrownBy(() -> invalidator.bumpEpochAfterCommit(tenantId, CacheDomain.RBAC))
+                .hasMessage("db down");
+
+        assertThat(TransactionSynchronizationManager.getSynchronizations()).isEmpty();
+        verifyNoInteractions(cacheEpoch);
+    }
+
+    @Test
+    void bumpEpochAfterCommit_criticalInsideTransaction_redisFailureDoesNotInsertSecondEvent() {
+        UUID tenantId = UUID.randomUUID();
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        when(cacheEpoch.bump(tenantId, CacheDomain.RBAC)).thenThrow(new RuntimeException("redis down"));
+
+        invalidator.bumpEpochAfterCommit(tenantId, CacheDomain.RBAC);
+        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+
+        verify(outboxService, times(1)).enqueueCacheInvalidationInCurrentTx(tenantId, "RBAC", false);
+        verify(outboxService, never()).enqueueCacheInvalidation(any(), any(), anyBoolean());
+        assertThat(meterRegistry.counter("cache.invalidate.failure", "target", "RBAC").count()).isEqualTo(1.0);
     }
 
     @Test
@@ -99,8 +130,31 @@ class CacheInvalidatorTest {
         invalidator.bumpEpochAfterCommit(tenantId, CacheDomain.COURSE);
         TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
 
-        verify(outboxService, never()).enqueueCacheInvalidationInCurrentTx(any(), any(), anyBoolean(), anyInt());
+        verify(outboxService, never()).enqueueCacheInvalidationInCurrentTx(any(), any(), anyBoolean());
         verify(cacheEpoch).bump(tenantId, CacheDomain.COURSE);
+    }
+
+    @Test
+    void bumpEpochAfterCommit_criticalInsideReadOnlyTransaction_skipsPreCommitOutbox() {
+        UUID tenantId = UUID.randomUUID();
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        TransactionSynchronizationManager.setCurrentTransactionReadOnly(true);
+
+        invalidator.bumpEpochAfterCommit(tenantId, CacheDomain.RBAC);
+
+        verify(outboxService, never()).enqueueCacheInvalidationInCurrentTx(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void bumpEpochAfterCommit_retryEnqueueFailure_recordsMetricAndDoesNotThrow() {
+        UUID tenantId = UUID.randomUUID();
+        when(cacheEpoch.bump(tenantId, CacheDomain.COURSE)).thenThrow(new RuntimeException("redis down"));
+        doThrow(new RuntimeException("db down")).when(outboxService).enqueueCacheInvalidation(tenantId, "COURSE", false);
+
+        invalidator.bumpEpochAfterCommit(tenantId, CacheDomain.COURSE);
+
+        assertThat(meterRegistry.counter("cache.invalidate.failure", "target", "retry_enqueue").count()).isEqualTo(1.0);
     }
 
     @Test
@@ -177,4 +231,5 @@ class CacheInvalidatorTest {
         verify(cache).clear();
         assertThat(meterRegistry.counter("cache.invalidate.success", "target", "tenantByPath").count()).isEqualTo(2.0);
     }
+
 }

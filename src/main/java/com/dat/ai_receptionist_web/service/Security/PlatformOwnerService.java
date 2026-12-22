@@ -22,7 +22,7 @@ import java.util.UUID;
 public class PlatformOwnerService {
     public static final String SYSTEM_ADMIN_ROLE_CODE = "SYSTEM_ADMIN";
     static final String NONE_SENTINEL = "__NONE__";
-    static final Duration CACHE_TTL = Duration.ofMinutes(5);
+    static final Duration CACHE_TTL = Duration.ofSeconds(60);
 
     private final UserRepository userRepository;
     @Autowired(required = false)
@@ -72,7 +72,7 @@ public class PlatformOwnerService {
     }
 
     public void evictPlatformOwnerCache() {
-        if (redisTemplate == null || !allowRedis()) {
+        if (redisTemplate == null) {
             return;
         }
         String key = cacheKey();

@@ -3,7 +3,6 @@ package com.dat.ai_receptionist_web.cache;
 import com.dat.ai_receptionist_web.context.TenantContext;
 import com.dat.ai_receptionist_web.service.Notification.TransactionAfterCommitExecutor;
 import com.dat.ai_receptionist_web.service.Projection.ProjectionOutboxService;
-import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,21 +16,21 @@ import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.Executor;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Single entry point for after-commit cache invalidation.
- * Captures tenant context before registering {@code afterCommit} callbacks, deduplicates
- * repeated invalidations within the same transaction, records metrics, and falls back to
- * {@link ProjectionOutboxService} retry for all domains when Redis epoch bumps fail.
- * Critical security/config domains ({@code RBAC}, {@code PERMISSION}, {@code TENANT_CFG})
- * also persist a transactional outbox row inside the active DB transaction before commit
- * so a JVM crash between commit and {@code afterCommit} cannot lose invalidation.
+ * <p>
+ * Durability model: the database is the source of truth, Redis is the fast path.
+ * <ul>
+ *   <li>After the transaction commits, the epoch is bumped in Redis synchronously.</li>
+ *   <li>If that bump fails, a cache-invalidation event is inserted into the projection outbox
+ *       (dedicated transaction) and the projection worker bumps the epoch later.</li>
+ *   <li>Critical security/config domains ({@code RBAC}, {@code PERMISSION}, {@code TENANT_CFG}) insert the
+ *       outbox event inside the business transaction itself (transactional outbox, fail-closed), so a JVM
+ *       crash between commit and {@code afterCommit} cannot lose the invalidation. The worker's re-bump
+ *       is idempotent with the fast path.</li>
+ * </ul>
+ * No invalidation state is kept in JVM memory except the best-effort {@link DirtyDomainTracker}.
  */
 @Component
 @Slf4j
@@ -41,13 +40,10 @@ public class CacheInvalidator {
             CacheDomain.PERMISSION,
             CacheDomain.TENANT_CFG
     );
-    private static final int DURABLE_OUTBOX_GRACE_SECONDS = 10;
     private final CacheManager cacheManager;
     private final TenantCacheEpoch cacheEpoch;
     private final CacheMetrics cacheMetrics;
     private final ObjectProvider<ProjectionOutboxService> outboxServiceProvider;
-    private final Executor retryExecutor;
-    private final ThreadPoolExecutor ownedRetryPool;
 
     @Autowired(required = false)
     private DirtyDomainTracker dirtyDomainTracker;
@@ -63,79 +59,10 @@ public class CacheInvalidator {
         this.cacheEpoch = cacheEpoch;
         this.cacheMetrics = cacheMetrics;
         this.outboxServiceProvider = outboxServiceProvider;
-        this.ownedRetryPool = createDefaultRetryPool(cacheMetrics);
-        this.retryExecutor = this.ownedRetryPool;
-    }
-
-    public CacheInvalidator(
-            CacheManager cacheManager,
-            TenantCacheEpoch cacheEpoch,
-            CacheMetrics cacheMetrics,
-            ObjectProvider<ProjectionOutboxService> outboxServiceProvider,
-            Executor retryExecutor
-    ) {
-        this.cacheManager = cacheManager;
-        this.cacheEpoch = cacheEpoch;
-        this.cacheMetrics = cacheMetrics;
-        this.outboxServiceProvider = outboxServiceProvider;
-        this.ownedRetryPool = null;
-        this.retryExecutor = Objects.requireNonNull(retryExecutor, "retryExecutor must not be null");
     }
 
     public void setDirtyDomainTracker(DirtyDomainTracker dirtyDomainTracker) {
         this.dirtyDomainTracker = dirtyDomainTracker;
-    }
-
-    private static ThreadPoolExecutor createDefaultRetryPool(CacheMetrics cacheMetrics) {
-        AtomicInteger threadIndex = new AtomicInteger(1);
-        return new ThreadPoolExecutor(
-                2,
-                2,
-                0L,
-                TimeUnit.MILLISECONDS,
-                new ArrayBlockingQueue<>(256),
-                runnable -> {
-                    Thread thread = new Thread(runnable, "cache-retry-" + threadIndex.getAndIncrement());
-                    thread.setDaemon(true);
-                    return thread;
-                },
-                (runnable, executor) -> {
-                    log.warn("Cache retry queue is full; running retry task on caller thread instead of dropping");
-                    if (cacheMetrics != null) {
-                        cacheMetrics.recordInvalidateFailure("retry_queue_full");
-                    }
-                    if (!executor.isShutdown()) {
-                        runnable.run();
-                    }
-                }
-        );
-    }
-
-    @PreDestroy
-    public void shutdown() {
-        if (ownedRetryPool != null) {
-            ownedRetryPool.shutdown();
-        }
-    }
-
-    public void submitRetryAsync(UUID tenantId, String label, Runnable task) {
-        Objects.requireNonNull(task, "task must not be null");
-        String safeLabel = (label == null || label.isBlank()) ? "retry" : label;
-        try {
-            retryExecutor.execute(() -> runWithCapturedTenant(tenantId, () -> {
-                try {
-                    task.run();
-                } catch (RuntimeException ex) {
-                    log.error("Async cache retry failed label={} tenantId={}: {}",
-                            safeLabel, tenantId, ex.getMessage());
-                    cacheMetrics.recordInvalidateFailure(safeLabel);
-                }
-            }));
-        } catch (RejectedExecutionException ex) {
-            log.warn("Async cache retry rejected label={} tenantId={}: {}",
-                    safeLabel, tenantId, ex.getMessage());
-            cacheMetrics.recordInvalidateFailure("retry_queue_full");
-        }
     }
 
     public void afterCommit(Runnable action) {
@@ -213,22 +140,19 @@ public class CacheInvalidator {
             if (TransactionAfterCommitExecutor.isKeyRegistered(dedupKey)) {
                 continue;
             }
-            boolean durableEnqueued = tryEnqueueDurableOutbox(tenantId, domain, false);
+            boolean durable = insertDurableOutboxEvent(tenantId, domain, false);
             afterCommit(dedupKey, () -> runWithCapturedTenant(tenantId, () -> {
                 try {
                     cacheEpoch.bump(tenantId, domain);
                     if (dirtyDomainTracker != null) {
                         dirtyDomainTracker.clear(tenantId, domain);
                     }
-                    if (durableEnqueued) {
-                        completeDurableOutboxBestEffort(tenantId, domain, false);
-                    }
                     cacheMetrics.recordInvalidateSuccess(domain.name());
                 } catch (RuntimeException ex) {
                     log.error("Failed to bump cache epoch tenantId={} domain={}: {}",
                             tenantId, domain, ex.getMessage());
                     cacheMetrics.recordInvalidateFailure(domain.name());
-                    enqueueRetry(tenantId, domain, false);
+                    recordRetry(tenantId, domain, false, durable);
                 }
             }));
         }
@@ -247,59 +171,53 @@ public class CacheInvalidator {
             if (TransactionAfterCommitExecutor.isKeyRegistered(dedupKey)) {
                 continue;
             }
-            boolean durableEnqueued = tryEnqueueDurableOutbox(capturedTenantId, domain, true);
+            boolean durable = insertDurableOutboxEvent(capturedTenantId, domain, true);
             afterCommit(dedupKey, () -> runWithCapturedTenant(capturedTenantId, () -> {
                 try {
                     cacheEpoch.bumpGlobal(domain);
                     if (dirtyDomainTracker != null) {
                         dirtyDomainTracker.clearGlobal(domain);
                     }
-                    if (durableEnqueued) {
-                        completeDurableOutboxBestEffort(capturedTenantId, domain, true);
-                    }
                     cacheMetrics.recordInvalidateSuccess(domain.name());
                 } catch (RuntimeException ex) {
                     log.error("Failed to bump global cache epoch domain={}: {}", domain, ex.getMessage());
                     cacheMetrics.recordInvalidateFailure(domain.name());
-                    enqueueRetry(capturedTenantId, domain, true);
+                    recordRetry(capturedTenantId, domain, true, durable);
                 }
             }));
         }
     }
 
-    private boolean tryEnqueueDurableOutbox(UUID tenantId, CacheDomain domain, boolean global) {
-        if (!CRITICAL_DOMAINS.contains(domain) || !TransactionSynchronizationManager.isActualTransactionActive()) {
-            return false;
-        }
-        ProjectionOutboxService outboxService = outboxServiceProvider == null
-                ? null
-                : outboxServiceProvider.getIfAvailable();
-        if (outboxService == null) {
+    /**
+     * Transactional outbox for critical domains: inserts the invalidation event inside the active business
+     * transaction. Intentionally fail-closed (no catch): the event and the business change commit or roll back together.
+     *
+     * @return {@code true} when an event row was inserted in the current transaction
+     */
+    private boolean insertDurableOutboxEvent(UUID tenantId, CacheDomain domain, boolean global) {
+        if (!CRITICAL_DOMAINS.contains(domain)
+                || !TransactionSynchronizationManager.isActualTransactionActive()
+                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
             return false;
         }
         if (!global && tenantId == null) {
             return false;
         }
-        outboxService.enqueueCacheInvalidationInCurrentTx(tenantId, domain.name(), global, DURABLE_OUTBOX_GRACE_SECONDS);
-        return true;
-    }
-
-    private void completeDurableOutboxBestEffort(UUID tenantId, CacheDomain domain, boolean global) {
         ProjectionOutboxService outboxService = outboxServiceProvider == null
                 ? null
                 : outboxServiceProvider.getIfAvailable();
         if (outboxService == null) {
-            return;
+            return false;
         }
-        try {
-            outboxService.completeCacheInvalidation(tenantId, domain.name(), global);
-        } catch (RuntimeException ex) {
-            log.debug("Could not mark durable cache invalidation DONE tenantId={} domain={} global={}: {}",
-                    tenantId, domain, global, ex.getMessage());
-        }
+        outboxService.enqueueCacheInvalidationInCurrentTx(tenantId, domain.name(), global);
+        return true;
     }
 
-    private void enqueueRetry(UUID tenantId, CacheDomain domain, boolean global) {
+    /**
+     * Called when the Redis fast path failed. Marks the domain dirty (best effort, in-memory) and, unless an outbox
+     * event was already inserted in the business transaction, inserts one in a dedicated transaction.
+     */
+    private void recordRetry(UUID tenantId, CacheDomain domain, boolean global, boolean alreadyDurable) {
         if (dirtyDomainTracker != null) {
             if (global) {
                 dirtyDomainTracker.markGlobalDirty(domain);
@@ -307,7 +225,7 @@ public class CacheInvalidator {
                 dirtyDomainTracker.markDirty(tenantId, domain);
             }
         }
-        if (!global && tenantId == null) {
+        if (alreadyDurable || (!global && tenantId == null)) {
             return;
         }
         ProjectionOutboxService outboxService = outboxServiceProvider == null
@@ -318,8 +236,13 @@ public class CacheInvalidator {
                     domain, global);
             return;
         }
-        submitRetryAsync(tenantId, "epoch_retry",
-                () -> outboxService.enqueueCacheInvalidation(tenantId, domain.name(), global));
+        try {
+            outboxService.enqueueCacheInvalidation(tenantId, domain.name(), global);
+        } catch (RuntimeException ex) {
+            log.error("Failed to enqueue cache invalidation retry tenantId={} domain={} global={}: {}",
+                    tenantId, domain, global, ex.getMessage());
+            cacheMetrics.recordInvalidateFailure("retry_enqueue");
+        }
     }
 
     private static void runWithCapturedTenant(UUID tenantId, Runnable action) {

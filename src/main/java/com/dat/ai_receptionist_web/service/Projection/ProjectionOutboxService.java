@@ -18,51 +18,64 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ProjectionOutboxService {
     private static final String UPSERT_SQL = """
+                INSERT INTO infrastructure.projection_outbox (
+                    tenant_id, projection_type, projection_key, aggregate_type, aggregate_key,
+                    year_value, quarter_value, schedule_level, payload,
+                    revision, processed_revision, status, retry_count,
+                    next_attempt_at, created_at, dirty_since, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, 1, 0, 'PENDING', 0, NOW(), NOW(), NOW(), NOW())
+                ON CONFLICT (tenant_id, projection_key) DO UPDATE SET
+                    revision = infrastructure.projection_outbox.revision + 1,
+                    projection_type = EXCLUDED.projection_type,
+                    aggregate_type = EXCLUDED.aggregate_type,
+                    aggregate_key = EXCLUDED.aggregate_key,
+                    year_value = EXCLUDED.year_value,
+                    quarter_value = EXCLUDED.quarter_value,
+                    schedule_level = EXCLUDED.schedule_level,
+                    payload = CASE
+                        WHEN infrastructure.projection_outbox.revision = infrastructure.projection_outbox.processed_revision
+                            THEN EXCLUDED.payload
+                        WHEN EXCLUDED.projection_type = 'LEADERBOARD_MEMBER'
+                            THEN jsonb_build_object(
+                                'membershipChanged',
+                                COALESCE((infrastructure.projection_outbox.payload ->> 'membershipChanged')::boolean, false)
+                                OR COALESCE((EXCLUDED.payload ->> 'membershipChanged')::boolean, false)
+                            )
+                        ELSE EXCLUDED.payload
+                    END,
+                    status = CASE
+                        WHEN infrastructure.projection_outbox.status = 'PROCESSING' THEN 'PROCESSING'
+                        ELSE 'PENDING'
+                    END,
+                    retry_count = 0,
+                    next_attempt_at = NOW(),
+                    locked_by = CASE
+                        WHEN infrastructure.projection_outbox.status = 'PROCESSING' THEN infrastructure.projection_outbox.locked_by
+                        ELSE NULL
+                    END,
+                    locked_at = CASE
+                        WHEN infrastructure.projection_outbox.status = 'PROCESSING' THEN infrastructure.projection_outbox.locked_at
+                        ELSE NULL
+                    END,
+                    dirty_since = CASE
+                        WHEN infrastructure.projection_outbox.revision = infrastructure.projection_outbox.processed_revision THEN NOW()
+                        ELSE infrastructure.projection_outbox.dirty_since
+                    END,
+                    last_error = NULL,
+                    updated_at = NOW()
+                """;
+
+    /**
+     * Plain event insert (no ON CONFLICT): every cache invalidation is its own outbox row, so concurrent
+     * transactions never contend on a shared row and no event is overwritten.
+     */
+    private static final String INSERT_EVENT_SQL = """
             INSERT INTO infrastructure.projection_outbox (
                 tenant_id, projection_type, projection_key, aggregate_type, aggregate_key,
                 year_value, quarter_value, schedule_level, payload,
                 revision, processed_revision, status, retry_count,
                 next_attempt_at, created_at, dirty_since, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, 1, 0, 'PENDING', 0, NOW(), NOW(), NOW(), NOW())
-            ON CONFLICT (tenant_id, projection_key) DO UPDATE SET
-                revision = infrastructure.projection_outbox.revision + 1,
-                projection_type = EXCLUDED.projection_type,
-                aggregate_type = EXCLUDED.aggregate_type,
-                aggregate_key = EXCLUDED.aggregate_key,
-                year_value = EXCLUDED.year_value,
-                quarter_value = EXCLUDED.quarter_value,
-                schedule_level = EXCLUDED.schedule_level,
-                payload = CASE
-                    WHEN infrastructure.projection_outbox.revision = infrastructure.projection_outbox.processed_revision
-                        THEN EXCLUDED.payload
-                    WHEN EXCLUDED.projection_type = 'LEADERBOARD_MEMBER'
-                        THEN jsonb_build_object(
-                            'membershipChanged',
-                            COALESCE((infrastructure.projection_outbox.payload ->> 'membershipChanged')::boolean, false)
-                            OR COALESCE((EXCLUDED.payload ->> 'membershipChanged')::boolean, false)
-                        )
-                    ELSE EXCLUDED.payload
-                END,
-                status = CASE
-                    WHEN infrastructure.projection_outbox.status = 'PROCESSING' THEN 'PROCESSING'
-                    ELSE 'PENDING'
-                END,
-                retry_count = 0,
-                next_attempt_at = NOW(),
-                locked_by = CASE
-                    WHEN infrastructure.projection_outbox.status = 'PROCESSING' THEN infrastructure.projection_outbox.locked_by
-                    ELSE NULL
-                END,
-                locked_at = CASE
-                    WHEN infrastructure.projection_outbox.status = 'PROCESSING' THEN infrastructure.projection_outbox.locked_at
-                    ELSE NULL
-                END,
-                dirty_since = CASE
-                    WHEN infrastructure.projection_outbox.revision = infrastructure.projection_outbox.processed_revision THEN NOW()
-                    ELSE infrastructure.projection_outbox.dirty_since
-                END,
-                last_error = NULL,
-                updated_at = NOW()
+            ) VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, ?::jsonb, 1, 0, 'PENDING', 0, NOW(), NOW(), NOW(), NOW())
             """;
 
     private final JdbcTemplate jdbcTemplate;
@@ -113,54 +126,13 @@ public class ProjectionOutboxService {
     }
 
     /**
-     * Enqueues a retryable cache invalidation (epoch bump) in the caller's active DB transaction
-     * with a short grace window so the after-commit fast path can complete and mark it DONE first.
-     * If the JVM crashes between commit and after-commit, the projection worker picks it up after the grace window.
+     * Inserts a cache-invalidation event in the caller's active DB transaction (transactional outbox).
+     * The business change and the invalidation record commit or roll back together; the projection worker
+     * re-bumps the epoch after commit, which is idempotent with the after-commit fast path.
      */
     @Transactional(propagation = Propagation.REQUIRED)
-    public String enqueueCacheInvalidationInCurrentTx(UUID tenantId, String domain, boolean global, int graceSeconds) {
-        UUID effectiveTenantId = resolveInvalidationTenantId(tenantId, domain, global);
-        String safeDomain = normalizeDomain(domain);
-        String projectionKey = cacheInvalidationProjectionKey(effectiveTenantId, safeDomain, global);
-        String aggregateType = global ? "CACHE_GLOBAL" : "CACHE_TENANT";
-        String payload = "{\"domain\":\"" + safeDomain + "\",\"global\":" + global + "}";
-        int effectiveGrace = Math.max(0, graceSeconds);
-        jdbcTemplate.update(UPSERT_SQL.replace("next_attempt_at = NOW()",
-                        "next_attempt_at = NOW() + make_interval(secs => " + effectiveGrace + ")"),
-                effectiveTenantId,
-                ProjectionType.CACHE_INVALIDATION.name(),
-                projectionKey,
-                aggregateType,
-                safeDomain,
-                null,
-                null,
-                null,
-                payload);
-        wakePublisher.signalProjectionAfterCommit();
-        return projectionKey;
-    }
-
-    /**
-     * Best-effort fast-path completion when the after-commit Redis epoch bump succeeds for a
-     * row previously enqueued inside the DB transaction.
-     */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void completeCacheInvalidation(UUID tenantId, String domain, boolean global) {
-        UUID effectiveTenantId = resolveInvalidationTenantId(tenantId, domain, global);
-        String safeDomain = normalizeDomain(domain);
-        String projectionKey = cacheInvalidationProjectionKey(effectiveTenantId, safeDomain, global);
-        jdbcTemplate.update("""
-                UPDATE infrastructure.projection_outbox
-                SET processed_revision = revision,
-                    status = 'DONE',
-                    retry_count = 0,
-                    locked_by = NULL,
-                    locked_at = NULL,
-                    last_error = NULL,
-                    processed_at = NOW(),
-                    updated_at = NOW()
-                WHERE tenant_id = ? AND projection_key = ? AND status IN ('PENDING', 'RETRY')
-                """, effectiveTenantId, projectionKey);
+    public void enqueueCacheInvalidationInCurrentTx(UUID tenantId, String domain, boolean global) {
+        insertCacheInvalidationEvent(tenantId, domain, global);
     }
 
     /**
@@ -169,20 +141,22 @@ public class ProjectionOutboxService {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void enqueueCacheInvalidation(UUID tenantId, String domain, boolean global) {
+        insertCacheInvalidationEvent(tenantId, domain, global);
+    }
+
+    private void insertCacheInvalidationEvent(UUID tenantId, String domain, boolean global) {
         UUID effectiveTenantId = resolveInvalidationTenantId(tenantId, domain, global);
         String safeDomain = normalizeDomain(domain);
-        String projectionKey = cacheInvalidationProjectionKey(effectiveTenantId, safeDomain, global);
+        String projectionKey = cacheInvalidationProjectionKey(effectiveTenantId, safeDomain, global)
+                + ":" + UUID.randomUUID();
         String aggregateType = global ? "CACHE_GLOBAL" : "CACHE_TENANT";
         String payload = "{\"domain\":\"" + safeDomain + "\",\"global\":" + global + "}";
-        jdbcTemplate.update(UPSERT_SQL,
+        jdbcTemplate.update(INSERT_EVENT_SQL,
                 effectiveTenantId,
                 ProjectionType.CACHE_INVALIDATION.name(),
                 projectionKey,
                 aggregateType,
                 safeDomain,
-                null,
-                null,
-                null,
                 payload);
         wakePublisher.signalProjectionAfterCommit();
     }
@@ -232,21 +206,19 @@ public class ProjectionOutboxService {
             effectiveTenantId = com.dat.ai_receptionist_web.context.TenantContext.DEFAULT_TENANT_ID;
         }
         String projectionKey = "cache:inv:auth-revoke:"
-                + (sessionId != null ? "session:" + sessionId : "user:" + userId);
+                + (sessionId != null ? "session:" + sessionId : "user:" + userId)
+                + ":" + revoked + ":" + UUID.randomUUID();
         String payload = "{\"type\":\"AUTH_REVOKE\",\"sessionId\":%s,\"userId\":%s,\"revoked\":%s}".formatted(
                 sessionId == null ? "null" : "\"" + sessionId + "\"",
                 userId == null ? "null" : "\"" + userId + "\"",
                 revoked
         );
-        jdbcTemplate.update(UPSERT_SQL,
+        jdbcTemplate.update(INSERT_EVENT_SQL,
                 effectiveTenantId,
                 ProjectionType.CACHE_INVALIDATION.name(),
                 projectionKey,
                 "AUTH_REVOKE",
                 "AUTH_REVOKE",
-                null,
-                null,
-                null,
                 payload);
         wakePublisher.signalProjectionAfterCommit();
     }

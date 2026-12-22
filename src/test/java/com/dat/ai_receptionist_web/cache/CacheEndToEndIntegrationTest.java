@@ -344,7 +344,6 @@ class CacheEndToEndIntegrationTest {
                         .enqueueCacheInvalidation(any(UUID.class), eq(CacheDomain.COURSE.name()), eq(false));
             } finally {
                 writers.shutdownNow();
-                invalidator.shutdown();
             }
         }
     }

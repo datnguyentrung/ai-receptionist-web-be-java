@@ -68,7 +68,7 @@ public class TenantPathCacheService {
     }
 
     public void evictNegativeCache(String normalizedPath) {
-        if (redisTemplate == null || normalizedPath == null || normalizedPath.isBlank() || !allowRedis()) {
+        if (redisTemplate == null || normalizedPath == null || normalizedPath.isBlank()) {
             return;
         }
         try {

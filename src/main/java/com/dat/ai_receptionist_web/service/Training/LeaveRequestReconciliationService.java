@@ -215,7 +215,14 @@ public class LeaveRequestReconciliationService {
         if (missingExcused)
             attendance.save(SessionAttendance.builder().classSession(source).person(request.getPerson()).studentEnrollment(enrollment).attendanceStatus(AttendanceStatus.EXCUSED).build());
         if (cacheInvalidator != null) {
-            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.ENROLLMENT, CacheDomain.SESSION);
+            UUID tenantId = request.getTenantId() != null
+                    ? request.getTenantId()
+                    : com.dat.ai_receptionist_web.context.TenantContext.getTenantIdOrNull();
+            if (tenantId != null) {
+                cacheInvalidator.bumpEpochAfterCommit(tenantId, CacheDomain.ENROLLMENT, CacheDomain.SESSION);
+            } else {
+                cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.ENROLLMENT, CacheDomain.SESSION);
+            }
         }
         log.info(
                 "Leave reconciliation applied request={} actor={} repairs={}",

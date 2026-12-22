@@ -1,6 +1,5 @@
 package com.dat.ai_receptionist_web.service.Security;
 
-import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.cache.CacheMetrics;
 import com.dat.ai_receptionist_web.cache.RedisCircuitBreaker;
 import com.dat.ai_receptionist_web.context.TenantContext;
@@ -48,11 +47,12 @@ public class AuthAccessStateCacheService {
     @Autowired(required = false)
     private ObjectProvider<ProjectionOutboxService> projectionOutboxServiceProvider;
 
-    @Autowired(required = false)
-    private CacheInvalidator cacheInvalidator;
-
     @Value("${app.cache.auth-access-state-ttl:5m}")
     private Duration maxCacheTtl = Duration.ofMinutes(5);
+    @Value("${app.cache.env:default}")
+    private String cacheEnv = "default";
+    @Value("${app.cache.schema-version:1}")
+    private int schemaVersion = 1;
 
     private static DefaultRedisScript<Long> createPutIfNotRevokedScript() {
         DefaultRedisScript<Long> script = new DefaultRedisScript<>();
@@ -297,7 +297,7 @@ public class AuthAccessStateCacheService {
             if (sessionIds != null) {
                 for (String rawSessionId : sessionIds) {
                     if (rawSessionId != null && !rawSessionId.isBlank()) {
-                        keysToDelete.add(ACCESS_STATE_PREFIX + rawSessionId + ":" + userId);
+                        keysToDelete.add(keyNamespacePrefix() + ACCESS_STATE_PREFIX + rawSessionId + ":" + userId);
                     }
                 }
             }
@@ -313,7 +313,8 @@ public class AuthAccessStateCacheService {
 
     private void bumpInvalidationVersion(String versionKey) {
         String seed = String.valueOf(System.currentTimeMillis());
-        String ttlMillis = String.valueOf(Math.max(1L, effectiveMaxCacheTtl().toMillis()));
+        Duration versionTtl = effectiveMaxCacheTtl().multipliedBy(2);
+        String ttlMillis = String.valueOf(Math.max(1L, versionTtl.toMillis()));
         redisTemplate.execute(INCREMENT_OR_INIT_SCRIPT, List.of(versionKey), seed, ttlMillis);
     }
 
@@ -353,18 +354,15 @@ public class AuthAccessStateCacheService {
         if (outbox == null) {
             return;
         }
-        Runnable enqueueTask = () -> {
-            try {
-                outbox.enqueueAuthRevokeInvalidation(tenantId, sessionId, userId, revoked);
-            } catch (Exception ex) {
-                log.warn("Failed to enqueue AUTH_REVOKE outbox retry tenantId={} sessionId={} userId={} revoked={}: {}",
-                        tenantId, sessionId, userId, revoked, ex.getMessage());
+        // Each retry is its own outbox event (never coalesced), so a revoked=true event can't be overwritten.
+        try {
+            outbox.enqueueAuthRevokeInvalidation(tenantId, sessionId, userId, revoked);
+        } catch (RuntimeException ex) {
+            log.error("Failed to enqueue AUTH_REVOKE outbox retry tenantId={} sessionId={} userId={} revoked={}: {}",
+                    tenantId, sessionId, userId, revoked, ex.getMessage());
+            if (cacheMetrics != null) {
+                cacheMetrics.recordInvalidateFailure("auth_revoke_enqueue");
             }
-        };
-        if (cacheInvalidator != null) {
-            cacheInvalidator.submitRetryAsync(tenantId, "auth_revoke", enqueueTask);
-        } else {
-            enqueueTask.run();
         }
     }
 
@@ -415,23 +413,34 @@ public class AuthAccessStateCacheService {
     }
 
     private String stateKey(UUID sessionId, UUID userId) {
-        return ACCESS_STATE_PREFIX + sessionId + ":" + userId;
+        return keyNamespacePrefix() + ACCESS_STATE_PREFIX + sessionId + ":" + userId;
     }
 
     private String revokedKey(UUID sessionId) {
-        return REVOKED_PREFIX + sessionId;
+        return keyNamespacePrefix() + REVOKED_PREFIX + sessionId;
     }
 
     private String userSessionsKey(UUID userId) {
-        return USER_SESSIONS_PREFIX + userId;
+        return keyNamespacePrefix() + USER_SESSIONS_PREFIX + userId;
     }
 
     private String sessionVersionKey(UUID sessionId) {
-        return SESSION_VERSION_PREFIX + sessionId;
+        return keyNamespacePrefix() + SESSION_VERSION_PREFIX + sessionId;
     }
 
     private String userVersionKey(UUID userId) {
-        return USER_VERSION_PREFIX + userId;
+        return keyNamespacePrefix() + USER_VERSION_PREFIX + userId;
+    }
+
+    /**
+     * All auth cache keys are namespaced by {@code {env}:v{schemaVersion}:}.
+     * Note for rolling deployments: changing {@code app.cache.env} or {@code app.cache.schema-version}
+     * (or upgrading from unprefixed keys) creates a separate keyspace; use blue-green cutover or drain
+     * old instances to avoid mixed revocation visibility during the 5-minute TTL window.
+     */
+    private String keyNamespacePrefix() {
+        String env = (cacheEnv == null || cacheEnv.isBlank()) ? "default" : cacheEnv.trim();
+        return env + ":v" + schemaVersion + ":";
     }
 
     public record WriteToken(String sessionVersion, String userVersion) {

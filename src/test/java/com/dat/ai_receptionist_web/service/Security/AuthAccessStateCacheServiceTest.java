@@ -1,6 +1,5 @@
 package com.dat.ai_receptionist_web.service.Security;
 
-import com.dat.ai_receptionist_web.cache.CacheInvalidator;
 import com.dat.ai_receptionist_web.cache.CacheMetrics;
 import com.dat.ai_receptionist_web.cache.RedisCircuitBreaker;
 import com.dat.ai_receptionist_web.context.TenantContext;
@@ -78,9 +77,9 @@ class AuthAccessStateCacheServiceTest {
         verify(redisTemplate).execute(
                 any(RedisScript.class),
                 eq(List.of(
-                        "auth:access-state:" + sessionId + ":" + userId,
-                        "auth:revoked:" + sessionId,
-                        "auth:user-sessions:" + userId
+                        "default:v1:auth:access-state:" + sessionId + ":" + userId,
+                        "default:v1:auth:revoked:" + sessionId,
+                        "default:v1:auth:user-sessions:" + userId
                 )),
                 anyString(),
                 anyString(),
@@ -89,7 +88,7 @@ class AuthAccessStateCacheServiceTest {
         );
 
         String json = objectMapper.writeValueAsString(state);
-        when(valueOps.get("auth:access-state:" + sessionId + ":" + userId)).thenReturn(json);
+        when(valueOps.get("default:v1:auth:access-state:" + sessionId + ":" + userId)).thenReturn(json);
 
         Optional<AuthAccessStateCacheService.CachedAccessState> loaded = cacheService.get(sessionId, userId);
         assertThat(loaded).isPresent();
@@ -123,9 +122,9 @@ class AuthAccessStateCacheServiceTest {
 
         cacheService.evictSessionNow(sessionId, userId);
 
-        verify(valueOps).set("auth:revoked:" + sessionId, "1", Duration.ofMinutes(5));
-        verify(redisTemplate).delete("auth:access-state:" + sessionId + ":" + userId);
-        verify(setOps).remove("auth:user-sessions:" + userId, sessionId.toString());
+        verify(valueOps).set("default:v1:auth:revoked:" + sessionId, "1", Duration.ofMinutes(5));
+        verify(redisTemplate).delete("default:v1:auth:access-state:" + sessionId + ":" + userId);
+        verify(setOps).remove("default:v1:auth:user-sessions:" + userId, sessionId.toString());
         verify(cacheMetrics).recordInvalidateSuccess(AuthAccessStateCacheService.CACHE_NAME);
     }
 
@@ -134,7 +133,7 @@ class AuthAccessStateCacheServiceTest {
         UUID userId = UUID.randomUUID();
         UUID s1 = UUID.randomUUID();
         when(redisTemplate.opsForSet()).thenReturn(setOps);
-        when(setOps.members("auth:user-sessions:" + userId)).thenReturn(Set.of(s1.toString()));
+        when(setOps.members("default:v1:auth:user-sessions:" + userId)).thenReturn(Set.of(s1.toString()));
 
         TransactionSynchronizationManager.initSynchronization();
         TransactionSynchronizationManager.setActualTransactionActive(true);
@@ -148,8 +147,8 @@ class AuthAccessStateCacheServiceTest {
 
         verify(valueOps, never()).set(anyString(), anyString(), any(Duration.class));
         verify(redisTemplate).delete(List.of(
-                "auth:user-sessions:" + userId,
-                "auth:access-state:" + s1 + ":" + userId
+                "default:v1:auth:user-sessions:" + userId,
+                "default:v1:auth:access-state:" + s1 + ":" + userId
         ));
         verify(cacheMetrics).recordInvalidateSuccess(AuthAccessStateCacheService.CACHE_NAME);
     }
@@ -163,8 +162,8 @@ class AuthAccessStateCacheServiceTest {
         cacheService.evictSessionNow(sessionId, userId, false);
 
         verify(valueOps, never()).set(anyString(), anyString(), any(Duration.class));
-        verify(redisTemplate).delete("auth:access-state:" + sessionId + ":" + userId);
-        verify(setOps).remove("auth:user-sessions:" + userId, sessionId.toString());
+        verify(redisTemplate).delete("default:v1:auth:access-state:" + sessionId + ":" + userId);
+        verify(setOps).remove("default:v1:auth:user-sessions:" + userId, sessionId.toString());
         verify(cacheMetrics).recordInvalidateSuccess(AuthAccessStateCacheService.CACHE_NAME);
     }
 
@@ -183,7 +182,7 @@ class AuthAccessStateCacheServiceTest {
 
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
         doThrow(new RuntimeException("Redis down"))
-                .when(valueOps).set(eq("auth:revoked:" + sessionId), eq("1"), any(Duration.class));
+                .when(valueOps).set(eq("default:v1:auth:revoked:" + sessionId), eq("1"), any(Duration.class));
 
         cacheService.evictSessionNow(sessionId, userId, true);
 
@@ -193,7 +192,7 @@ class AuthAccessStateCacheServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void evictRevokedSessionFailureSubmitsRetryAsyncViaCacheInvalidator() {
+    void evictRevokedSessionOutboxEnqueueFailure_recordsMetricAndDoesNotThrow() {
         UUID tenantId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
@@ -202,22 +201,17 @@ class AuthAccessStateCacheServiceTest {
         ProjectionOutboxService outbox = mock(ProjectionOutboxService.class);
         ObjectProvider<ProjectionOutboxService> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(outbox);
-        CacheInvalidator cacheInvalidator = mock(CacheInvalidator.class);
-        doAnswer(inv -> {
-            ((Runnable) inv.getArgument(2)).run();
-            return null;
-        }).when(cacheInvalidator).submitRetryAsync(eq(tenantId), eq("auth_revoke"), any(Runnable.class));
+        doThrow(new RuntimeException("db down"))
+                .when(outbox).enqueueAuthRevokeInvalidation(tenantId, sessionId, userId, true);
         ReflectionTestUtils.setField(cacheService, "projectionOutboxServiceProvider", provider);
-        ReflectionTestUtils.setField(cacheService, "cacheInvalidator", cacheInvalidator);
 
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
         doThrow(new RuntimeException("Redis down"))
-                .when(valueOps).set(eq("auth:revoked:" + sessionId), eq("1"), any(Duration.class));
+                .when(valueOps).set(eq("default:v1:auth:revoked:" + sessionId), eq("1"), any(Duration.class));
 
         cacheService.evictSessionNow(sessionId, userId, true);
 
-        verify(cacheInvalidator).submitRetryAsync(eq(tenantId), eq("auth_revoke"), any(Runnable.class));
-        verify(outbox).enqueueAuthRevokeInvalidation(tenantId, sessionId, userId, true);
+        verify(cacheMetrics).recordInvalidateFailure("auth_revoke_enqueue");
     }
 
     @Test
@@ -228,7 +222,7 @@ class AuthAccessStateCacheServiceTest {
 
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
         doThrow(new RuntimeException("Redis down"))
-                .when(valueOps).set(eq("auth:revoked:" + sessionId), eq("1"), any(Duration.class));
+                .when(valueOps).set(eq("default:v1:auth:revoked:" + sessionId), eq("1"), any(Duration.class));
 
         cacheService.evictSessionNow(sessionId, userId, true);
 
@@ -241,7 +235,7 @@ class AuthAccessStateCacheServiceTest {
         UUID userId = UUID.randomUUID();
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
         doThrow(new RuntimeException("Redis down"))
-                .when(valueOps).set(eq("auth:revoked:" + sessionId), eq("1"), any(Duration.class));
+                .when(valueOps).set(eq("default:v1:auth:revoked:" + sessionId), eq("1"), any(Duration.class));
 
         org.assertj.core.api.Assertions.assertThatThrownBy(
                 () -> cacheService.evictSessionForRetry(sessionId, userId, true))
@@ -275,8 +269,8 @@ class AuthAccessStateCacheServiceTest {
         );
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
         when(valueOps.multiGet(List.of(
-                "auth:session-ver:" + sessionId,
-                "auth:user-ver:" + userId
+                "default:v1:auth:session-ver:" + sessionId,
+                "default:v1:auth:user-ver:" + userId
         ))).thenReturn(java.util.Arrays.asList("5", null));
 
         AuthAccessStateCacheService.WriteToken token = cacheService.captureWriteToken(sessionId, userId);
@@ -289,11 +283,11 @@ class AuthAccessStateCacheServiceTest {
         verify(redisTemplate).execute(
                 any(RedisScript.class),
                 eq(List.of(
-                        "auth:access-state:" + sessionId + ":" + userId,
-                        "auth:revoked:" + sessionId,
-                        "auth:user-sessions:" + userId,
-                        "auth:session-ver:" + sessionId,
-                        "auth:user-ver:" + userId
+                        "default:v1:auth:access-state:" + sessionId + ":" + userId,
+                        "default:v1:auth:revoked:" + sessionId,
+                        "default:v1:auth:user-sessions:" + userId,
+                        "default:v1:auth:session-ver:" + sessionId,
+                        "default:v1:auth:user-ver:" + userId
                 )),
                 anyString(),
                 anyString(),
@@ -315,9 +309,9 @@ class AuthAccessStateCacheServiceTest {
 
         verify(redisTemplate).execute(
                 any(RedisScript.class),
-                eq(List.of("auth:session-ver:" + sessionId)),
+                eq(List.of("default:v1:auth:session-ver:" + sessionId)),
                 anyString(),
-                eq(String.valueOf(Duration.ofMinutes(5).toMillis()))
+                eq(String.valueOf(Duration.ofMinutes(10).toMillis()))
         );
     }
 
@@ -326,15 +320,15 @@ class AuthAccessStateCacheServiceTest {
     void evictUserSessionsBumpsUserVersionKey() {
         UUID userId = UUID.randomUUID();
         when(redisTemplate.opsForSet()).thenReturn(setOps);
-        when(setOps.members("auth:user-sessions:" + userId)).thenReturn(Set.of());
+        when(setOps.members("default:v1:auth:user-sessions:" + userId)).thenReturn(Set.of());
 
         cacheService.evictUserSessionsForRetry(userId);
 
         verify(redisTemplate).execute(
                 any(RedisScript.class),
-                eq(List.of("auth:user-ver:" + userId)),
+                eq(List.of("default:v1:auth:user-ver:" + userId)),
                 anyString(),
-                eq(String.valueOf(Duration.ofMinutes(5).toMillis()))
+                eq(String.valueOf(Duration.ofMinutes(10).toMillis()))
         );
     }
 }

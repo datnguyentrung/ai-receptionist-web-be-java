@@ -18,6 +18,7 @@ import com.dat.ai_receptionist_web.mapper.Core.PersonMapper;
 import com.dat.ai_receptionist_web.mapper.Security.RoleMapper;
 import com.dat.ai_receptionist_web.mapper.Security.UserMapper;
 import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
+import com.dat.ai_receptionist_web.repository.Core.TenantMembershipRepository;
 import com.dat.ai_receptionist_web.repository.Core.UserPersonRepository;
 import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import com.dat.ai_receptionist_web.repository.Security.UserRoleRepository;
@@ -62,6 +63,8 @@ public class UserService {
     private PlatformOwnerService platformOwnerService;
     @Autowired(required = false)
     private CacheInvalidator cacheInvalidator;
+    @Autowired(required = false)
+    private TenantMembershipRepository tenantMembershipRepository;
     @Autowired(required = false)
     private NotificationEngine notificationEngine;
 
@@ -224,7 +227,7 @@ public class UserService {
             authAccessStateCacheService.evictUserSessionsAfterCommit(id);
         }
         evictPlatformOwnerIfNeeded(id);
-        bumpLeadEpochIfPresent();
+        bumpLeadEpochForUser(id);
         return toResponse(saved);
     }
 
@@ -236,6 +239,7 @@ public class UserService {
     @Transactional
     public void delete(UUID id) {
         User user = find(id);
+        List<UUID> memberTenantIds = resolveMemberTenantIds(id);
         userRoleRepository.deleteAllById_UserId(id);
         userPersonRepository.deleteAllByUser_UserId(id);
         userRepository.delete(user);
@@ -244,12 +248,36 @@ public class UserService {
             authAccessStateCacheService.evictUserSessionsAfterCommit(id);
         }
         evictPlatformOwnerIfNeeded(id);
-        bumpLeadEpochIfPresent();
+        bumpLeadEpochForTenants(memberTenantIds);
     }
 
-    private void bumpLeadEpochIfPresent() {
-        if (cacheInvalidator != null) {
-            cacheInvalidator.bumpCurrentTenantEpochAfterCommit(CacheDomain.LEAD);
+    private void bumpLeadEpochForUser(UUID userId) {
+        bumpLeadEpochForTenants(resolveMemberTenantIds(userId));
+    }
+
+    private List<UUID> resolveMemberTenantIds(UUID userId) {
+        java.util.LinkedHashSet<UUID> tenantIds = new java.util.LinkedHashSet<>();
+        if (tenantMembershipRepository != null && userId != null) {
+            List<UUID> found = tenantMembershipRepository.findTenantIdsByUserId(userId);
+            if (found != null) {
+                tenantIds.addAll(found);
+            }
+        }
+        UUID currentTenant = com.dat.ai_receptionist_web.context.TenantContext.getTenantIdOrNull();
+        if (currentTenant != null) {
+            tenantIds.add(currentTenant);
+        }
+        return List.copyOf(tenantIds);
+    }
+
+    private void bumpLeadEpochForTenants(List<UUID> tenantIds) {
+        if (cacheInvalidator == null) {
+            return;
+        }
+        for (UUID tenantId : tenantIds) {
+            if (tenantId != null) {
+                cacheInvalidator.bumpEpochAfterCommit(tenantId, CacheDomain.LEAD);
+            }
         }
     }
 

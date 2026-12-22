@@ -176,20 +176,14 @@ public class PersonService {
     }
 
     public String viewerScopeKey() {
-        if (accessContextResolver == null || SecurityUtil.getJwt().isEmpty()) {
+        ViewerFlags flags = resolveViewerFlags();
+        if (flags == null) {
             return "anon";
         }
-        AccessContext context = accessContextResolver.current();
-        if (context == null) {
-            return "anon";
-        }
-        boolean canUpdate = context.hasPermission(PermissionDefinition.PERSON_UPDATE.getCode());
-        boolean canDelete = context.hasPermission(PermissionDefinition.PERSON_DELETE.getCode());
-        boolean canViewWallet = context.hasPermission(PermissionDefinition.WALLET_READ.getCode());
-        boolean isFinanceStaff = walletAccessPolicy != null && walletAccessPolicy.isFinanceStaff(context);
-        boolean includeActivePerson = canViewWallet && !isFinanceStaff;
-        return (includeActivePerson ? String.valueOf(context.activePersonId()) : "-")
-                + ":" + canUpdate + ":" + canDelete + ":" + canViewWallet + ":" + isFinanceStaff;
+        boolean includeActivePerson = flags.canViewWallet() && !flags.isFinanceStaff();
+        return (includeActivePerson ? String.valueOf(flags.activePersonId()) : "-")
+                + ":" + flags.canUpdate() + ":" + flags.canDelete()
+                + ":" + flags.canViewWallet() + ":" + flags.isFinanceStaff();
     }
 
     private void bumpPersonCrossDomains() {
@@ -212,19 +206,44 @@ public class PersonService {
     }
 
     private PersonDTO.Response withCapabilities(PersonDTO.Response base, UUID personId) {
-        if (base == null || accessContextResolver == null || SecurityUtil.getJwt().isEmpty()) {
+        if (base == null) {
+            return null;
+        }
+        ViewerFlags flags = resolveViewerFlags();
+        if (flags == null) {
             return base;
         }
+        boolean canManageFaceEmbedding = flags.canUpdate();
+        boolean canViewWallet = flags.canViewWallet()
+                && (flags.isFinanceStaff()
+                || walletAccessPolicy == null
+                || personId.equals(flags.activePersonId()));
+        return base.withCapabilities(new PersonDTO.Capabilities(
+                flags.canUpdate(), flags.canDelete(), canManageFaceEmbedding, canViewWallet));
+    }
+
+    private ViewerFlags resolveViewerFlags() {
+        if (accessContextResolver == null || SecurityUtil.getJwt().isEmpty()) {
+            return null;
+        }
         AccessContext context = accessContextResolver.current();
+        if (context == null) {
+            return null;
+        }
         boolean canUpdate = context.hasPermission(PermissionDefinition.PERSON_UPDATE.getCode());
         boolean canDelete = context.hasPermission(PermissionDefinition.PERSON_DELETE.getCode());
-        boolean canManageFaceEmbedding = canUpdate;
-        boolean canViewWallet = context.hasPermission(PermissionDefinition.WALLET_READ.getCode())
-                && (walletAccessPolicy == null
-                || walletAccessPolicy.isFinanceStaff(context)
-                || personId.equals(context.activePersonId()));
-        return base.withCapabilities(new PersonDTO.Capabilities(
-                canUpdate, canDelete, canManageFaceEmbedding, canViewWallet));
+        boolean canViewWallet = context.hasPermission(PermissionDefinition.WALLET_READ.getCode());
+        boolean isFinanceStaff = walletAccessPolicy != null && walletAccessPolicy.isFinanceStaff(context);
+        return new ViewerFlags(context.activePersonId(), canUpdate, canDelete, canViewWallet, isFinanceStaff);
+    }
+
+    private record ViewerFlags(
+            UUID activePersonId,
+            boolean canUpdate,
+            boolean canDelete,
+            boolean canViewWallet,
+            boolean isFinanceStaff
+    ) {
     }
 
     @Transactional(readOnly = true)

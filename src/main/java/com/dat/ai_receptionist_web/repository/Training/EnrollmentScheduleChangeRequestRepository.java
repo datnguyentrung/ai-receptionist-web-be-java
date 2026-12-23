@@ -11,6 +11,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface EnrollmentScheduleChangeRequestRepository extends JpaRepository<EnrollmentScheduleChangeRequest, UUID> {
+    @Query("select r.currentSchedule.studentEnrollment.studentPerson.personId from EnrollmentScheduleChangeRequest r where r.enrollmentScheduleChangeRequestId = :id")
+    Optional<UUID> findStudentPersonIdById(@Param("id") UUID id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from EnrollmentScheduleChangeRequest r join fetch r.currentSchedule s join fetch s.studentEnrollment join fetch r.targetCourseSchedule where r.enrollmentScheduleChangeRequestId = :id")
     Optional<EnrollmentScheduleChangeRequest> findDetailedByIdForUpdate(@Param("id") UUID id);

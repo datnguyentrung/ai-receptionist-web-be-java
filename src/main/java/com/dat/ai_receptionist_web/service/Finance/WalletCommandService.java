@@ -18,6 +18,7 @@ import com.dat.ai_receptionist_web.repository.Security.UserRepository;
 import com.dat.ai_receptionist_web.repository.Training.StudentEnrollmentRepository;
 import com.dat.ai_receptionist_web.service.Security.access.CurrentAccessContextResolver;
 import com.dat.ai_receptionist_web.service.Core.PersonCodePolicy;
+import com.dat.ai_receptionist_web.service.Training.CourseParticipationRoleGuard;
 import com.dat.ai_receptionist_web.error.ApiException;
 import com.dat.ai_receptionist_web.error.ErrorCode;
 import com.dat.ai_receptionist_web.error.code.CatalogErrorCode;
@@ -53,6 +54,7 @@ public class WalletCommandService {
     private final UserRepository userRepository;
     private final PersonCodePolicy personCodePolicy;
     private final WalletCommandMapper walletCommandMapper;
+    private final CourseParticipationRoleGuard participationRoleGuard;
     @Autowired(required = false)
     private NotificationEngine notificationEngine;
     @Autowired(required = false)
@@ -95,6 +97,7 @@ public class WalletCommandService {
     public WalletCommandDTO.TransactionResponse purchaseTrainingPlan(
             WalletCommandDTO.TrainingPlanPurchaseRequest request, UUID actorUserId) {
         requireStudentPurchaseScope(request.studentPersonId());
+        participationRoleGuard.lockPerson(request.studentPersonId());
         Wallet wallet = lockWalletByPerson(request.studentPersonId());
         WalletTransaction duplicate = transactionRepository.findByTypeAndExternalReference(
                 WalletTransactionType.TRAINING_PLAN_PURCHASE, request.externalReference()).orElse(null);
@@ -118,6 +121,15 @@ public class WalletCommandService {
         LocalDate end = start.plusMonths(plan.getDurationMonths());
         LinkedHashSet<StudentEnrollmentSchedule> schedules = resolveTrainingPlanSchedules(
                 plan, request.recurringSchedules(), start, end);
+        StudentEnrollmentStatus enrollmentStatus = start.isAfter(LocalDate.now())
+                ? StudentEnrollmentStatus.PENDING_START
+                : StudentEnrollmentStatus.ACTIVE;
+        java.util.List<UUID> courseIds = schedules.stream()
+                .map(link -> link.getCourseSchedule().getCourse().getCourseId())
+                .distinct()
+                .toList();
+        participationRoleGuard.checkNoStaffConflictForStudent(
+                request.studentPersonId(), courseIds, start, end, enrollmentStatus);
         BigDecimal amount = money(plan.getFinalPrice());
         if (wallet.getBalance().compareTo(amount) < 0) throw failure(FinanceErrorCode.INSUFFICIENT_BALANCE);
         User actor = user(actorUserId);
@@ -130,7 +142,7 @@ public class WalletCommandService {
                 .trainingPlan(plan).debitTransaction(transaction).build());
         StudentEnrollment enrollment = StudentEnrollment.builder().studentPerson(wallet.getPerson())
                 .coursePurchase(purchase).startDate(start).endDate(end)
-                .status(start.isAfter(LocalDate.now()) ? StudentEnrollmentStatus.PENDING_START : StudentEnrollmentStatus.ACTIVE)
+                .status(enrollmentStatus)
                 .build();
         enrollment.replaceSchedules(schedules);
         enrollment = enrollmentRepository.save(enrollment);

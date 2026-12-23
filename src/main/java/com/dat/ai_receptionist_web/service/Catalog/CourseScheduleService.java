@@ -14,6 +14,7 @@ import com.dat.ai_receptionist_web.error.code.CatalogErrorCode;
 import com.dat.ai_receptionist_web.error.code.CoreErrorCode;
 import com.dat.ai_receptionist_web.mapper.Catalog.CourseScheduleMapper;
 import com.dat.ai_receptionist_web.repository.Catalog.CourseRepository;
+import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleLinkRepository;
 import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleRepository;
 import com.dat.ai_receptionist_web.repository.Core.BranchRepository;
 import com.dat.ai_receptionist_web.repository.Training.ClassSessionRepository;
@@ -40,6 +41,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CourseScheduleService {
     private final CourseScheduleRepository repository;
+    private final CourseScheduleLinkRepository courseScheduleLinkRepository;
     private final CourseRepository courseRepository;
     private final BranchRepository branchRepository;
     private final CourseScheduleMapper mapper;
@@ -161,9 +163,10 @@ public class CourseScheduleService {
         }
         if (classSessionRepository.existsByCourseSchedule_CourseScheduleId(scheduleId)
                 || courseStaffAssignmentRepository.existsByCourseSchedule_CourseScheduleId(scheduleId)
-                || studentEnrollmentScheduleRepository.existsByCourseSchedule_CourseScheduleId(scheduleId)) {
+                || studentEnrollmentScheduleRepository.existsByCourseSchedule_CourseScheduleId(scheduleId)
+                || courseScheduleLinkRepository.existsByCourseSchedule_CourseScheduleId(scheduleId)) {
             throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
-                    "A course schedule with related sessions, enrollments, or staff assignments cannot be deleted");
+                    "A course schedule with related sessions, enrollments, staff assignments, or linked courses cannot be deleted");
         }
         repository.delete(schedule);
         bumpScheduleCrossDomains();

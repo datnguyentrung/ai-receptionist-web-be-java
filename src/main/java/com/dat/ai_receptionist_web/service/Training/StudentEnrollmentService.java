@@ -15,6 +15,7 @@ import com.dat.ai_receptionist_web.error.code.FinanceErrorCode;
 import com.dat.ai_receptionist_web.error.code.TrainingErrorCode;
 import com.dat.ai_receptionist_web.mapper.Training.StudentEnrollmentMapper;
 import com.dat.ai_receptionist_web.mapper.Catalog.CourseScheduleMapper;
+import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleLinkRepository;
 import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleRepository;
 import com.dat.ai_receptionist_web.repository.Core.PersonRepository;
 import com.dat.ai_receptionist_web.repository.Finance.CoursePurchaseRepository;
@@ -54,6 +55,7 @@ public class StudentEnrollmentService {
     private final PersonRepository personRepository;
     private final CoursePurchaseRepository coursePurchaseRepository;
     private final CourseScheduleRepository courseScheduleRepository;
+    private final CourseScheduleLinkRepository courseScheduleLinkRepository;
     private final StudentEnrollmentScheduleRepository studentEnrollmentScheduleRepository;
     private final CourseScheduleMapper courseScheduleMapper;
     private final PersonCodePolicy personCodePolicy;
@@ -65,6 +67,7 @@ public class StudentEnrollmentService {
     @Autowired(required = false)
     private CacheInvalidator cacheInvalidator;
     private final CourseScheduleLearningProgressService courseScheduleLearningProgressService;
+    private final CourseParticipationRoleGuard participationRoleGuard;
 
     @Transactional(readOnly = true)
     public List<PersonDTO.BriefResponse> getStudentPersonsByCourseId(UUID courseId) {
@@ -156,10 +159,15 @@ public class StudentEnrollmentService {
         personCodePolicy.requireStudent(studentPerson);
         var purchase = coursePurchaseRepository.findById(request.coursePurchaseId())
                 .orElseThrow(() -> new ApiException(FinanceErrorCode.COURSE_PURCHASE_NOT_FOUND));
-        var schedules = resolveSchedules(request.courseScheduleIds(), request.startDate(), request.endDate());
-        schedules.stream().map(link -> link.getCourseSchedule().getCourse().getCourseId()).distinct()
-                .forEach(courseId -> accessPolicy.requireCanManageCoursePeriod(
-                        context, courseId, request.startDate(), request.endDate()));
+        var schedules = resolveSchedules(purchase, request.courseScheduleIds(), request.startDate(), request.endDate());
+        List<UUID> courseIds = schedules.stream()
+                .map(link -> link.getCourseSchedule().getCourse().getCourseId())
+                .distinct()
+                .toList();
+        courseIds.forEach(courseId -> accessPolicy.requireCanManageCoursePeriod(
+                context, courseId, request.startDate(), request.endDate()));
+        participationRoleGuard.assertNoStaffConflictForStudent(
+                studentPerson.getPersonId(), courseIds, request.startDate(), request.endDate(), request.status());
 
         var entity = new com.dat.ai_receptionist_web.domain.Training.StudentEnrollment();
         entity.setStudentPerson(studentPerson);
@@ -177,6 +185,8 @@ public class StudentEnrollmentService {
     @Transactional
     public StudentEnrollmentDTO.Response update(UUID id, StudentEnrollmentDTO.UpdateRequest request) {
         AccessContext context = currentAccessContextResolver.current();
+        UUID existingPersonId = repository.findStudentPersonIdById(id).orElse(null);
+        participationRoleGuard.lockPersons(java.util.Arrays.asList(existingPersonId, request.studentPersonId()));
         var entity = findManageable(id, context);
         StudentEnrollmentStatus previousStatus = entity.getStatus();
         var studentPerson = personRepository.findById(request.studentPersonId())
@@ -184,10 +194,15 @@ public class StudentEnrollmentService {
         personCodePolicy.requireStudent(studentPerson);
         var purchase = coursePurchaseRepository.findById(request.coursePurchaseId())
                 .orElseThrow(() -> new ApiException(FinanceErrorCode.COURSE_PURCHASE_NOT_FOUND));
-        var schedules = resolveSchedules(request.courseScheduleIds(), request.startDate(), request.endDate());
-        schedules.stream().map(link -> link.getCourseSchedule().getCourse().getCourseId()).distinct()
-                .forEach(courseId -> accessPolicy.requireCanManageCoursePeriod(
-                        context, courseId, request.startDate(), request.endDate()));
+        var schedules = resolveSchedules(purchase, request.courseScheduleIds(), request.startDate(), request.endDate());
+        List<UUID> courseIds = schedules.stream()
+                .map(link -> link.getCourseSchedule().getCourse().getCourseId())
+                .distinct()
+                .toList();
+        courseIds.forEach(courseId -> accessPolicy.requireCanManageCoursePeriod(
+                context, courseId, request.startDate(), request.endDate()));
+        participationRoleGuard.checkNoStaffConflictForStudent(
+                studentPerson.getPersonId(), courseIds, request.startDate(), request.endDate(), request.status());
 
         entity.setStudentPerson(studentPerson);
         entity.setCoursePurchase(purchase);
@@ -267,7 +282,7 @@ public class StudentEnrollmentService {
                 Map.of(
                         "studentEnrollmentId", enrollment.getStudentEnrollmentId(),
                         "personId", enrollment.getStudentPerson().getPersonId(),
-                        "status", enrollment.getStatus().name()),
+                        "enrollmentStatus", enrollment.getStatus().name()),
                 null
         ));
     }
@@ -289,6 +304,7 @@ public class StudentEnrollmentService {
     }
 
     private LinkedHashSet<com.dat.ai_receptionist_web.domain.Training.StudentEnrollmentSchedule> resolveSchedules(
+            com.dat.ai_receptionist_web.domain.Finance.CoursePurchase purchase,
             java.util.List<UUID> scheduleIds, LocalDate start, LocalDate end) {
         if (scheduleIds == null || scheduleIds.isEmpty()) {
             throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT, "At least one course schedule is required");
@@ -303,6 +319,17 @@ public class StudentEnrollmentService {
             throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND);
         }
 
+        UUID planCourseId = purchase != null && purchase.getTrainingPlan() != null
+                ? purchase.getTrainingPlan().getCourse().getCourseId()
+                : null;
+        Map<UUID, com.dat.ai_receptionist_web.domain.Catalog.CourseScheduleLink> linksByScheduleId =
+                planCourseId == null ? Map.of()
+                        : courseScheduleLinkRepository.findActiveByCourseIdAndScheduleIds(planCourseId, uniqueScheduleIds).stream()
+                                .collect(Collectors.toMap(
+                                        l -> l.getCourseSchedule().getCourseScheduleId(),
+                                        l -> l,
+                                        (left, right) -> left));
+
         LinkedHashSet<com.dat.ai_receptionist_web.domain.Training.StudentEnrollmentSchedule> links = new LinkedHashSet<>();
         for (UUID id : uniqueScheduleIds) {
             var courseSchedule = schedulesById.get(id);
@@ -310,8 +337,12 @@ public class StudentEnrollmentService {
                     || (courseSchedule.getEndDate() != null && courseSchedule.getEndDate().isBefore(start))) {
                 throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT, "Course schedule does not apply to enrollment period");
             }
+            var sharedLink = linksByScheduleId.get(id);
+            var slotType = (sharedLink != null && (planCourseId != null && !planCourseId.equals(courseSchedule.getCourse().getCourseId())))
+                    ? sharedLink.getSessionType()
+                    : courseSchedule.getSessionType();
             links.add(com.dat.ai_receptionist_web.domain.Training.StudentEnrollmentSchedule.builder()
-                    .courseSchedule(courseSchedule).effectiveFrom(start).build());
+                    .courseSchedule(courseSchedule).slotType(slotType).effectiveFrom(start).build());
         }
         return links;
     }

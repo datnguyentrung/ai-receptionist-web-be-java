@@ -11,6 +11,7 @@ import com.dat.ai_receptionist_web.dto.Training.CourseStaffAssignmentDTO;
 import com.dat.ai_receptionist_web.enums.Training.AssignmentType;
 import com.dat.ai_receptionist_web.mapper.Catalog.CourseScheduleMapper;
 import com.dat.ai_receptionist_web.repository.Catalog.CourseRepository;
+import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleLinkRepository;
 import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleRepository;
 import com.dat.ai_receptionist_web.repository.Core.BranchRepository;
 import com.dat.ai_receptionist_web.repository.Training.ClassSessionRepository;
@@ -40,6 +41,7 @@ class CourseScheduleServiceTest {
         CourseStaffAssignmentService assignmentService = mock(CourseStaffAssignmentService.class);
         CourseScheduleService service = new CourseScheduleService(
                 repository,
+                mock(CourseScheduleLinkRepository.class),
                 mock(CourseRepository.class),
                 mock(BranchRepository.class),
                 mapper,
@@ -155,7 +157,7 @@ class CourseScheduleServiceTest {
         when(repository.findCourseIdByScheduleId(any())).thenReturn(Optional.of(courseId));
         when(courses.findByIdForUpdate(courseId)).thenReturn(Optional.of(Course.builder().courseId(courseId).build()));
         CourseScheduleService service = new CourseScheduleService(
-                repository, courses, branches, mock(CourseScheduleMapper.class),
+                repository, mock(CourseScheduleLinkRepository.class), courses, branches, mock(CourseScheduleMapper.class),
                 assignmentService, mock(ClassSessionRepository.class),
                 mock(CourseStaffAssignmentRepository.class), mock(StudentEnrollmentScheduleRepository.class),
                 mock(CourseScheduleLearningProgressService.class), mock(CourseScheduleTypeChangeService.class), mock(com.dat.ai_receptionist_web.service.Core.PersonFaceImageUrlResolver.class));
@@ -188,7 +190,7 @@ class CourseScheduleServiceTest {
         when(repository.findCourseIdByScheduleId(any())).thenReturn(Optional.of(courseId));
         when(courses.findByIdForUpdate(courseId)).thenReturn(Optional.of(Course.builder().courseId(courseId).build()));
         CourseScheduleService service = new CourseScheduleService(
-                repository, courses, branches, mock(CourseScheduleMapper.class),
+                repository, mock(CourseScheduleLinkRepository.class), courses, branches, mock(CourseScheduleMapper.class),
                 assignmentService, mock(ClassSessionRepository.class),
                 mock(CourseStaffAssignmentRepository.class), mock(StudentEnrollmentScheduleRepository.class),
                 mock(CourseScheduleLearningProgressService.class), mock(CourseScheduleTypeChangeService.class), mock(com.dat.ai_receptionist_web.service.Core.PersonFaceImageUrlResolver.class));
@@ -223,6 +225,7 @@ class CourseScheduleServiceTest {
     ) {
         return new CourseScheduleService(
                 repository,
+                mock(CourseScheduleLinkRepository.class),
                 mock(CourseRepository.class),
                 mock(BranchRepository.class),
                 mock(CourseScheduleMapper.class),

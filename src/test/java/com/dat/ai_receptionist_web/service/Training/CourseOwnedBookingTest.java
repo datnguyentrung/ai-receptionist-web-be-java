@@ -21,7 +21,7 @@ class CourseOwnedBookingTest {
  StudentSessionBookingDTO.SessionOption other=ReflectionTestUtils.invokeMethod(service,"makeupOption",enrollment,source,target,List.of(),0L);assertThat(other.bookable()).isFalse();
  }
  @Test void scheduleChangeStaysInCourseAndSessionType(){
- var service=new EnrollmentScheduleChangeRequestService(mock(EnrollmentScheduleChangeRequestRepository.class),mock(StudentEnrollmentScheduleRepository.class),mock(CourseScheduleRepository.class),mock(UserRepository.class),mock(CurrentAccessContextResolver.class));
+ var service=new EnrollmentScheduleChangeRequestService(mock(EnrollmentScheduleChangeRequestRepository.class),mock(StudentEnrollmentScheduleRepository.class),mock(CourseScheduleRepository.class),mock(com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleLinkRepository.class),mock(UserRepository.class),mock(CurrentAccessContextResolver.class),mock(CourseParticipationRoleGuard.class));
  var course=Course.builder().courseId(UUID.randomUUID()).capacity(10).build();
  var enrollment=StudentEnrollment.builder().startDate(LocalDate.now()).endDate(LocalDate.now().plusMonths(1)).coursePurchase(CoursePurchase.builder().trainingPlan(TrainingPlan.builder().course(course).build()).build()).build();
  var current=StudentEnrollmentSchedule.builder().studentEnrollmentScheduleId(UUID.randomUUID()).studentEnrollment(enrollment).courseSchedule(CourseSchedule.builder().courseScheduleId(UUID.randomUUID()).sessionType(SessionType.REQUIRED).build()).build();

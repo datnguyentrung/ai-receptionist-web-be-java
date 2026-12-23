@@ -13,6 +13,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface StudentEnrollmentRepository extends JpaRepository<StudentEnrollment, UUID> {
+    @Query("select e.studentPerson.personId from StudentEnrollment e where e.studentEnrollmentId = :id")
+    Optional<UUID> findStudentPersonIdById(@Param("id") UUID id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         select e from StudentEnrollment e

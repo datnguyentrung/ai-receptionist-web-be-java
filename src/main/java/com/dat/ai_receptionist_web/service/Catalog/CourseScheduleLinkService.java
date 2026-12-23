@@ -1,0 +1,138 @@
+package com.dat.ai_receptionist_web.service.Catalog;
+
+import com.dat.ai_receptionist_web.cache.CacheDomain;
+import com.dat.ai_receptionist_web.cache.CacheInvalidator;
+import com.dat.ai_receptionist_web.domain.Catalog.Course;
+import com.dat.ai_receptionist_web.domain.Catalog.CourseSchedule;
+import com.dat.ai_receptionist_web.domain.Catalog.CourseScheduleLink;
+import com.dat.ai_receptionist_web.dto.Catalog.CourseScheduleLinkDTO;
+import com.dat.ai_receptionist_web.enums.Core.ScheduleStatus;
+import com.dat.ai_receptionist_web.error.ApiException;
+import com.dat.ai_receptionist_web.error.code.CatalogErrorCode;
+import com.dat.ai_receptionist_web.mapper.Catalog.CourseScheduleMapper;
+import com.dat.ai_receptionist_web.repository.Catalog.CourseRepository;
+import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleLinkRepository;
+import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class CourseScheduleLinkService {
+    private final CourseScheduleLinkRepository repository;
+    private final CourseRepository courseRepository;
+    private final CourseScheduleRepository courseScheduleRepository;
+    private final CourseScheduleMapper courseScheduleMapper;
+
+    @Autowired(required = false)
+    private CacheInvalidator cacheInvalidator;
+
+    @Transactional(readOnly = true)
+    public List<CourseScheduleLinkDTO.Response> listByCourse(UUID courseId) {
+        if (!courseRepository.existsById(courseId)) {
+            throw new ApiException(CatalogErrorCode.COURSE_NOT_FOUND);
+        }
+        return repository.findDetailedByCourseId(courseId).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public CourseScheduleLinkDTO.Response create(UUID courseId, CourseScheduleLinkDTO.CreateRequest request) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_NOT_FOUND));
+        CourseSchedule schedule = courseScheduleRepository.findDetailedById(request.courseScheduleId())
+                .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND));
+
+        if (schedule.getCourse().getCourseId().equals(courseId)) {
+            throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
+                    "Không cần liên kết lịch gốc của chính khóa học này.");
+        }
+        if (schedule.getStatus() != ScheduleStatus.ACTIVE || schedule.getSuccessorScheduleId() != null) {
+            throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
+                    "Chỉ có thể liên kết lịch học đang hoạt động và chưa bị thay thế.");
+        }
+        if (repository.existsByCourse_CourseIdAndCourseSchedule_CourseScheduleId(courseId, request.courseScheduleId())) {
+            throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
+                    "Lịch học này đã được liên kết với khóa học.");
+        }
+        validateDates(request.startDate(), request.endDate());
+
+        CourseScheduleLink link = CourseScheduleLink.builder()
+                .course(course)
+                .courseSchedule(schedule)
+                .sessionType(request.sessionType())
+                .status(ScheduleStatus.ACTIVE)
+                .startDate(request.startDate())
+                .endDate(request.endDate())
+                .build();
+        CourseScheduleLink saved = repository.save(link);
+        bumpCrossDomains();
+        return toResponse(saved);
+    }
+
+    @Transactional
+    public CourseScheduleLinkDTO.Response update(
+            UUID courseId, UUID linkId, CourseScheduleLinkDTO.UpdateRequest request) {
+        CourseScheduleLink link = repository.findDetailedByCourseIdAndId(courseId, linkId)
+                .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND,
+                        "Course schedule link not found"));
+        validateDates(request.startDate(), request.endDate());
+        link.setSessionType(request.sessionType());
+        link.setStatus(request.status());
+        link.setStartDate(request.startDate());
+        link.setEndDate(request.endDate());
+        CourseScheduleLink saved = repository.save(link);
+        bumpCrossDomains();
+        return toResponse(saved);
+    }
+
+    @Transactional
+    public void delete(UUID courseId, UUID linkId) {
+        CourseScheduleLink link = repository.findDetailedByCourseIdAndId(courseId, linkId)
+                .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND,
+                        "Course schedule link not found"));
+        repository.delete(link);
+        bumpCrossDomains();
+    }
+
+    private void validateDates(LocalDate startDate, LocalDate endDate) {
+        if (startDate != null && endDate != null && endDate.isBefore(startDate)) {
+            throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
+                    "Link end date must not precede start date");
+        }
+    }
+
+    private CourseScheduleLinkDTO.Response toResponse(CourseScheduleLink link) {
+        return new CourseScheduleLinkDTO.Response(
+                link.getCourseScheduleLinkId(),
+                link.getCourse().getCourseId(),
+                courseScheduleMapper.toSimpleResponse(link.getCourseSchedule()),
+                link.getSessionType(),
+                link.getStatus(),
+                link.getStartDate(),
+                link.getEndDate(),
+                link.getCreatedAt(),
+                link.getUpdatedAt()
+        );
+    }
+
+    private void bumpCrossDomains() {
+        if (cacheInvalidator == null) {
+            return;
+        }
+        cacheInvalidator.bumpCurrentTenantEpochAfterCommit(
+                CacheDomain.SCHEDULE,
+                CacheDomain.PLAN,
+                CacheDomain.COURSE,
+                CacheDomain.ENROLLMENT,
+                CacheDomain.SESSION
+        );
+    }
+}

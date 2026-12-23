@@ -69,7 +69,8 @@ class CourseStaffAssignmentServiceTest {
                 mock(PersonCodePolicy.class),
                 contextResolver,
                 accessPolicy,
-                mock(CourseScheduleLearningProgressService.class)
+                mock(CourseScheduleLearningProgressService.class),
+                mock(CourseParticipationRoleGuard.class)
         );
         when(contextResolver.current()).thenReturn(context);
         when(scheduleRepository.findDetailedById(scheduleId)).thenReturn(Optional.of(schedule));
@@ -120,7 +121,8 @@ class CourseStaffAssignmentServiceTest {
                 mock(PersonCodePolicy.class),
                 contextResolver,
                 accessPolicy,
-                mock(CourseScheduleLearningProgressService.class)
+                mock(CourseScheduleLearningProgressService.class),
+                mock(CourseParticipationRoleGuard.class)
         );
         when(contextResolver.current()).thenReturn(context);
         when(personRepository.findById(personId)).thenReturn(Optional.of(staff));
@@ -175,7 +177,8 @@ class CourseStaffAssignmentServiceTest {
                 mock(PersonCodePolicy.class),
                 contextResolver,
                 accessPolicy,
-                mock(CourseScheduleLearningProgressService.class)
+                mock(CourseScheduleLearningProgressService.class),
+                mock(CourseParticipationRoleGuard.class)
         );
         when(contextResolver.current()).thenReturn(context);
         when(personRepository.findById(personId)).thenReturn(Optional.of(staff));
@@ -212,7 +215,8 @@ class CourseStaffAssignmentServiceTest {
                 mock(PersonCodePolicy.class),
                 mock(CurrentAccessContextResolver.class),
                 mock(CourseStaffAssignmentAccessPolicy.class),
-                mock(CourseScheduleLearningProgressService.class)
+                mock(CourseScheduleLearningProgressService.class),
+                mock(CourseParticipationRoleGuard.class)
         );
         LocalDate today = LocalDate.of(2026, 10, 16);
         UUID firstScheduleId = UUID.randomUUID();
@@ -256,7 +260,8 @@ class CourseStaffAssignmentServiceTest {
                 mock(PersonCodePolicy.class),
                 contextResolver,
                 accessPolicy,
-                mock(CourseScheduleLearningProgressService.class)
+                mock(CourseScheduleLearningProgressService.class),
+                mock(CourseParticipationRoleGuard.class)
         );
         UUID assignmentId = UUID.randomUUID();
         UUID courseId = UUID.randomUUID();
@@ -275,6 +280,149 @@ class CourseStaffAssignmentServiceTest {
         service.delete(assignmentId);
 
         verify(repository).delete(assignment);
+    }
+
+    @Test
+    void createBatchGuardsDistinctCourseIdsOnceAndRejectsOnRoleConflict() {
+        CourseStaffAssignmentRepository repository = mock(CourseStaffAssignmentRepository.class);
+        CourseScheduleRepository scheduleRepository = mock(CourseScheduleRepository.class);
+        PersonRepository personRepository = mock(PersonRepository.class);
+        CurrentAccessContextResolver contextResolver = mock(CurrentAccessContextResolver.class);
+        CourseStaffAssignmentAccessPolicy accessPolicy = mock(CourseStaffAssignmentAccessPolicy.class);
+        CourseParticipationRoleGuard roleGuard = mock(CourseParticipationRoleGuard.class);
+        UUID firstScheduleId = UUID.randomUUID();
+        UUID secondScheduleId = UUID.randomUUID();
+        UUID courseId = UUID.randomUUID();
+        UUID personId = UUID.randomUUID();
+        LocalDate start = LocalDate.of(2026, 10, 16);
+        LocalDate end = LocalDate.of(2026, 11, 16);
+        Course course = Course.builder().courseId(courseId).build();
+        CourseSchedule firstSchedule = CourseSchedule.builder()
+                .courseScheduleId(firstScheduleId).course(course).startDate(LocalDate.of(2026, 1, 1)).build();
+        CourseSchedule secondSchedule = CourseSchedule.builder()
+                .courseScheduleId(secondScheduleId).course(course).startDate(LocalDate.of(2026, 1, 1)).build();
+        Person staff = Person.builder().personId(personId).fullName("Coach").build();
+        AccessContext context = new AccessContext(UUID.randomUUID(), null, UUID.randomUUID(), null, Set.of(), Set.of());
+        CourseStaffAssignmentService service = new CourseStaffAssignmentService(
+                repository, mock(CourseStaffAssignmentMapper.class), personRepository, scheduleRepository,
+                mock(PersonCodePolicy.class), contextResolver, accessPolicy,
+                mock(CourseScheduleLearningProgressService.class), roleGuard);
+
+        when(contextResolver.current()).thenReturn(context);
+        when(personRepository.findById(personId)).thenReturn(Optional.of(staff));
+        when(scheduleRepository.findDetailedById(firstScheduleId)).thenReturn(Optional.of(firstSchedule));
+        when(scheduleRepository.findDetailedById(secondScheduleId)).thenReturn(Optional.of(secondSchedule));
+        doThrow(new ApiException(TrainingErrorCode.COURSE_PARTICIPATION_ROLE_CONFLICT))
+                .when(roleGuard).assertNoStudentConflictForStaff(personId, Set.of(courseId), start, end, CourseStaffAssignmentStatus.ACTIVE);
+
+        var request = new CourseStaffAssignmentDTO.BatchCreateRequest(
+                personId, List.of(firstScheduleId, secondScheduleId), AssignmentType.ASSISTANT_COACH,
+                start, end, CourseStaffAssignmentStatus.ACTIVE, null);
+
+        assertThatThrownBy(() -> service.createBatch(request))
+                .isInstanceOfSatisfying(ApiException.class, ex ->
+                        assertThat(ex.getErrorCode()).isEqualTo(TrainingErrorCode.COURSE_PARTICIPATION_ROLE_CONFLICT));
+        verify(roleGuard, times(1)).assertNoStudentConflictForStaff(personId, Set.of(courseId), start, end, CourseStaffAssignmentStatus.ACTIVE);
+        verify(repository, never()).saveAll(anyList());
+    }
+
+    @Test
+    void updateLocksOldAndNewStaffPersonsBeforeReadingAndChecksConflict() {
+        CourseStaffAssignmentRepository repository = mock(CourseStaffAssignmentRepository.class);
+        CourseScheduleRepository scheduleRepository = mock(CourseScheduleRepository.class);
+        PersonRepository personRepository = mock(PersonRepository.class);
+        CurrentAccessContextResolver contextResolver = mock(CurrentAccessContextResolver.class);
+        CourseStaffAssignmentAccessPolicy accessPolicy = mock(CourseStaffAssignmentAccessPolicy.class);
+        CourseParticipationRoleGuard roleGuard = mock(CourseParticipationRoleGuard.class);
+        UUID assignmentId = UUID.randomUUID();
+        UUID oldPersonId = UUID.randomUUID();
+        UUID newPersonId = UUID.randomUUID();
+        UUID scheduleId = UUID.randomUUID();
+        UUID courseId = UUID.randomUUID();
+        LocalDate start = LocalDate.of(2026, 10, 1);
+        LocalDate end = LocalDate.of(2026, 11, 1);
+        AccessContext context = new AccessContext(UUID.randomUUID(), null, UUID.randomUUID(), null, Set.of(), Set.of());
+        TrainingAccessScope scope = new TrainingAccessScope(true, false, false, false, false);
+        CourseSchedule schedule = CourseSchedule.builder()
+                .courseScheduleId(scheduleId).course(Course.builder().courseId(courseId).build())
+                .startDate(start.minusDays(1)).build();
+        CourseStaffAssignment existing = CourseStaffAssignment.builder()
+                .courseStaffAssignmentId(assignmentId)
+                .staffPerson(Person.builder().personId(oldPersonId).build())
+                .courseSchedule(schedule).startDate(start).build();
+        CourseStaffAssignmentService service = new CourseStaffAssignmentService(
+                repository, mock(CourseStaffAssignmentMapper.class), personRepository, scheduleRepository,
+                mock(PersonCodePolicy.class), contextResolver, accessPolicy,
+                mock(CourseScheduleLearningProgressService.class), roleGuard);
+
+        when(contextResolver.current()).thenReturn(context);
+        when(accessPolicy.resolveWriteScope(context)).thenReturn(scope);
+        when(repository.findStaffPersonIdById(assignmentId)).thenReturn(Optional.of(oldPersonId));
+        when(repository.findAccessibleById(assignmentId, context.activePersonId(), true, false, false))
+                .thenReturn(Optional.of(existing));
+        when(scheduleRepository.findDetailedById(scheduleId)).thenReturn(Optional.of(schedule));
+        when(personRepository.findById(newPersonId)).thenReturn(Optional.of(Person.builder().personId(newPersonId).build()));
+        doThrow(new ApiException(TrainingErrorCode.COURSE_PARTICIPATION_ROLE_CONFLICT))
+                .when(roleGuard).checkNoStudentConflictForStaff(newPersonId, List.of(courseId), start, end, CourseStaffAssignmentStatus.ACTIVE);
+
+        var request = new CourseStaffAssignmentDTO.UpdateRequest(
+                newPersonId, scheduleId, AssignmentType.ASSISTANT_COACH, start, end, CourseStaffAssignmentStatus.ACTIVE, null);
+
+        assertThatThrownBy(() -> service.update(assignmentId, request))
+                .isInstanceOfSatisfying(ApiException.class, ex ->
+                        assertThat(ex.getErrorCode()).isEqualTo(TrainingErrorCode.COURSE_PARTICIPATION_ROLE_CONFLICT));
+
+        var order = inOrder(repository, roleGuard);
+        order.verify(repository).findStaffPersonIdById(assignmentId);
+        order.verify(roleGuard).lockPersons(List.of(oldPersonId, newPersonId));
+        order.verify(repository).findAccessibleById(assignmentId, context.activePersonId(), true, false, false);
+        order.verify(roleGuard).checkNoStudentConflictForStaff(newPersonId, List.of(courseId), start, end, CourseStaffAssignmentStatus.ACTIVE);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void endLocksStaffPersonAndGuardsEndedStatusAgainstStudentConflict() {
+        CourseStaffAssignmentRepository repository = mock(CourseStaffAssignmentRepository.class);
+        CurrentAccessContextResolver contextResolver = mock(CurrentAccessContextResolver.class);
+        CourseStaffAssignmentAccessPolicy accessPolicy = mock(CourseStaffAssignmentAccessPolicy.class);
+        CourseParticipationRoleGuard roleGuard = mock(CourseParticipationRoleGuard.class);
+        UUID assignmentId = UUID.randomUUID();
+        UUID staffPersonId = UUID.randomUUID();
+        UUID courseId = UUID.randomUUID();
+        LocalDate start = LocalDate.now().minusDays(10);
+        LocalDate expectedEnd = LocalDate.now();
+        AccessContext context = new AccessContext(UUID.randomUUID(), null, UUID.randomUUID(), null, Set.of(), Set.of());
+        TrainingAccessScope scope = new TrainingAccessScope(true, false, false, false, false);
+        CourseStaffAssignment existing = CourseStaffAssignment.builder()
+                .courseStaffAssignmentId(assignmentId)
+                .staffPerson(Person.builder().personId(staffPersonId).build())
+                .courseSchedule(CourseSchedule.builder().course(Course.builder().courseId(courseId).build()).build())
+                .startDate(start)
+                .assignmentStatus(CourseStaffAssignmentStatus.CANCELLED)
+                .build();
+        CourseStaffAssignmentService service = new CourseStaffAssignmentService(
+                repository, mock(CourseStaffAssignmentMapper.class), mock(PersonRepository.class),
+                mock(CourseScheduleRepository.class), mock(PersonCodePolicy.class), contextResolver,
+                accessPolicy, mock(CourseScheduleLearningProgressService.class), roleGuard);
+
+        when(contextResolver.current()).thenReturn(context);
+        when(accessPolicy.resolveWriteScope(context)).thenReturn(scope);
+        when(repository.findStaffPersonIdById(assignmentId)).thenReturn(Optional.of(staffPersonId));
+        when(repository.findAccessibleById(assignmentId, context.activePersonId(), true, false, false))
+                .thenReturn(Optional.of(existing));
+        doThrow(new ApiException(TrainingErrorCode.COURSE_PARTICIPATION_ROLE_CONFLICT))
+                .when(roleGuard).checkNoStudentConflictForStaff(staffPersonId, List.of(courseId), start, expectedEnd, CourseStaffAssignmentStatus.ENDED);
+
+        assertThatThrownBy(() -> service.end(assignmentId))
+                .isInstanceOfSatisfying(ApiException.class, ex ->
+                        assertThat(ex.getErrorCode()).isEqualTo(TrainingErrorCode.COURSE_PARTICIPATION_ROLE_CONFLICT));
+
+        var order = inOrder(repository, roleGuard);
+        order.verify(repository).findStaffPersonIdById(assignmentId);
+        order.verify(roleGuard).lockPerson(staffPersonId);
+        order.verify(repository).findAccessibleById(assignmentId, context.activePersonId(), true, false, false);
+        order.verify(roleGuard).checkNoStudentConflictForStaff(staffPersonId, List.of(courseId), start, expectedEnd, CourseStaffAssignmentStatus.ENDED);
+        verify(repository, never()).save(any());
     }
 
     private CourseStaffAssignment assignment(UUID scheduleId, String name, AssignmentType type) {

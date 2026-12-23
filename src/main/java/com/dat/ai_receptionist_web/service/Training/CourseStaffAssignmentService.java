@@ -61,6 +61,7 @@ public class CourseStaffAssignmentService {
     @Autowired(required = false)
     private CacheInvalidator cacheInvalidator;
     private final CourseScheduleLearningProgressService courseScheduleLearningProgressService;
+    private final CourseParticipationRoleGuard participationRoleGuard;
 
     @Transactional(readOnly = true)
     public PageResponse<CourseStaffAssignmentDTO.SimpleResponse> list(
@@ -158,6 +159,12 @@ public class CourseStaffAssignmentService {
         var staffPerson = personRepository.findById(request.staffPersonId())
                 .orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND));
         personCodePolicy.requireSystemEmployee(staffPerson);
+        participationRoleGuard.assertNoStudentConflictForStaff(
+                staffPerson.getPersonId(),
+                List.of(courseSchedule.getCourse().getCourseId()),
+                request.startDate(),
+                request.endDate(),
+                request.assignmentStatus());
         entity.setStaffPerson(staffPerson);
         entity.setCourseSchedule(courseSchedule);
         entity.setAssignmentType(request.assignmentType());
@@ -179,13 +186,16 @@ public class CourseStaffAssignmentService {
         personCodePolicy.requireSystemEmployee(staffPerson);
 
         Set<UUID> uniqueScheduleIds = new LinkedHashSet<>(request.courseScheduleIds());
+        Set<UUID> distinctCourseIds = new LinkedHashSet<>();
         List<CourseStaffAssignment> toSave = new ArrayList<>(uniqueScheduleIds.size());
 
         for (UUID courseScheduleId : uniqueScheduleIds) {
             var courseSchedule = courseScheduleRepository.findDetailedById(courseScheduleId)
                     .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND));
+            UUID courseId = courseSchedule.getCourse().getCourseId();
+            distinctCourseIds.add(courseId);
             accessPolicy.requireCanManagePeriod(
-                    context, courseSchedule.getCourse().getCourseId(), request.startDate(), request.endDate());
+                    context, courseId, request.startDate(), request.endDate());
             validateAssignment(courseScheduleId, request.assignmentType(), request.startDate(),
                     request.endDate(), request.assignmentStatus(), null,
                     courseSchedule.getStartDate(), courseSchedule.getEndDate());
@@ -201,6 +211,13 @@ public class CourseStaffAssignmentService {
             toSave.add(entity);
         }
 
+        participationRoleGuard.assertNoStudentConflictForStaff(
+                staffPerson.getPersonId(),
+                distinctCourseIds,
+                request.startDate(),
+                request.endDate(),
+                request.assignmentStatus());
+
         List<CourseStaffAssignment> saved = repository.saveAll(toSave);
         for (CourseStaffAssignment assignment : saved) {
             publishStaffAssignmentEvent(NotificationEventCode.STAFF_ASSIGNMENT_CREATED, null, assignment);
@@ -212,6 +229,8 @@ public class CourseStaffAssignmentService {
     @Transactional
     public CourseStaffAssignmentDTO.Response update(UUID id, CourseStaffAssignmentDTO.UpdateRequest request) {
         AccessContext context = currentAccessContextResolver.current();
+        UUID existingStaffPersonId = repository.findStaffPersonIdById(id).orElse(null);
+        participationRoleGuard.lockPersons(java.util.Arrays.asList(existingStaffPersonId, request.staffPersonId()));
         var entity = findAccessible(id, context, accessPolicy.resolveWriteScope(context));
         var courseSchedule = courseScheduleRepository.findDetailedById(request.courseScheduleId())
                 .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND));
@@ -222,6 +241,12 @@ public class CourseStaffAssignmentService {
         var staffPerson = personRepository.findById(request.staffPersonId())
                 .orElseThrow(() -> new ApiException(CoreErrorCode.PERSON_NOT_FOUND));
         personCodePolicy.requireSystemEmployee(staffPerson);
+        participationRoleGuard.checkNoStudentConflictForStaff(
+                staffPerson.getPersonId(),
+                List.of(courseSchedule.getCourse().getCourseId()),
+                request.startDate(),
+                request.endDate(),
+                request.assignmentStatus());
         entity.setStaffPerson(staffPerson);
         entity.setCourseSchedule(courseSchedule);
         mapper.updateEntity(request, entity);
@@ -239,7 +264,16 @@ public class CourseStaffAssignmentService {
     @Transactional
     public CourseStaffAssignmentDTO.Response end(UUID id) {
         AccessContext context = currentAccessContextResolver.current();
+        UUID lockedStaffPersonId = repository.findStaffPersonIdById(id).orElse(null);
+        if (lockedStaffPersonId != null) {
+            participationRoleGuard.lockPerson(lockedStaffPersonId);
+        }
         var entity = findAccessible(id, context, accessPolicy.resolveWriteScope(context));
+        UUID actualStaffPersonId = entity.getStaffPerson().getPersonId();
+        if (!java.util.Objects.equals(lockedStaffPersonId, actualStaffPersonId)) {
+            throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
+                    "Staff assignment owner changed concurrently; please retry");
+        }
         var courseSchedule = entity.getCourseSchedule();
         LocalDate endDate = LocalDate.now();
         if (endDate.isBefore(entity.getStartDate())) {
@@ -250,6 +284,12 @@ public class CourseStaffAssignmentService {
         }
         accessPolicy.requireCanManagePeriod(
                 context, courseSchedule.getCourse().getCourseId(), entity.getStartDate(), endDate);
+        participationRoleGuard.checkNoStudentConflictForStaff(
+                actualStaffPersonId,
+                List.of(courseSchedule.getCourse().getCourseId()),
+                entity.getStartDate(),
+                endDate,
+                CourseStaffAssignmentStatus.ENDED);
         entity.setEndDate(endDate);
         entity.setAssignmentStatus(CourseStaffAssignmentStatus.ENDED);
         CourseStaffAssignment saved = repository.save(entity);

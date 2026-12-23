@@ -216,4 +216,99 @@ class CourseScheduleTypeChangeServiceTest {
         assertThat(policy.requiresEffectiveDate()).isTrue();
         assertThat(policy.suggestedEffectiveFrom()).isEqualTo(cut.plusWeeks(1));
     }
+
+    @Test void splitLinksAndSplitStaffKeepSameCourseIdAndPreserveExactUnionOfIntervals() {
+        generateSuccessor();
+        var e = enrollment(1, 1);
+        var splitLink = link(e, old);
+        var another = CourseSchedule.builder().courseScheduleId(UUID.randomUUID()).course(old.getCourse())
+                .startDate(old.getStartDate()).sessionType(SessionType.STANDARD).build();
+        var remaining = link(e, another);
+
+        var futureOnlyEnrollment = enrollment(1, 1);
+        futureOnlyEnrollment.setStartDate(cut);
+        var futureLink = StudentEnrollmentSchedule.builder()
+                .studentEnrollmentScheduleId(UUID.randomUUID())
+                .studentEnrollment(futureOnlyEnrollment)
+                .courseSchedule(old)
+                .effectiveFrom(cut)
+                .effectiveTo(cut.plusWeeks(2))
+                .status(EnrollmentScheduleStatus.ACTIVE)
+                .build();
+        var futureRemaining = link(futureOnlyEnrollment, another);
+
+        when(links.findForTypeChange(any())).thenReturn(List.of(splitLink, futureLink));
+        when(links.findDetailedByStudentEnrollmentIds(any())).thenReturn(List.of(splitLink, remaining, futureLink, futureRemaining));
+
+        var unboundedStaff = CourseStaffAssignment.builder()
+                .courseSchedule(old).startDate(old.getStartDate()).endDate(null)
+                .assignmentStatus(CourseStaffAssignmentStatus.ACTIVE).assignmentType(AssignmentType.PRIMARY_COACH).build();
+        var boundedStaff = CourseStaffAssignment.builder()
+                .courseSchedule(old).startDate(old.getStartDate()).endDate(cut.plusWeeks(3))
+                .assignmentStatus(CourseStaffAssignmentStatus.PENDING).assignmentType(AssignmentType.ASSISTANT_COACH).build();
+        var futureStaff = CourseStaffAssignment.builder()
+                .courseSchedule(old).startDate(cut.plusDays(1)).endDate(cut.plusWeeks(4))
+                .assignmentStatus(CourseStaffAssignmentStatus.ACTIVE).assignmentType(AssignmentType.TEACHING_ASSISTANT).build();
+        var cancelledStaff = CourseStaffAssignment.builder()
+                .courseSchedule(old).startDate(old.getStartDate()).endDate(null)
+                .assignmentStatus(CourseStaffAssignmentStatus.CANCELLED).assignmentType(AssignmentType.MANAGER).build();
+        var endedBeforeCutStaff = CourseStaffAssignment.builder()
+                .courseSchedule(old).startDate(old.getStartDate()).endDate(cut.minusDays(1))
+                .assignmentStatus(CourseStaffAssignmentStatus.ENDED).assignmentType(AssignmentType.ASSISTANT_COACH).build();
+
+        when(staff.findByCourseSchedule_CourseScheduleId(old.getCourseScheduleId()))
+                .thenReturn(List.of(unboundedStaff, boundedStaff, futureStaff, cancelledStaff, endedBeforeCutStaff));
+
+        List<StudentEnrollmentSchedule> newlySavedLinks = new ArrayList<>();
+        when(links.save(any())).thenAnswer(inv -> {
+            StudentEnrollmentSchedule saved = inv.getArgument(0);
+            newlySavedLinks.add(saved);
+            return saved;
+        });
+        List<CourseStaffAssignment> newlySavedStaff = new ArrayList<>();
+        when(staff.save(any())).thenAnswer(inv -> {
+            CourseStaffAssignment saved = inv.getArgument(0);
+            newlySavedStaff.add(saved);
+            return saved;
+        });
+
+        CourseSchedule target = service.change(old, SessionType.REQUIRED, cut);
+
+        // Both schedules keep exact same courseId
+        assertThat(target.getCourse().getCourseId()).isEqualTo(old.getCourse().getCourseId());
+
+        // splitLinks: [oldStart, cut-1] U [cut, e.endDate] = [oldStart, e.endDate]
+        assertThat(splitLink.getCourseSchedule()).isSameAs(old);
+        assertThat(splitLink.getEffectiveFrom()).isEqualTo(e.getStartDate());
+        assertThat(splitLink.getEffectiveTo()).isEqualTo(cut.minusDays(1));
+        assertThat(newlySavedLinks).hasSize(1);
+        assertThat(newlySavedLinks.get(0).getCourseSchedule()).isSameAs(target);
+        assertThat(newlySavedLinks.get(0).getEffectiveFrom()).isEqualTo(cut);
+        assertThat(newlySavedLinks.get(0).getEffectiveTo()).isEqualTo(e.getEndDate());
+        // futureLink starting on cut is repointed without changing dates
+        assertThat(futureLink.getCourseSchedule()).isSameAs(target);
+        assertThat(futureLink.getEffectiveFrom()).isEqualTo(cut);
+        assertThat(futureLink.getEffectiveTo()).isEqualTo(cut.plusWeeks(2));
+
+        // splitStaff: exact disjoint union for unbounded and bounded; future repointed; cancelled/ended untouched
+        assertThat(unboundedStaff.getCourseSchedule()).isSameAs(old);
+        assertThat(unboundedStaff.getEndDate()).isEqualTo(cut.minusDays(1));
+        assertThat(boundedStaff.getCourseSchedule()).isSameAs(old);
+        assertThat(boundedStaff.getEndDate()).isEqualTo(cut.minusDays(1));
+        assertThat(futureStaff.getCourseSchedule()).isSameAs(target);
+        assertThat(futureStaff.getStartDate()).isEqualTo(cut.plusDays(1));
+        assertThat(futureStaff.getEndDate()).isEqualTo(cut.plusWeeks(4));
+        assertThat(cancelledStaff.getCourseSchedule()).isSameAs(old);
+        assertThat(cancelledStaff.getEndDate()).isNull();
+        assertThat(endedBeforeCutStaff.getCourseSchedule()).isSameAs(old);
+        assertThat(endedBeforeCutStaff.getEndDate()).isEqualTo(cut.minusDays(1));
+
+        assertThat(newlySavedStaff).hasSize(2);
+        assertThat(newlySavedStaff.get(0).getCourseSchedule()).isSameAs(target);
+        assertThat(newlySavedStaff.get(0).getStartDate()).isEqualTo(cut);
+        assertThat(newlySavedStaff.get(0).getEndDate()).isNull();
+        assertThat(newlySavedStaff.get(1).getCourseSchedule()).isSameAs(target);
+        assertThat(newlySavedStaff.get(1).getStartDate()).isEqualTo(cut);
+        assertThat(newlySavedStaff.get(1).getEndDate()).isEqualTo(cut.plusWeeks(3));
+    }
 }

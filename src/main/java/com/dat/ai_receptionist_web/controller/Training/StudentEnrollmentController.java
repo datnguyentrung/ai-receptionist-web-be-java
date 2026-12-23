@@ -2,8 +2,10 @@ package com.dat.ai_receptionist_web.controller.Training;
 
 import com.dat.ai_receptionist_web.dto.Core.PersonDTO;
 import com.dat.ai_receptionist_web.dto.PageResponse;
+import com.dat.ai_receptionist_web.dto.Training.StudentCourseOverviewDTO;
 import com.dat.ai_receptionist_web.dto.Training.StudentEnrollmentDTO;
 import com.dat.ai_receptionist_web.enums.Training.StudentEnrollmentStatus;
+import com.dat.ai_receptionist_web.service.Training.StudentCourseOverviewService;
 import com.dat.ai_receptionist_web.service.Training.StudentEnrollmentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +33,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class StudentEnrollmentController {
     private final StudentEnrollmentService service;
+    private final StudentCourseOverviewService overviewService;
 
     @GetMapping
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).STUDENT_ENROLLMENT_READ.getCode())")
@@ -50,6 +53,16 @@ public class StudentEnrollmentController {
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).STUDENT_ENROLLMENT_READ.getCode())")
     public List<PersonDTO.BriefResponse> getByCourseId(@PathVariable UUID courseId) {
         return service.getStudentPersonsByCourseId(courseId);
+    }
+
+    @GetMapping("/course/{courseId}/students/{personId}/overview")
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).STUDENT_ENROLLMENT_READ.getCode())")
+    public StudentCourseOverviewDTO.Response getStudentCourseOverview(
+            @PathVariable UUID courseId,
+            @PathVariable UUID personId,
+            @RequestParam(required = false) String month
+    ) {
+        return overviewService.getOverview(courseId, personId, month);
     }
 
     @GetMapping("/{id}")

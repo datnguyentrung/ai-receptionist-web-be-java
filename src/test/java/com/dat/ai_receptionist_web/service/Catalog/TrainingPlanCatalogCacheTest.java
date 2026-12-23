@@ -17,6 +17,7 @@ import com.dat.ai_receptionist_web.mapper.Catalog.CourseMapper;
 import com.dat.ai_receptionist_web.mapper.Catalog.TrainingPlanAddonMapper;
 import com.dat.ai_receptionist_web.mapper.Catalog.TrainingPlanMapper;
 import com.dat.ai_receptionist_web.repository.Catalog.CourseRepository;
+import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleLinkRepository;
 import com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleRepository;
 import com.dat.ai_receptionist_web.repository.Catalog.TrainingPlanAddonRepository;
 import com.dat.ai_receptionist_web.repository.Catalog.TrainingPlanRepository;
@@ -218,7 +219,7 @@ class TrainingPlanCatalogCacheTest {
         TrainingPlanRegistrationService regService(
                 TrainingPlanRepository planRepo, CourseScheduleRepository scheduleRepo,
                 CourseMapper courseMapper, TrainingPlanSchedulePolicy policy) {
-            return new TrainingPlanRegistrationService(planRepo, scheduleRepo, courseMapper, policy);
+            return new TrainingPlanRegistrationService(planRepo, scheduleRepo, org.mockito.Mockito.mock(CourseScheduleLinkRepository.class), courseMapper, policy);
         }
     }
 }

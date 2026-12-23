@@ -264,7 +264,8 @@ class CacheInvalidationContractTest {
         when(repo.existsBySuccessorScheduleId(id)).thenReturn(false);
         when(repo.countByCourse_CourseId(courseId)).thenReturn(2L);
         CourseScheduleService service = new CourseScheduleService(
-                repo, mock(CourseRepository.class), mock(BranchRepository.class), mock(CourseScheduleMapper.class),
+                repo, mock(com.dat.ai_receptionist_web.repository.Catalog.CourseScheduleLinkRepository.class),
+                mock(CourseRepository.class), mock(BranchRepository.class), mock(CourseScheduleMapper.class),
                 mock(CourseStaffAssignmentService.class), mock(ClassSessionRepository.class),
                 mock(CourseStaffAssignmentRepository.class), mock(StudentEnrollmentScheduleRepository.class),
                 mock(CourseScheduleLearningProgressService.class), mock(CourseScheduleTypeChangeService.class),

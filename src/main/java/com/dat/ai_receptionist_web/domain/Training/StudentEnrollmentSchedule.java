@@ -1,7 +1,9 @@
 package com.dat.ai_receptionist_web.domain.Training;
 
 
-import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;import com.dat.ai_receptionist_web.domain.Catalog.CourseSchedule;
+import com.dat.ai_receptionist_web.domain.Base.TenantScopedEntity;
+import com.dat.ai_receptionist_web.domain.Catalog.CourseSchedule;
+import com.dat.ai_receptionist_web.enums.Catalog.SessionType;
 import com.dat.ai_receptionist_web.enums.Training.EnrollmentScheduleStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -44,9 +46,21 @@ public class StudentEnrollmentSchedule extends TenantScopedEntity {
     @Column(name = "effective_to")
     private LocalDate effectiveTo;
 
+    /** Vai trò của lịch này đối với gói đào tạo của học viên (REQUIRED hoặc STANDARD). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "slot_type", nullable = false, length = 20)
+    private SessionType slotType;
+
     /** Trạng thái hiện tại của lịch đăng ký. */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     @Builder.Default
     private EnrollmentScheduleStatus status = EnrollmentScheduleStatus.ACTIVE;
+
+    @PrePersist
+    void ensureSlotType() {
+        if (slotType == null && courseSchedule != null) {
+            slotType = courseSchedule.getSessionType();
+        }
+    }
 }

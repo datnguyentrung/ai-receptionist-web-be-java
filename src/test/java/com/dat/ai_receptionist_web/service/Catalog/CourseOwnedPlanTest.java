@@ -29,7 +29,7 @@ class CourseOwnedPlanTest {
  }
  @Test void registrationReturnsEmptyGroupInsteadOfHidingMissingRequiredSchedules(){
  var plans=mock(TrainingPlanRepository.class);var schedules=mock(CourseScheduleRepository.class);
- var service=new TrainingPlanRegistrationService(plans,schedules,mock(CourseMapper.class),policy);
+ var service=new TrainingPlanRegistrationService(plans,schedules,mock(CourseScheduleLinkRepository.class),mock(CourseMapper.class),policy);
  when(plans.findByTrainingPlanIdAndStatus(plan.getTrainingPlanId(),TrainingPlanStatus.ACTIVE)).thenReturn(Optional.of(plan));
  var groups=service.options(plan.getTrainingPlanId(),date).scheduleGroups();
  assertThat(groups).hasSize(2);assertThat(groups).allSatisfy(g->assertThat(g.options()).isEmpty());

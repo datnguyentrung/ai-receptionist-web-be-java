@@ -26,7 +26,7 @@ public class CourseScheduleLinkController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).COURSE_UPDATE.getCode())")
-    public CourseScheduleLinkDTO.Response create(
+    public List<CourseScheduleLinkDTO.Response> create(
             @PathVariable UUID courseId,
             @Valid @RequestBody CourseScheduleLinkDTO.CreateRequest request) {
         return service.create(courseId, request);
@@ -46,5 +46,14 @@ public class CourseScheduleLinkController {
     @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).COURSE_UPDATE.getCode())")
     public void delete(@PathVariable UUID courseId, @PathVariable UUID linkId) {
         service.delete(courseId, linkId);
+    }
+
+    @DeleteMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority(T(com.dat.ai_receptionist_web.enums.Security.PermissionDefinition).COURSE_UPDATE.getCode())")
+    public void deleteMany(
+            @PathVariable UUID courseId,
+            @Valid @RequestBody CourseScheduleLinkDTO.DeleteRequest request) {
+        service.deleteMany(courseId, request.linkIds());
     }
 }

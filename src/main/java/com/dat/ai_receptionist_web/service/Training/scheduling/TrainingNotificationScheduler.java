@@ -394,9 +394,10 @@ public class TrainingNotificationScheduler {
                 coordinator.stopReminder(NotificationEventCode.SESSION_ATTENDANCE_INCOMPLETE, session.getClassSessionId());
             }
 
-            boolean missingEval = attendances.stream()
-                    .anyMatch(a -> a.getEvaluationStatus() == null || a.getEvaluationStatus() == EvaluationStatus.PENDING);
-            if (!attendances.isEmpty() && missingEval) {
+            long pendingEvalCount = attendances.stream()
+                    .filter(a -> a.getEvaluationStatus() == null || a.getEvaluationStatus() == EvaluationStatus.PENDING)
+                    .count();
+            if (!attendances.isEmpty() && pendingEvalCount > 0) {
                 for (CourseStaffAssignment assignment : activeAssignments) {
                     if (assignment.getStaffPerson() == null) continue;
                     UUID coachPersonId = assignment.getStaffPerson().getPersonId();
@@ -412,7 +413,8 @@ public class TrainingNotificationScheduler {
                                     NotificationRecipients.person(coachPersonId),
                                     Map.of(
                                             "courseName", session.getCourse().getName(),
-                                            "sessionLabel", NotificationFormatters.formatSession(session)),
+                                            "sessionDate", NotificationFormatters.formatDate(session.getSessionDate()),
+                                            "pendingCount", String.valueOf(pendingEvalCount)),
                                     Map.of("classSessionId", session.getClassSessionId(), "personId", coachPersonId),
                                     null));
                 }

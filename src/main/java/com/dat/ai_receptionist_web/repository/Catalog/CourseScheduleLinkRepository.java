@@ -88,4 +88,22 @@ public interface CourseScheduleLinkRepository extends JpaRepository<CourseSchedu
     boolean existsByCourseSchedule_CourseScheduleId(UUID courseScheduleId);
 
     boolean existsByCourse_CourseIdAndCourseSchedule_CourseScheduleId(UUID courseId, UUID courseScheduleId);
+
+    @Query("""
+        select l.courseSchedule.courseScheduleId from CourseScheduleLink l
+        where l.course.courseId = :courseId
+          and l.courseSchedule.courseScheduleId in :scheduleIds
+    """)
+    List<UUID> findLinkedScheduleIdsByCourseIdAndScheduleIds(
+            @Param("courseId") UUID courseId,
+            @Param("scheduleIds") Collection<UUID> scheduleIds);
+
+    @Query("""
+        select l from CourseScheduleLink l
+        where l.course.courseId = :courseId
+          and l.courseScheduleLinkId in :linkIds
+    """)
+    List<CourseScheduleLink> findAllByCourseIdAndIds(
+            @Param("courseId") UUID courseId,
+            @Param("linkIds") Collection<UUID> linkIds);
 }

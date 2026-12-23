@@ -2,10 +2,12 @@ package com.dat.ai_receptionist_web.dto.Catalog;
 
 import com.dat.ai_receptionist_web.enums.Catalog.SessionType;
 import com.dat.ai_receptionist_web.enums.Core.ScheduleStatus;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 public final class CourseScheduleLinkDTO {
@@ -13,7 +15,7 @@ public final class CourseScheduleLinkDTO {
     }
 
     public record CreateRequest(
-            @NotNull UUID courseScheduleId,
+            @NotEmpty List<@NotNull UUID> courseScheduleIds,
             @NotNull SessionType sessionType,
             LocalDate startDate,
             LocalDate endDate
@@ -25,6 +27,11 @@ public final class CourseScheduleLinkDTO {
             @NotNull ScheduleStatus status,
             LocalDate startDate,
             LocalDate endDate
+    ) {
+    }
+
+    public record DeleteRequest(
+            @NotEmpty List<@NotNull UUID> linkIds
     ) {
     }
 

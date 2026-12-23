@@ -108,7 +108,7 @@ spring:
 logging:
   level:
     root: INFO
-    org.hibernate.SQL: OFF
+    org.hibernate.SQL: DEBUG
     org.hibernate.orm.jdbc.bind: OFF
     org.hibernate.stat: ERROR
     org.hibernate.engine.internal.StatisticalLoggingSessionEventListener: ERROR

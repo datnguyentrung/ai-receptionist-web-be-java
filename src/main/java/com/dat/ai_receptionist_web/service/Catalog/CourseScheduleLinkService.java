@@ -19,8 +19,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -44,37 +51,50 @@ public class CourseScheduleLinkService {
     }
 
     @Transactional
-    public CourseScheduleLinkDTO.Response create(UUID courseId, CourseScheduleLinkDTO.CreateRequest request) {
+    public List<CourseScheduleLinkDTO.Response> create(UUID courseId, CourseScheduleLinkDTO.CreateRequest request) {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_NOT_FOUND));
-        CourseSchedule schedule = courseScheduleRepository.findDetailedById(request.courseScheduleId())
-                .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND));
-
-        if (schedule.getCourse().getCourseId().equals(courseId)) {
-            throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
-                    "Không cần liên kết lịch gốc của chính khóa học này.");
-        }
-        if (schedule.getStatus() != ScheduleStatus.ACTIVE || schedule.getSuccessorScheduleId() != null) {
-            throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
-                    "Chỉ có thể liên kết lịch học đang hoạt động và chưa bị thay thế.");
-        }
-        if (repository.existsByCourse_CourseIdAndCourseSchedule_CourseScheduleId(courseId, request.courseScheduleId())) {
-            throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
-                    "Lịch học này đã được liên kết với khóa học.");
-        }
         validateDates(request.startDate(), request.endDate());
 
-        CourseScheduleLink link = CourseScheduleLink.builder()
-                .course(course)
-                .courseSchedule(schedule)
-                .sessionType(request.sessionType())
-                .status(ScheduleStatus.ACTIVE)
-                .startDate(request.startDate())
-                .endDate(request.endDate())
-                .build();
-        CourseScheduleLink saved = repository.save(link);
+        Set<UUID> uniqueScheduleIds = new LinkedHashSet<>(request.courseScheduleIds());
+        Map<UUID, CourseSchedule> schedulesById = courseScheduleRepository.findDetailedByIds(uniqueScheduleIds)
+                .stream()
+                .collect(Collectors.toMap(CourseSchedule::getCourseScheduleId, Function.identity()));
+        Set<UUID> alreadyLinkedIds = new HashSet<>(
+                repository.findLinkedScheduleIdsByCourseIdAndScheduleIds(courseId, uniqueScheduleIds));
+
+        List<CourseScheduleLink> linksToSave = new ArrayList<>(uniqueScheduleIds.size());
+        for (UUID scheduleId : uniqueScheduleIds) {
+            CourseSchedule schedule = schedulesById.get(scheduleId);
+            if (schedule == null) {
+                throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND);
+            }
+            if (schedule.getCourse().getCourseId().equals(courseId)) {
+                throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
+                        "Không cần liên kết lịch gốc của chính khóa học này.");
+            }
+            if (schedule.getStatus() != ScheduleStatus.ACTIVE || schedule.getSuccessorScheduleId() != null) {
+                throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
+                        "Chỉ có thể liên kết lịch học đang hoạt động và chưa bị thay thế.");
+            }
+            if (alreadyLinkedIds.contains(scheduleId)) {
+                throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_CHANGE_CONFLICT,
+                        "Lịch học này đã được liên kết với khóa học.");
+            }
+
+            linksToSave.add(CourseScheduleLink.builder()
+                    .course(course)
+                    .courseSchedule(schedule)
+                    .sessionType(request.sessionType())
+                    .status(ScheduleStatus.ACTIVE)
+                    .startDate(request.startDate())
+                    .endDate(request.endDate())
+                    .build());
+        }
+
+        List<CourseScheduleLink> savedLinks = repository.saveAll(linksToSave);
         bumpCrossDomains();
-        return toResponse(saved);
+        return savedLinks.stream().map(this::toResponse).toList();
     }
 
     @Transactional
@@ -99,6 +119,18 @@ public class CourseScheduleLinkService {
                 .orElseThrow(() -> new ApiException(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND,
                         "Course schedule link not found"));
         repository.delete(link);
+        bumpCrossDomains();
+    }
+
+    @Transactional
+    public void deleteMany(UUID courseId, List<UUID> linkIds) {
+        Set<UUID> uniqueIds = new LinkedHashSet<>(linkIds);
+        List<CourseScheduleLink> links = repository.findAllByCourseIdAndIds(courseId, uniqueIds);
+        if (links.size() != uniqueIds.size()) {
+            throw new ApiException(CatalogErrorCode.COURSE_SCHEDULE_NOT_FOUND,
+                    "Course schedule link not found");
+        }
+        repository.deleteAllInBatch(links);
         bumpCrossDomains();
     }
 
